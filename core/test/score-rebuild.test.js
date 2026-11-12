@@ -27,7 +27,11 @@ test('round trip keeps every saved song and every built-in melody', () => {
     assert.ok(s.mel.length > 0, s.name + ' has notes');
     const sc = S.fromMel(s.mel);
     assert.equal(S.melPrint(S.toMel(sc)), S.melPrint(s.mel), s.name);
-    sc.bars.forEach((_, i) => assert.equal(S.barStatus(sc, i).state, 'ok', s.name + ' bar ' + i));
+    sc.bars.forEach((b, i) => {
+      assert.equal(S.barStatus(sc, i).state, 'ok', s.name + ' bar ' + i);
+      assert.ok(i ? b.ts === undefined : b.ts.join() === '4,4', s.name + ' bar ' + i + ' keeps 4/4');
+    });
+    assert.equal(sc.pickup, 0, s.name + ' pickup');
     checked++;
   }
   console.log('round trip: ' + songs.length + ' saved songs + ' + lib.length + ' LIB melodies = ' + checked + ' checked, 0 skipped');
@@ -87,27 +91,39 @@ test('pitches are spelt by the key: flats in flat keys, sharps otherwise', () =>
   assert.deepEqual([cb.m, cb.dia, cb.shown], [71, spell('C5').dia, undefined]);
 });
 
-test('a section starting mid-bar gets its own bar; the cut bar is a short time signature', () => {
-  const mel = [[[60], 4, 'A', false], [[62], 1.5, null, false], [[64], 1, 'B', false], [[65], 4, null, false]];
+test('a section starting on beat 3 goes on the event; bars keep 4/4', () => {
+  const mel = [[[60], 4, 'A', false], [[62], 2, null, false], [[64], 1, 'B', false], [[65], 4, null, false]];
   const sc = S.fromMel(mel);
   assert.equal(sc.bars[0].sec, 'A');
-  assert.deepEqual(sc.bars[1].ts, [3, 8]);
-  assert.equal(sc.bars[2].sec, 'B');
-  assert.deepEqual(sc.bars[2].ts, [4, 4]);
-  assert.equal(sc.bars[3].ts, undefined);
-  sc.bars.forEach((_, i) => assert.equal(S.barStatus(sc, i).state, 'ok'));
+  assert.equal(sc.bars[0].ev[0].sec, undefined);
+  assert.equal(sc.bars[1].sec, undefined);
+  assert.equal(sc.bars[1].ev[1].sec, 'B');
+  assert.equal(sc.pickup, 0);
+  sc.bars.forEach((b, i) => { assert.equal(i ? b.ts : String(b.ts), i ? undefined : '4,4'); assert.equal(S.barStatus(sc, i).state, 'ok'); });
   assert.equal(S.melPrint(S.toMel(sc)), S.melPrint(mel));
 });
 
-test('a section starting inside the first bar makes the notes before it a pickup', () => {
+test('a section inside the first bar stays on the event (no pickup)', () => {
   const mel = [[[60], 0.5, null, false], [[62], 4, 'A', false]];
   const sc = S.fromMel(mel);
-  assert.equal(sc.pickup, 0.5);
-  assert.deepEqual(sc.bars[0].ts, [4, 4]);
-  assert.equal(sc.bars[1].sec, 'A');
-  sc.bars.forEach((_, i) => assert.equal(S.barStatus(sc, i).state, 'ok'));
+  assert.equal(sc.pickup, 0);
+  assert.equal(sc.bars[0].ev[1].sec, 'A');
   assert.equal(S.melPrint(S.toMel(sc)), S.melPrint(mel));
 });
+
+test('toMel: event sec wins over bar sec, first pass only, moves past rests and tie continuations', () => {
+  const ev = (base, m, x) => Object.assign({ base, dots: 0, ps: [{ m, dia: 0 }] }, x);
+  const sc = { v: 1, tempo: 90, pickup: 0, bars: [
+    { ts: [4, 4], key: 0, clef: 'treble', sec: 'Bar', repStart: true, ev: [ev('h', 60, { sec: 'Ev' }), ev('q', 62, { tie: true }), ev('q', 62, { sec: 'Late' })] },
+    { repEnd: true, ev: [{ base: 'q', dots: 0, rest: true, ps: [], sec: 'R' }, ev('h', 64, { dots: 1 })] },
+  ] };
+  const mel = S.toMel(sc);
+  // pass 1: C(Ev) D(tie merged, its Late moves on) ; rest R -> lengthens D, R moves on ; E gets R (Late overwritten by R)
+  assert.deepEqual(mel.map(e => [e[0][0], e[1], e[2]]), [
+    [60, 2, 'Ev'], [62, 3, null], [64, 3, 'R'],
+    [60, 2, null], [62, 3, null], [64, 3, null]]);
+});
+
 
 test('fromMel options: ts, tempo, pickup', () => {
   const mel = [[[67], 1, null, false], [[72], 3, null, false], [[71], 3, null, false], [[72], 3, null, false]];
@@ -137,17 +153,40 @@ test('dotted sixteenths: odd eighth positions are written exactly', () => {
   assert.equal(S.melPrint(S.toMel(sc)), S.melPrint(mel));
 });
 
-test('a note that would need a 32nd at the bar line starts a new bar instead', () => {
-  // 0.375 puts the grid off by an eighth of a beat: the 0.25 note at 3.875 cannot be split 0.125 + 0.125
+test('32nd notes: off-grid lengths tie with 32nds instead of cutting bars', () => {
+  // 0.375 puts the grid off by an eighth of a beat: the 0.25 note at 3.875 splits 32nd | 32nd
   const mel = [[[59], 4, null, false], [[60], 0.375, null, false], [[62], 3.5, null, false], [[64], 0.25, null, false], [[65], 4, null, false]];
   const sc = S.fromMel(mel);
-  assert.deepEqual(sc.bars[1].ts, [31, 32]);
-  assert.deepEqual(sc.bars[2].ev[0].ps.map(p => p.m), [64]);
-  assert.deepEqual(sc.bars[2].ts, [4, 4]);
-  // in the first bar the same cut makes a pickup
-  assert.equal(S.fromMel(mel.slice(1)).pickup, 3.875);
+  sc.bars.forEach((b, i) => assert.equal(b.ts && i ? b.ts : undefined, undefined));
+  const e = sc.bars[1].ev[sc.bars[1].ev.length - 1];
+  assert.deepEqual([e.base, e.ps[0].m, !!e.tie], ['32', 64, true]);
+  assert.deepEqual([sc.bars[2].ev[0].base, sc.bars[2].ev[0].ps[0].m], ['32', 64]);
   sc.bars.forEach((_, i) => assert.equal(S.barStatus(sc, i).state, 'ok'));
   assert.equal(S.melPrint(S.toMel(sc)), S.melPrint(mel));
+});
+
+test('a 0.375 note at offset 0.125 lays out exactly', () => {
+  const mel = [[[60], 0.125, null, false], [[62], 0.375, null, false], [[64], 0.5, null, false], [[65], 3, null, false]];
+  const sc = S.fromMel(mel);
+  assert.deepEqual(sc.bars[0].ev.map(e => e.base + '.' + e.dots), ['32.0', '16.1', '8.0', 'h.1']);
+  assert.equal(S.melPrint(S.toMel(sc)), S.melPrint(mel));
+});
+
+test('Маш камбаркан rebuilds in plain 4/4 and round-trips', () => {
+  const doc = JSON.parse(fs.readFileSync(path.join(FIX, 'songs', 's1794305163745.json'), 'utf8'));
+  const mel = docMel(doc), sc = S.fromMel(mel);
+  assert.equal(sc.pickup, 0);
+  sc.bars.forEach((b, i) => assert.ok(i ? b.ts === undefined : b.ts.join() === '4,4', 'bar ' + i));
+  assert.ok(sc.bars.some(b => b.ev.some(e => e.base === '32')), 'uses 32nds');
+  assert.equal(S.melPrint(S.toMel(sc)), S.melPrint(mel));
+});
+
+test('32nd in the model: evBeats and splitBeats', () => {
+  assert.equal(S.evBeats({ base: '32', dots: 0 }), 0.125);
+  assert.equal(S.evBeats({ base: '32', dots: 1 }), 0.1875);
+  assert.deepEqual(S.splitBeats(0.625), [{ base: '8', dots: 0 }, { base: '32', dots: 0 }]);
+  assert.deepEqual(S.splitBeats(0.1875), [{ base: '32', dots: 1 }]);
+  assert.equal(S.splitBeats(0.0625), null);
 });
 
 test('a length that cannot be written is reported, not changed', () => {

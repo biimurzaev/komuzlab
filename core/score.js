@@ -4,8 +4,9 @@
    Score  = {v:1, tempo, pickup (beats, 0 = none), bars:Bar[]}
    Bar    = {ev:Ev[], ts?:[n,d], key?:fifths, clef?:'treble'|'bass', sec?, repStart?, repEnd?, ending?:1|2, tempo?}
             ts/key/clef/tempo only where they change; bar 0 always has ts, key, clef.
-   Ev     = {base:'w'|'h'|'q'|'8'|'16', dots:0|1, tup?:3, rest?:true, ps:[{m, dia, shown?}] (high -> low, [] for rests),
-             tie?:true, sl?:true, look?:{slur?, dyn?, ferm?, stacc?, acc?}}
+   Ev     = {base:'w'|'h'|'q'|'8'|'16'|'32', dots:0|1, tup?:3, rest?:true, ps:[{m, dia, shown?}] (high -> low, [] for rests),
+             tie?:true, sl?:true, sec?:string (a section starting on this event, mid-bar),
+             look?:{slur?, dyn?, ferm?, stacc?, acc?}}
    Cursor = {bar, ev}   ev === bars[bar].ev.length means "end of bar".
    Pitches: m = MIDI, dia = octave*7 + step (C4 = 28), shown = accidental drawn, only where the key signature and
    earlier accidentals in the bar do not already imply it. Beats are quarter notes. Ops never mutate their input. */
@@ -13,8 +14,8 @@
 'use strict';
 
 const EPS = 1e-9;
-const BASE_BEATS = { w: 4, h: 2, q: 1, '8': 0.5, '16': 0.25 };
-const VALUES = [['w', 4], ['h', 2], ['q', 1], ['8', 0.5], ['16', 0.25]];
+const BASE_BEATS = { w: 4, h: 2, q: 1, '8': 0.5, '16': 0.25, '32': 0.125 };
+const VALUES = [['w', 4], ['h', 2], ['q', 1], ['8', 0.5], ['16', 0.25], ['32', 0.125]];
 const STEP_SEMI = [0, 2, 4, 5, 7, 9, 11];
 const SHARP_ORDER = [3, 0, 4, 1, 5, 2, 6]; // F C G D A E B
 const FLAT_ORDER = [6, 2, 5, 1, 4, 0, 3];  // B E A D G C F
@@ -294,15 +295,17 @@ function playOrder(score) {
 /* score -> the page's unpacked mel: [[pitches high->low], beats, sec|null, slide][] in playing order.
    A tie merges into the next event only when it has the same pitch set (slide then from the last piece); rests
    lengthen the previous event (dropped before the first note); a bar's sec goes on its first sounding event,
-   first pass only. Look-only fields are ignored. */
+   first pass only; an event's own sec wins over the bar's (same rules: first pass only, and on a rest or a merged tie
+   continuation it moves on to the next sounding event). Look-only fields are ignored. */
 function toMel(score) {
   const mel = [], seen = new Set();
   let sec = null, tied = false;
   for (const bi of playOrder(score)) {
-    const bar = score.bars[bi];
-    if (bar.sec && !seen.has(bi)) sec = bar.sec;
+    const bar = score.bars[bi], first = !seen.has(bi);
+    if (bar.sec && first) sec = bar.sec;
     seen.add(bi);
     for (const ev of bar.ev) {
+      if (ev.sec && first) sec = ev.sec;
       const beats = evBeats(ev), last = mel[mel.length - 1];
       if (ev.rest || !ev.ps || !ev.ps.length) {
         if (last) last[1] += beats;
@@ -365,8 +368,9 @@ function spellIn(m, key) {
   return { m, dia: oct * 7 + step };
 }
 
-/* lengths in units of 1/24 beat: plain values (dots allowed) and triplet values (sounding 2/3, no dots) */
-const U = 24;
+/* lengths in units of 1/48 beat (a dotted 32nd is 9): plain values (dots allowed) and triplet values (sounding 2/3,
+   no dots) */
+const U = 48;
 const PLAIN_U = [], TRIP_U = [];
 for (const [base, v] of VALUES) {
   PLAIN_U.push({ u: v * 1.5 * U, base, dots: 1 }, { u: v * U, base, dots: 0 });
@@ -385,71 +389,37 @@ function unitValues(n, table) {
   }
   return best[n] && best[n].slice().sort((a, b) => b.u - a.u);
 }
-/* beats -> whole units, or null when not on the 1/24 grid */
+/* beats -> whole units, or null when not on the 1/48 grid */
 const toUnits = b => { const u = Math.round(b * U); return Math.abs(u - b * U) < 1e-6 * U && u > 0 ? u : null; };
-/* a time signature for a bar of u units: [n, 4|8|16|32] */
-function tsOf(u) {
-  for (const d of [4, 8, 16, 32]) if ((u * d) % (4 * U) === 0) return [u * d / (4 * U), d];
-  return null;
-}
 
 /* mel ([[pitches high->low], beats, sec|null, slide][]) -> Score. Notes are laid into bars of `ts` (bar 0 holds
    `pickup` beats when > 0); a note crossing bar lines becomes a tie chain (slide on the last piece). Lengths are
-   written exactly with plain values, or as triplets when a run of 1/3-beat lengths fills whole beats; anything else
-   throws. The beats never change and every bar stays full: where a section starts inside a bar, or a note cannot be
-   split at the bar line with real note values (it would need a 32nd), the bar is cut short before that note: bar 0
-   becomes a pickup, a later bar gets a time signature of its own length (the next bar goes back to `ts`). */
+   written exactly with plain values down to 32nds, or as triplets when a run of 1/3-beat lengths fills whole beats;
+   anything else throws, so the beats never change. A section starting on a bar's first event goes on the bar, one
+   starting mid-bar on that event (Ev.sec); bars and time signatures are never changed for it. */
 function fromMel(mel, opts) {
   opts = opts || {};
   const ts = (opts.ts || [4, 4]).slice();
   const key = opts.key != null ? opts.key : guessKey(mel.flatMap(e => e[0]));
-  const full = toUnits(ts[0] * 4 / ts[1]);
-  let pickup = opts.pickup > 0 ? toUnits(opts.pickup) : 0;
-  if (!full || pickup == null) throw new Error('bar length not writable in 1/24 beats');
+  const full = toUnits(ts[0] * 4 / ts[1]), pickup = opts.pickup > 0 ? toUnits(opts.pickup) : 0;
+  if (!full || pickup == null) throw new Error('bar length not writable in 1/48 beats');
   const bars = [{ ev: [], ts: ts.slice(), key, clef: opts.clef || 'treble' }];
-  const caps = [pickup || full];
-  let pos = 0, tripEnd = -1; // pos: units into the last bar; tripEnd: last mel index of the current triplet run
+  let cap = pickup || full, pos = 0, tripEnd = -1; // pos: units into the last bar; tripEnd: last index of a triplet run
   const bad = (i, why) => new Error('mel event ' + i + ' (' + mel[i][1] + ' beats): ' + why);
-  const newBar = () => { bars.push({ ev: [] }); caps.push(full); pos = 0; };
-  const cutBar = i => {
-    const bi = bars.length - 1;
-    if (bi === 0) pickup = pos;
-    else {
-      const cut = tsOf(pos);
-      if (!cut) throw bad(i, 'no bar line can go before it');
-      bars[bi].ts = cut;
-    }
-    caps[bi] = pos;
-    newBar();
-    bars[bars.length - 1].ts = ts.slice();
-  };
-  // the note values of u units placed from pos, one list per bar; null if some piece has none
-  const plan = (u, table) => {
-    const out = [];
-    for (let left = u, p = pos, cap = caps[caps.length - 1]; left > 0; p = 0, cap = full) {
-      if (p >= cap) continue;
-      const take = Math.min(left, cap - p), vals = unitValues(take, table);
-      if (!vals) return null;
-      out.push(vals);
-      left -= take;
-    }
-    return out;
+  const bar = () => {
+    if (pos >= cap) { bars.push({ ev: [] }); cap = full; pos = 0; }
+    return bars[bars.length - 1];
   };
 
   mel.forEach((e, i) => {
     const [ps, beats, sec, sl] = e, u = toUnits(beats);
-    if (u == null) throw bad(i, 'not a whole number of 1/24 beats');
-    if (pos >= caps[caps.length - 1]) newBar();
-    if (sec != null) {
-      if (pos > 0) cutBar(i);
-      bars[bars.length - 1].sec = sec;
-    }
+    if (u == null) throw bad(i, 'not a whole number of 1/48 beats');
     if (i > tripEnd && u % 3) { // not plain: find the triplet run that fills whole beats from here
-      if (pos % U) throw bad(i, 'triplet run does not start on a beat');
+      if (bar() && pos % U) throw bad(i, 'triplet run does not start on a beat');
       let acc = 0, j = i;
       for (; j < mel.length; j++) {
         const uj = toUnits(mel[j][1]);
-        if (uj == null || uj % 4 || (j > i && mel[j][2] != null)) throw bad(j, 'not part of a triplet run filling whole beats');
+        if (uj == null || uj % 4) throw bad(j, 'not part of a triplet run filling whole beats');
         acc += uj;
         if ((pos + acc) % U === 0) break;
       }
@@ -457,32 +427,23 @@ function fromMel(mel, opts) {
       tripEnd = j;
     }
     const table = i <= tripEnd ? TRIP_U : PLAIN_U;
-    let chunks = plan(u, table);
-    if (!chunks && pos > 0) { cutBar(i); chunks = plan(u, table); }
-    if (!chunks) throw bad(i, 'no note values for it');
     const spelt = ps.map(m => spellIn(m, key)).sort((a, b) => b.m - a.m);
     const pieces = [];
-    for (const vals of chunks) {
-      if (pos >= caps[caps.length - 1]) newBar();
+    for (let left = u; left > 0;) {
+      const b = bar(), take = Math.min(left, cap - pos), vals = unitValues(take, table);
+      if (!vals) throw bad(i, 'no note values for ' + take / U + ' beats at a bar line');
       for (const v of vals) {
         const ev = { base: v.base, dots: v.dots, ps: spelt.map(p => ({ m: p.m, dia: p.dia })) };
         if (v.tup) ev.tup = 3;
-        bars[bars.length - 1].ev.push(ev);
+        if (sec != null && !pieces.length) { if (b.ev.length) ev.sec = sec; else b.sec = sec; }
+        b.ev.push(ev);
         pieces.push(ev);
-        pos += v.u;
       }
+      pos += take; left -= take;
     }
     pieces.slice(0, -1).forEach(p => { p.tie = true; });
     if (sl) pieces[pieces.length - 1].sl = true;
   });
-
-  // keep ts only where it changes
-  let eff = bars[0].ts;
-  for (let i = 1; i < bars.length; i++) {
-    const t = bars[i].ts;
-    if (t && t[0] === eff[0] && t[1] === eff[1]) delete bars[i].ts;
-    else if (t) eff = t;
-  }
   return respell({ v: 1, tempo: opts.tempo || 90, pickup: pickup / U, bars });
 }
 
