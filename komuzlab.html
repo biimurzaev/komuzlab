@@ -1348,25 +1348,45 @@ function keyAlter(key, dia) {
   return 0;
 }
 
-/* accidental in effect at the cursor for this staff step: the last one on the same dia earlier in the bar, else the key */
+/* the pitches of bar bi that only continue a tie from the bar before, with the tie chain that follows them in the bar:
+   a Set of 'event index:midi'. As on paper, they show no accidental and set none for the rest of the bar. */
+function tiedOver(score, bi) {
+  const out = new Set(), bar = score.bars[bi], pb = bi > 0 ? score.bars[bi - 1] : null;
+  const prev = pb && pb.ev[pb.ev.length - 1];
+  let carry = prev && prev.tie && !prev.rest && prev.ps ? prev.ps.map(p => p.m) : [];
+  for (let k = 0; k < bar.ev.length && carry.length; k++) {
+    const ev = bar.ev[k];
+    const hit = ev.rest || !ev.ps ? [] : ev.ps.filter(p => carry.includes(p.m)).map(p => p.m);
+    hit.forEach(m => out.add(k + ':' + m));
+    carry = ev.tie ? hit : [];
+  }
+  return out;
+}
+
+/* accidental in effect at the cursor for this staff step: the last one on the same dia earlier in the bar, else the key
+   (a note tied over from the bar before does not count) */
 function alterAt(score, cur, dia) {
-  const bar = score.bars[cur.bar];
+  const bar = score.bars[cur.bar], over = tiedOver(score, cur.bar);
   for (let i = Math.min(cur.ev, bar.ev.length) - 1; i >= 0; i--) {
     const ps = bar.ev[i].ps || [];
-    for (let j = ps.length - 1; j >= 0; j--) if (ps[j].dia === dia) return alterOf(ps[j]);
+    for (let j = ps.length - 1; j >= 0; j--) if (ps[j].dia === dia && !over.has(i + ':' + ps[j].m)) return alterOf(ps[j]);
   }
   return keyAlter(ctx(score, cur.bar).key, dia);
 }
 
-/* recompute every `shown` from the pitches: a pitch shows its accidental when it differs from what is in effect */
+/* recompute every `shown` from the pitches: a pitch shows its accidental when it differs from what is in effect.
+   A note tied over from the bar before shows none and leaves the bar's accidentals as they were. */
 function respell(score) {
   score.bars.forEach((bar, bi) => {
-    const key = ctx(score, bi).key, cur = {};
-    for (const ev of bar.ev) for (const p of ev.ps || []) {
-      const a = alterOf(p), want = p.dia in cur ? cur[p.dia] : keyAlter(key, p.dia);
-      if (a !== want) p.shown = a; else delete p.shown;
-      cur[p.dia] = a;
-    }
+    const key = ctx(score, bi).key, cur = {}, over = tiedOver(score, bi);
+    bar.ev.forEach((ev, k) => {
+      for (const p of ev.ps || []) {
+        if (over.has(k + ':' + p.m)) { delete p.shown; continue; }
+        const a = alterOf(p), want = p.dia in cur ? cur[p.dia] : keyAlter(key, p.dia);
+        if (a !== want) p.shown = a; else delete p.shown;
+        cur[p.dia] = a;
+      }
+    });
   });
   return score;
 }
@@ -1755,7 +1775,7 @@ function fromMel(mel, opts) {
 }
 
 const KScore = {
-  newScore, evBeats, ctx, barCap, barStatus, diaToMidi, alterAt, splitBeats, respell,
+  newScore, evBeats, ctx, barCap, barStatus, diaToMidi, alterAt, tiedOver, splitBeats, respell,
   place, addToChord, remove, setLength, setAlter, octave, toggleTie, toggleSlide, setBar, setLook, setSection,
   playOrder, toMel, melPrint, guessKey, fromMel,
 };
