@@ -3770,6 +3770,27 @@ function wrSchedule(score,startBar){
   }
   return out;
 }
+/* the bar ▶ starts from: the cursor's bar when it has something written; when it is empty or past the end (as right
+   after a bar fills), the last bar before it with something written; else bar 0 */
+function wrPlayStart(score,cur){
+  const n=score.bars.length;let b=Math.max(0,Math.min(cur.bar,n-1));
+  while(b>0&&!score.bars[b].ev.length)b--;
+  return b;
+}
+/* where a Write save goes: byId, the song the sheet came from, is updated; a song found only by its title (byTitle) is
+   another song, so the user is asked first. -> {ex, ask} */
+function wrSaveTarget(byId,byTitle){
+  if(byId)return {ex:byId,ask:false};
+  return byTitle?{ex:byTitle,ask:true}:{ex:null,ask:false};
+}
+/* a title not in titles (case ignored): t itself, else "t (2)", "t (3)"… (a "(n)" already on t is counted on from) */
+function wrFreeTitle(t,titles){
+  const has=x=>titles.some(y=>String(y||'').toLowerCase()===x.toLowerCase());
+  if(!has(t))return t;
+  const m=/^(.*) \((\d+)\)$/.exec(t),base=m?m[1]:t;let k=m?+m[2]+1:2;
+  while(has(base+' ('+k+')'))k++;
+  return base+' ('+k+')';
+}
 /* wr-pure:end */
 /* x extent of formatted VexFlow notes, from their tick contexts (no stave needed) */
 function wrSpan(notes){
@@ -4537,12 +4558,20 @@ function saveWrite(){
   if(!title){wrSay('Give the song a name first.',true);$('wrTitle').focus();return}
   const mel=KScore.toMel(s);
   if(!mel.length){wrSay('Write some notes first.',true);return}
-  const ex=wrFindDoc(wr.songId)||wrByTitle(title),oldMel=ex?wrDocMel(ex):null;
-  const changed=!ex||KScore.melPrint(mel)!==KScore.melPrint(oldMel);
-  const hand=ex&&changed&&oldMel.length&&wrHandMade(ex.tab,wrEngineTab(oldMel,ex.tabTuning||ex.tuning,ex));
-  const go=()=>wrSaveNow(s,mel,ex,oldMel,title);
-  if(hand)wrAsk('Your own fingering in Tabs will be replaced.',null,[{t:'Replace and save',fn:go},{t:'Cancel',ghost:true}]);
-  else go();
+  const tg=wrSaveTarget(wrFindDoc(wr.songId),wrByTitle(title));
+  const into=(ex,title)=>{ // save over ex (null: as a new song), warning first when that replaces hand fingering
+    const oldMel=ex?wrDocMel(ex):null;
+    const changed=!ex||KScore.melPrint(mel)!==KScore.melPrint(oldMel);
+    const hand=ex&&changed&&oldMel.length&&wrHandMade(ex.tab,wrEngineTab(oldMel,ex.tabTuning||ex.tuning,ex));
+    const go=()=>wrSaveNow(s,mel,ex,oldMel,title);
+    if(hand)wrAsk('Your own fingering in Tabs will be replaced.',null,[{t:'Replace and save',fn:go},{t:'Cancel',ghost:true}]);
+    else go();
+  };
+  if(tg.ask)wrAsk('A song called “'+tg.ex.title+'” already exists. Replace it?',null,[
+    {t:'Replace',fn:()=>into(tg.ex,title)},
+    {t:'Save as new',ghost:true,fn:()=>{const t=wrFreeTitle(title,songs.map(x=>x.title));$('wrTitle').value=t;into(null,t)}},
+    {t:'Cancel',ghost:true}]);
+  else into(tg.ex,title);
 }
 async function wrSaveNow(s,mel,ex,oldMel,title){
   const data=wrSongDoc(ex,structuredClone(s),mel,{title,tuning,oldMel,now:Date.now(),melPrint:KScore.melPrint,melPack,fitTab:wrEngineTab});
@@ -4624,8 +4653,8 @@ function wrPlayStop(){
 function wrPlay(){
   if(!wr.score)return;
   wrPlayStop();
-  const startBar=(wr.cur.bar>0||wr.cur.ev>0)?Math.min(wr.cur.bar,wr.score.bars.length-1):0;
-  const sched=wrSchedule(wr.score,startBar);
+  let sched=wrSchedule(wr.score,wrPlayStart(wr.score,wr.cur));
+  if(!sched.length)sched=wrSchedule(wr.score,0); // only rests from there on: play it all
   if(!sched.length){wrSay('Nothing to play from here.');return}
   const c=ac(),LEAD=0.08,AHEAD=150,p={timers:[],cur:null};
   const a0=c?c.currentTime+LEAD:0,p0=performance.now()+LEAD*1000;

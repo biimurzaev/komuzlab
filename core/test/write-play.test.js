@@ -62,3 +62,16 @@ test('a tie does not cross a repeat jump', () => {
   assert.deepEqual(r.map(x => x.bar), [0, 0]); // first pass does not tie into the jump
   near(r[0].dur, 1); near(r[1].t, 1); near(r[1].dur, 2); // second pass ties on into bar 1
 });
+
+const wrPlayStart = new Function('KScore', html.slice(a, b) + '\nreturn wrPlayStart;')(K);
+
+test('▶ start bar: the cursor bar when it has notes; after a bar fills (empty last bar), the bar of the last note', () => {
+  const s = score([[n(60, 'w')], [n(62, 'w')], []]);
+  assert.equal(wrPlayStart(s, { bar: 0, ev: 0 }), 0);
+  assert.equal(wrPlayStart(s, { bar: 1, ev: 0 }), 1);
+  assert.equal(wrPlayStart(s, { bar: 2, ev: 0 }), 1, 'empty bar after the last note');
+  assert.ok(wrSchedule(s, wrPlayStart(s, { bar: 2, ev: 0 })).length > 0, 'something plays');
+  assert.equal(wrPlayStart(s, { bar: 9, ev: 0 }), 1, 'past the end');
+  assert.equal(wrPlayStart(score([[], []]), { bar: 1, ev: 0 }), 0, 'nothing written: from the start');
+  assert.equal(wrPlayStart(score([[n(60, 'w')], [], []]), { bar: 2, ev: 0 }), 0);
+});

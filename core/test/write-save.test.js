@@ -146,3 +146,19 @@ test('changed notes re-fit the tab in the song\'s tab tuning (from "Find easier 
   assert.deepEqual(d.tuning, { 1: 52, 2: 45, 3: 50 });
   assert.equal(d.tab, 'tab');
 });
+
+const T = new Function(html.slice(a, b) + '\nreturn {wrSaveTarget, wrFreeTitle};')();
+
+test('save target: the sheet\'s own song is updated; a song found only by title is asked about first', () => {
+  const mine = { id: 's1', title: 'X' }, other = { id: 's2', title: 'X' };
+  assert.deepEqual(T.wrSaveTarget(mine, other), { ex: mine, ask: false });
+  assert.deepEqual(T.wrSaveTarget(null, other), { ex: other, ask: true });
+  assert.deepEqual(T.wrSaveTarget(null, null), { ex: null, ask: false });
+});
+
+test('"Save as new" title: X (2), or the next free number', () => {
+  assert.equal(T.wrFreeTitle('X', ['X']), 'X (2)');
+  assert.equal(T.wrFreeTitle('X', ['x', 'X (2)', 'Y']), 'X (3)');
+  assert.equal(T.wrFreeTitle('X (2)', ['X', 'X (2)']), 'X (3)');
+  assert.equal(T.wrFreeTitle('Z', ['X']), 'Z');
+});
