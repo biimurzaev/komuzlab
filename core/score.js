@@ -205,19 +205,55 @@ function addToChord(score, cur, o) {
   });
 }
 
+/* drop ctx keys that equal what is already in effect before bar i */
+function dropSame(s, i) {
+  if (i <= 0 || i >= s.bars.length) return;
+  const prev = ctx(s, i - 1), bar = s.bars[i];
+  for (const k of CTX_KEYS) if (bar[k] != null && JSON.stringify(bar[k]) === JSON.stringify(prev[k])) delete bar[k];
+}
+
+/* an event's section outlives the event: it moves to the next event in the bar (or the bar, if that event is now
+   first), or onto the next bar when it was the last event. A section already there wins. */
+function moveSec(s, bi, i, sec) {
+  if (sec == null) return;
+  const bar = s.bars[bi];
+  if (i < bar.ev.length) {
+    if (i === 0) { if (bar.sec == null && bar.ev[0].sec == null) bar.sec = sec; }
+    else if (bar.ev[i].sec == null) bar.ev[i].sec = sec;
+  } else if (bi + 1 < s.bars.length) {
+    const next = s.bars[bi + 1];
+    if (next.sec == null) next.sec = sec;
+  }
+}
+
 function remove(score, cur) {
   const s = clone(score), bar = s.bars[cur.bar];
-  if (cur.ev < bar.ev.length) {
-    bar.ev.splice(cur.ev, 1);
-    return { score: respell(s), cur: { bar: cur.bar, ev: cur.ev } };
-  }
   if (bar.ev.length) {
-    bar.ev.pop();
-    return { score: respell(s), cur: { bar: cur.bar, ev: bar.ev.length } };
+    const i = cur.ev < bar.ev.length ? cur.ev : bar.ev.length - 1;
+    const [gone] = bar.ev.splice(i, 1);
+    moveSec(s, cur.bar, i, gone.sec);
+    return { score: respell(s), cur: { bar: cur.bar, ev: i } };
   }
   if (cur.bar === 0) return { score: s, cur: { bar: 0, ev: 0 } };
+  // empty bar: its settings carry on to the following bar unless that bar sets the same thing
+  const next = s.bars[cur.bar + 1];
+  if (next) for (const k of BAR_KEYS) if (bar[k] != null && next[k] == null) next[k] = Array.isArray(bar[k]) ? bar[k].slice() : bar[k];
   s.bars.splice(cur.bar, 1);
+  dropSame(s, cur.bar);
   return { score: respell(s), cur: { bar: cur.bar - 1, ev: s.bars[cur.bar - 1].ev.length } };
+}
+
+/* set (name) or clear (null/'') the section starting at the target event; on a bar's first event (or an empty bar)
+   it is the bar's section. Names are kept as typed. */
+function setSection(score, cur, name) {
+  const s = clone(score), bar = s.bars[cur.bar], i = targetIdx(s, cur);
+  const on = name != null && String(name).trim() !== '';
+  if (i <= 0) {
+    if (on) bar.sec = String(name); else delete bar.sec;
+    if (i === 0) delete bar.ev[0].sec;
+  } else if (on) bar.ev[i].sec = String(name);
+  else delete bar.ev[i].sec;
+  return { score: s, cur: { bar: cur.bar, ev: cur.ev } };
 }
 
 function setLength(score, cur, o) {
@@ -268,10 +304,7 @@ function setBar(score, barIdx, patch, cur) {
       if (!(barIdx === 0 && (k === 'ts' || k === 'key' || k === 'clef'))) delete bar[k];
     } else bar[k] = Array.isArray(v) ? v.slice() : v;
   }
-  if (barIdx > 0) {
-    const prev = ctx(s, barIdx - 1);
-    for (const k of CTX_KEYS) if (bar[k] != null && JSON.stringify(bar[k]) === JSON.stringify(prev[k])) delete bar[k];
-  }
+  dropSame(s, barIdx);
   return { score: respell(s), cur: cur ? { bar: cur.bar, ev: cur.ev } : undefined };
 }
 
@@ -296,12 +329,15 @@ function playOrder(score) {
    A tie merges into the next event only when it has the same pitch set (slide then from the last piece); rests
    lengthen the previous event (dropped before the first note); a bar's sec goes on its first sounding event,
    first pass only; an event's own sec wins over the bar's (same rules: first pass only, and on a rest or a merged tie
-   continuation it moves on to the next sounding event). Look-only fields are ignored. */
+   continuation it moves on to the next sounding event). A tie is dropped across a repeat jump (the next played bar
+   is not the next bar). Look-only fields are ignored. */
 function toMel(score) {
   const mel = [], seen = new Set();
-  let sec = null, tied = false;
+  let sec = null, tied = false, prevBi = -1;
   for (const bi of playOrder(score)) {
     const bar = score.bars[bi], first = !seen.has(bi);
+    if (bi !== prevBi + 1) tied = false; // repeat jump: a tie never reaches the jumped-to note
+    prevBi = bi;
     if (bar.sec && first) sec = bar.sec;
     seen.add(bi);
     for (const ev of bar.ev) {
@@ -449,7 +485,7 @@ function fromMel(mel, opts) {
 
 const KScore = {
   newScore, evBeats, ctx, barCap, barStatus, diaToMidi, alterAt, splitBeats, respell,
-  place, addToChord, remove, setLength, setAlter, octave, toggleTie, toggleSlide, setBar, setLook,
+  place, addToChord, remove, setLength, setAlter, octave, toggleTie, toggleSlide, setBar, setLook, setSection,
   playOrder, toMel, melPrint, guessKey, fromMel,
 };
 if (typeof module !== 'undefined' && module.exports) module.exports = KScore; else root.KScore = KScore;

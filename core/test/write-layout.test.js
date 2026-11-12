@@ -11,7 +11,7 @@ assert.ok(a > 0 && b > a, 'wr-pure block found');
 const W = new Function(html.slice(a, b) +
   '\nreturn {wrKeySpec, wrVfKey, WR_ACC, wrPackLines, wrStretch, wrTupGroups, wrFallbackX, wrBarNoteWidth,' +
   ' wrTopDia, wrYToDia, wrDiaToY, wrDragDia, wrNearDia, wrNoteName, wrSemitone, wrPrevAt, wrEditTarget, wrRefDia, wrHit,' +
-  ' wrClampZoom, wrZoomStep};')();
+  ' wrClampZoom, wrZoomStep, wrKeyName, wrParseTs, wrPickupBeats};')();
 
 test('key specs and staff keys', () => {
   assert.equal(W.wrKeySpec(0), 'C');
@@ -214,4 +214,31 @@ test('edit target: the selection, else the last event before the cursor in score
   // the ops reach it: toggleTie on the target ties the bar-filling D5
   const sc = { v: 1, tempo: 90, pickup: 0, bars: [Object.assign({ ts: [4, 4], key: -1, clef: 'treble' }, bars[0]), bars[1]] };
   assert.equal(K.toggleTie(sc, W.wrEditTarget(sc.bars, { bar: 1, ev: 0 }, null)).score.bars[0].ev[6].tie, true);
+});
+
+test('key names: signature with Do-Re-Mi major / minor', () => {
+  assert.equal(W.wrKeyName(-1), '1♭ — Fa major / Re minor');
+  assert.equal(W.wrKeyName(0), 'no ♯/♭ — Do major / La minor');
+  assert.equal(W.wrKeyName(1), '1♯ — Sol major / Mi minor');
+  assert.equal(W.wrKeyName(3), '3♯ — La major / Fa♯ minor');
+  assert.equal(W.wrKeyName(-2), '2♭ — Si♭ major / Sol minor');
+  assert.equal(W.wrKeyName(-5), '5♭ — Re♭ major / Si♭ minor');
+  assert.equal(W.wrKeyName(6), '6♯ — Fa♯ major / Re♯ minor');
+  assert.equal(W.wrKeyName(-7), '7♭ — Do♭ major / La♭ minor');
+  assert.equal(W.wrKeyName(7), '7♯ — Do♯ major / La♯ minor');
+});
+
+test('custom time signatures and pickup beats', () => {
+  assert.deepEqual(W.wrParseTs('5', '8'), [5, 8]);
+  assert.deepEqual(W.wrParseTs(7, 16), [7, 16]);
+  assert.equal(W.wrParseTs(5, 3), null);
+  assert.equal(W.wrParseTs(0, 4), null);
+  assert.equal(W.wrParseTs(2.5, 4), null);
+  assert.equal(W.wrParseTs('', 4), null);
+  assert.equal(W.wrPickupBeats('1', 4), 1);
+  assert.equal(W.wrPickupBeats(1.3, 4), 1.25);
+  assert.equal(W.wrPickupBeats(0, 4), 0);
+  assert.equal(W.wrPickupBeats(4, 4), 0);
+  assert.equal(W.wrPickupBeats('x', 4), 0);
+  assert.equal(W.wrPickupBeats(-1, 3), 0);
 });
