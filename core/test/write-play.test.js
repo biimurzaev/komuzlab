@@ -31,10 +31,9 @@ test('chords sound together, high to low', () => {
 test('ties merge into one long note; different pitch does not', () => {
   const s = score([[n(60, 'q', { tie: true }), n(60, 'q', { tie: true })], [n(60), n(62, 'q', { tie: true }), n(64)]]);
   const r = wrSchedule(s, 0);
-  assert.equal(r.length, 4);
+  assert.equal(r.length, 3); // three tied C's (across the barline) = one note
   near(r[0].dur, 1.5);
-  near(r[1].t, 1.5);
-  near(r[2].t, 2); near(r[3].t, 2.5);
+  near(r[1].t, 1.5); near(r[2].t, 2);
 });
 
 test('triplets', () => {
