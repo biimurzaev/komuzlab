@@ -50,7 +50,7 @@ button:focus-visible,input:focus-visible,textarea:focus-visible{outline:2px soli
 .neck{display:block;width:100%;min-width:350px;height:auto;touch-action:pan-y;user-select:none;-webkit-user-select:none}
 .neck text{font-family:var(--mono)}
 /* tabs */
-.tabs{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));background:var(--soft);border-radius:12px;padding:4px;gap:4px}
+.tabs{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));background:var(--soft);border-radius:12px;padding:4px;gap:4px}
 .tabs button{border:0;background:transparent;border-radius:9px;padding:8px 2px;font-weight:600;font-size:.84rem;min-width:0}
 .tabs button[aria-selected="true"]{background:var(--surface);box-shadow:0 1px 2px rgba(0,0,0,.12)}
 input[type=text],textarea{width:100%;box-sizing:border-box;background:var(--bg);color:var(--fg);border:1px solid var(--line);border-radius:10px;padding:10px;font:inherit}
@@ -277,6 +277,12 @@ input[type=text],textarea{background:var(--paper);border-color:var(--hair)}
 .msg.err{color:var(--verm)}
 @media (prefers-reduced-motion:no-preference){.reveal{animation:clipUp .65s var(--ease) both}}
 @keyframes clipUp{from{clip-path:inset(0 0 100% 0)}to{clip-path:inset(0 0 0 0)}}
+@media (max-width:420px){.tabs button{letter-spacing:.04em}}
+/* Write (sheet editor) */
+.wr-staff{min-width:0;overflow-x:auto;overflow-y:hidden;background:var(--sheet);color:var(--ink);-webkit-overflow-scrolling:touch;touch-action:pan-y}
+.wr-staff:empty{min-height:96px}
+.wr-staff svg{display:block}
+#wrRetry{align-self:flex-start}
 </style>
 
 <div class="kanji kl" aria-hidden="true">КОМУЗ</div>
@@ -348,6 +354,7 @@ input[type=text],textarea{background:var(--paper);border-color:var(--hair)}
   <div class="tabs" role="tablist">
     <button role="tab" id="t-chords" aria-selected="true">Chords</button>
     <button role="tab" id="t-tabs" aria-selected="false">Tabs</button>
+    <button role="tab" id="t-write" aria-selected="false">Write</button>
     <button role="tab" id="t-analyze" aria-selected="false">Import</button>
     <button role="tab" id="t-tuner" aria-selected="false">Tuner</button>
     <button role="tab" id="t-songs" aria-selected="false">Songs</button>
@@ -455,6 +462,17 @@ input[type=text],textarea{background:var(--paper);border-color:var(--hair)}
         <div class="sugg" id="tabSugg"></div>
       </div>
     </details>
+  </section>
+
+  <!-- WRITE -->
+  <section class="panel" id="v-write" hidden>
+    <div>
+      <h2>Write the sheet</h2>
+      <p class="sub" id="wrInfo"></p>
+    </div>
+    <p class="msg" id="wrMsg" hidden></p>
+    <button class="btn ghost small" id="wrRetry" hidden>Try again</button>
+    <div class="wr-staff" id="wrStaff"></div>
   </section>
 
   <!-- ANALYZE -->
@@ -3341,13 +3359,330 @@ addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('detail').hidden){e.preve
 $('dtHear').onclick=()=>hearItem(dtItem);
 $('dtOpen').onclick=()=>{const it=dtItem;closeDetail(()=>{if(!it)return;if(it.kind==='lib')openLib(it.src);else openSaved(it.src);$('lab').scrollIntoView({behavior:RM.matches?'auto':'smooth'})})};
 
+/* ---------- Write view (sheet editor) ---------- */
+/* The score (KScore model) is drawn with VexFlow, loaded the first time Write opens. wr.lay maps the drawing for
+   hit-testing: every x/y in it is in CSS px from the top-left of the <svg> in #wrStaff (zoom already applied). */
+const VF_URL='https://cdn.jsdelivr.net/npm/vexflow@4.2.5/build/cjs/vexflow.js';
+let wr={score:null,cur:{bar:0,ev:0},sel:null,zoom:1,undo:[],redo:[],songId:null,dirty:false,lay:null};
+let wrVF=null,wrW=0;
+function loadVexFlow(){
+  if(window.Vex&&Vex.Flow)return Promise.resolve(Vex.Flow);
+  if(wrVF)return wrVF;
+  wrVF=new Promise((res,rej)=>{
+    const s=document.createElement('script');s.src=VF_URL;s.async=true;
+    s.onload=()=>window.Vex&&Vex.Flow?res(Vex.Flow):rej(new Error('VexFlow did not start'));
+    s.onerror=()=>{s.remove();rej(new Error('VexFlow did not load'))};
+    document.head.appendChild(s);
+  }).catch(e=>{wrVF=null;throw e});
+  return wrVF;
+}
+/* wr-pure:start (DOM-free helpers, tested from core/test/write-layout.test.js) */
+const WR_STEP='cdefgab';
+const wrMod7=n=>((n%7)+7)%7;
+/* key signature in fifths -> VexFlow key spec */
+function wrKeySpec(f){f=Math.max(-7,Math.min(7,f|0));return f<0?['C','F','Bb','Eb','Ab','Db','Gb','Cb'][-f]:['C','G','D','A','E','B','F#','C#'][f]}
+/* staff step (dia, C4 = 28) -> VexFlow key 'c/4' */
+const wrVfKey=dia=>WR_STEP[wrMod7(dia)]+'/'+Math.floor(dia/7);
+const WR_ACC={'-2':'bb','-1':'b','0':'n','1':'#','2':'##'};
+/* bars:[{start,mid}] (minimum width when the bar opens a line / follows another bar) -> lines [{from,to,used}],
+   bars from..to-1 on each line; greedy, at least one bar per line even if it is wider than W */
+function wrPackLines(bars,W){
+  const lines=[];let i=0;
+  while(i<bars.length){
+    let used=bars[i].start,j=i+1;
+    while(j<bars.length&&used+bars[j].mid<=W+1e-6){used+=bars[j].mid;j++}
+    lines.push({from:i,to:j,used});i=j;
+  }
+  return lines;
+}
+/* stretch one line's bars to W: the extra goes to each bar's notes part (min - fixed) in proportion; a short last line
+   (under 60% full) is not stretched. A line up to 15% wider than W is squeezed to W; wider ones keep their minimum
+   (that single bar then scrolls inside the staff box). */
+function wrStretch(mins,fixed,W,last){
+  const used=mins.reduce((a,b)=>a+b,0);
+  if(used>W&&used<=W*1.15)return mins.map(m=>m*W/used);
+  if(used>=W||(last&&used<W*.6))return mins.slice();
+  const flex=mins.map((m,k)=>Math.max(1,m-fixed[k])),fsum=flex.reduce((a,b)=>a+b,0);
+  return mins.map((m,k)=>m+(W-used)*flex[k]/fsum);
+}
+/* triplet groups in a bar: runs of consecutive tup events cut where the sounding length fills twice the shortest
+   written value so far (3 eighths = 1 beat, quarter + eighth = 1 beat, 3 quarters = 2 beats) -> [[evIdx...]] */
+function wrTupGroups(evs,beatsOf){
+  const BB={w:4,h:2,q:1,'8':.5,'16':.25,'32':.125},out=[];let g=null,acc=0,mn=9;
+  evs.forEach((e,k)=>{
+    if(!e.tup){if(g)out.push(g);g=null;return}
+    if(!g){g=[];acc=0;mn=9}
+    g.push(k);acc+=beatsOf(e);mn=Math.min(mn,BB[e.base]*(e.dots?1.5:1));
+    const span=2*mn;
+    if(Math.abs(acc/span-Math.round(acc/span))<1e-6&&Math.round(acc/span)>=1){out.push(g);g=null}
+  });
+  if(g)out.push(g);
+  return out;
+}
+/* wr-pure:end */
+const wrBadge=(f)=>f?Math.abs(f)+(f<0?'♭':'♯'):'no ♯/♭';
+function wrInfo(){
+  const s=wr.score;if(!s)return;
+  const b=Math.min(wr.cur.bar,s.bars.length-1),c=KScore.ctx(s,b);
+  $('wrInfo').textContent=c.ts[0]+'/'+c.ts[1]+' · '+wrBadge(c.key)+' · bar '+(b+1)+' of '+s.bars.length;
+}
+function wrSaveDraft(){lsSet('komuz-write-draft',{score:wr.score,cur:wr.cur,songId:wr.songId,dirty:wr.dirty})}
+/* next = {score, cur?} as the KScore ops return it, or a bare Score */
+function wrPush(next){
+  const n=next&&next.bars?{score:next}:next;
+  if(!n||!n.score)return;
+  wr.undo.push({score:wr.score,cur:wr.cur});if(wr.undo.length>200)wr.undo.shift();
+  wr.redo=[];wr.score=n.score;
+  if(n.cur)wr.cur=n.cur;
+  wr.cur={bar:Math.min(wr.cur.bar,wr.score.bars.length-1),ev:wr.cur.ev};
+  wr.cur.ev=Math.min(wr.cur.ev,wr.score.bars[wr.cur.bar].ev.length);
+  wr.dirty=true;
+  renderWrite();wrSaveDraft();
+}
+function openWrite(){
+  if(!wr.score){
+    const d=lsGet('komuz-write-draft');
+    if(d&&d.score&&d.score.bars&&d.score.bars.length){wr.score=d.score;wr.cur=d.cur||{bar:0,ev:0};wr.songId=d.songId||null;wr.dirty=!!d.dirty}
+    else{wr.score=KScore.newScore();wr.cur={bar:0,ev:0}}
+  }
+  wrInfo();
+  if(window.Vex&&Vex.Flow){renderWrite();return}
+  $('wrMsg').hidden=false;$('wrMsg').textContent='Loading the sheet…';$('wrRetry').hidden=true;
+  loadVexFlow().then(()=>{$('wrMsg').hidden=true;if(view==='write')renderWrite()})
+    .catch(()=>{$('wrMsg').textContent='The sheet could not load. Check the connection and try again.';$('wrRetry').hidden=false});
+}
+function wrColors(){
+  const cs=getComputedStyle(document.documentElement),t=(n,f)=>cs.getPropertyValue(n).trim()||f;
+  return {ink:t('--ink','#141414'),muted:t('--muted','#6D6A63'),blue:t('--cobalt','#1F3FB0'),red:t('--verm','#C4432A')};
+}
+function wrAlpha(c,a){
+  const m=/^#([0-9a-f]{6})$/i.exec(c);
+  if(!m)return c;
+  const n=parseInt(m[1],16);return 'rgba('+(n>>16)+','+((n>>8)&255)+','+(n&255)+','+a+')';
+}
+/* build the VexFlow notes of bar i. prevEv: the last event of bar i-1 (for ties into this bar) */
+function wrBarNotes(VF,s,i,prevEv){
+  const bar=s.bars[i],c=KScore.ctx(s,i),clef=c.clef,sel=wr.sel,col=wrColors();
+  const notes=bar.ev.map((ev,k)=>{
+    let n;
+    const rest=ev.rest||!ev.ps||!ev.ps.length;
+    if(rest)n=new VF.StaveNote({keys:[clef==='bass'?'d/3':'b/4'],duration:ev.base+'r',dots:ev.dots||0,clef});
+    else{
+      const ps=ev.ps.slice().reverse(); // low -> high
+      n=new VF.StaveNote({keys:ps.map(p=>wrVfKey(p.dia)),duration:ev.base,dots:ev.dots||0,clef,auto_stem:true});
+      const prev=k?bar.ev[k-1]:prevEv,tiedIn=prev&&prev.tie&&!prev.rest&&prev.ps;
+      ps.forEach((p,j)=>{
+        if(p.shown==null||WR_ACC[p.shown]==null)return;
+        if(tiedIn&&prev.ps.some(q=>q.m===p.m))return; // a tied-over note never repeats its accidental
+        n.addModifier(new VF.Accidental(WR_ACC[p.shown]),j);
+      });
+    }
+    if(ev.dots)VF.Dot.buildAndAttach([n],{all:true});
+    if(sel&&sel.bar===i&&sel.ev===k)n.setStyle({fillStyle:col.blue,strokeStyle:col.blue});
+    return n;
+  });
+  const tuplets=wrTupGroups(bar.ev,KScore.evBeats).map(g=>({g,notes:g.map(k=>notes[k])}));
+  tuplets.forEach(t=>{t.vf=new VF.Tuplet(t.notes,{num_notes:3,notes_occupied:2})});
+  let voice=null,beams=[];
+  if(notes.length){
+    const ts=c.ts,group=ts[1]===8&&ts[0]%3===0?new VF.Fraction(3,8):new VF.Fraction(1,4);
+    beams=VF.Beam.generateBeams(notes,{groups:[group]});
+    voice=new VF.Voice({num_beats:ts[0],beat_value:ts[1]}).setMode(VF.Voice.Mode.SOFT);
+    voice.addTickables(notes);
+  }
+  // look-only symbols (after beaming, so the stem direction is final)
+  bar.ev.forEach((ev,k)=>{
+    const L=ev.look,n=notes[k];if(!L)return;
+    const up=n.getStemDirection&&n.getStemDirection()===1,P=VF.Modifier.Position;
+    if(L.ferm)n.addModifier(new VF.Articulation('a@a').setPosition(P.ABOVE),0);
+    if(L.acc)n.addModifier(new VF.Articulation('a>').setPosition(up?P.BELOW:P.ABOVE),0);
+    if(L.stacc)n.addModifier(new VF.Articulation('a.').setPosition(up?P.BELOW:P.ABOVE),0);
+    if(L.dyn){const a=new VF.Annotation(String(L.dyn));a.setFont('Times New Roman, serif',12,'bold','italic');a.setVerticalJustification(VF.Annotation.VerticalJustify.BOTTOM);n.addModifier(a,0)}
+  });
+  return {notes,voice,beams,tuplets,ctx:c};
+}
+/* which stave modifiers bar i shows */
+function wrBarMods(s,i,lineStart){
+  const bar=s.bars[i],c=KScore.ctx(s,i),p=i?KScore.ctx(s,i-1):null;
+  const clefCh=i===0||(bar.clef!=null&&bar.clef!==p.clef),keyCh=i===0||(bar.key!=null&&bar.key!==p.key);
+  const tsCh=i===0||(bar.ts!=null&&(bar.ts[0]!==p.ts[0]||bar.ts[1]!==p.ts[1]));
+  return {clef:lineStart||clefCh?c.clef:null,key:lineStart||keyCh?c.key:null,cancel:keyCh&&p&&p.key!==c.key?p.key:null,ts:tsCh?c.ts:null};
+}
+function wrMakeStave(VF,x,y,w,s,i,lineStart,col){
+  const bar=s.bars[i],m=wrBarMods(s,i,lineStart);
+  const st=new VF.Stave(x,y,w,{space_above_staff_ln:0,space_below_staff_ln:0,fill_style:col?col.ink:'#141414'});
+  if(m.clef)st.addClef(m.clef);
+  if(m.key!=null&&(m.key!==0||m.cancel!=null))st.addKeySignature(wrKeySpec(m.key),m.cancel!=null?wrKeySpec(m.cancel):undefined);
+  if(m.ts)st.addTimeSignature(m.ts[0]+'/'+m.ts[1]);
+  if(bar.repStart)st.setBegBarType(VF.Barline.type.REPEAT_BEGIN);
+  if(bar.repEnd)st.setEndBarType(VF.Barline.type.REPEAT_END);
+  else if(i===s.bars.length-1)st.setEndBarType(VF.Barline.type.END);
+  return st;
+}
+/* the event after (bar i, event k), crossing into the next bar */
+function wrNextEv(s,i,k){
+  if(k+1<s.bars[i].ev.length)return {bar:i,ev:k+1};
+  for(let b=i+1;b<s.bars.length;b++)if(s.bars[b].ev.length)return b===i+1?{bar:b,ev:0}:null;
+  return null;
+}
+function renderWrite(){
+  const box=$('wrStaff'),VF=window.Vex&&Vex.Flow,s=wr.score;
+  if(!VF||!s||!box)return null;
+  const z=wr.zoom||1,cw=box.clientWidth||wrW;
+  if(!cw)return null;
+  wrW=cw;
+  const W=Math.max(120,Math.floor(cw/z)-2),col=wrColors(),SP=10;
+  // 1. measure every bar: fixed (modifiers + barlines) and minimum note width, at a line start and mid-line
+  const built=[],meas=s.bars.map((bar,i)=>{
+    const b=wrBarNotes(VF,s,i,i?s.bars[i-1].ev[s.bars[i-1].ev.length-1]:null);built[i]=b;
+    let nw=36;
+    if(b.voice){const f=new VF.Formatter();f.joinVoices([b.voice]);nw=Math.max(36,f.preCalculateMinTotalWidth([b.voice])*1.15+b.notes.length*6+12)}
+    const fx=ls=>{const st=wrMakeStave(VF,0,0,1000,s,i,ls);return st.getNoteStartX()+(1000-st.getNoteEndX())};
+    const f0=fx(true),f1=fx(false);
+    return {start:f0+nw,mid:f1+nw,f0,f1};
+  });
+  const lines=wrPackLines(meas,W);
+  // 2. vertical room per line
+  const extent=(from,to)=>{
+    let hi=-1e9,lo=1e9,text=false,volta=false,below=false,above=false;
+    for(let i=from;i<to;i++){
+      const bar=s.bars[i],cl=KScore.ctx(s,i).clef,top=cl==='bass'?26:38,bot=top-8;
+      if(bar.sec||(bar.tempo&&i>0))text=true;
+      if(bar.ending)volta=true;
+      for(const ev of bar.ev){
+        if(ev.sec)text=true;
+        if(ev.look&&(ev.look.ferm||ev.look.acc||ev.look.stacc||ev.look.slur))above=true;
+        if(ev.look&&ev.look.dyn)below=true;
+        if(ev.tup)above=true;
+        for(const p of ev.ps||[]){hi=Math.max(hi,p.dia-top);lo=Math.min(lo,p.dia-bot)}
+      }
+    }
+    const nu=Math.max(22,hi*SP/2+28)+(above?12:0),dn=Math.max(24,-lo*SP/2+30)+(below?18:0);
+    return {nu,text,volta,up:nu+(volta?24:0)+(text?18:0)+4,dn};
+  };
+  let y=4;
+  const L=lines.map((ln,li)=>{
+    const e=extent(ln.from,ln.to),o={from:ln.from,to:ln.to,y0:y,top:y+e.up,e};
+    y=o.top+4*SP+e.dn;o.y1=y;
+    const idx=[];for(let i=ln.from;i<ln.to;i++)idx.push(i);
+    const mins=idx.map((i,k)=>k?meas[i].mid:meas[i].start),fixed=idx.map((i,k)=>k?meas[i].f1:meas[i].f0);
+    o.w=wrStretch(mins,fixed,W,li===lines.length-1);
+    return o;
+  });
+  const full=Math.max(W,...L.map(o=>o.w.reduce((a,b)=>a+b,0)))+2,H=y+8;
+  // 3. draw
+  box.innerHTML='';
+  const R=new VF.Renderer(box,VF.Renderer.Backends.SVG);
+  R.resize(Math.ceil(full*z-.01),Math.ceil(H*z));
+  const g=R.getContext();g.scale(z,z);
+  g.setFillStyle(col.ink);g.setStrokeStyle(col.ink);
+  const svg=box.querySelector('svg');if(svg){svg.style.display='block';svg.setAttribute('role','img');svg.setAttribute('aria-label','Sheet music, '+s.bars.length+' bars')}
+  const lay={zoom:z,width:full*z,height:H*z,lines:[]},where=[],staves=[];
+  const text=(str,x,yy,size,weight,colr,style)=>{g.save();g.setFont('Inter Tight, Helvetica Neue, Arial, sans-serif',size,weight||'normal',style||'normal');g.setFillStyle(colr);g.fillText(str,x,yy);g.restore()};
+  L.forEach((o,li)=>{
+    const ll={y0:o.y0*z,y1:o.y1*z,staveTopY:o.top*z,lineGap:SP*z,bars:[]};
+    let x=1;
+    for(let i=o.from;i<o.to;i++){
+      const w=o.w[i-o.from],bar=s.bars[i],b=built[i],st=wrMakeStave(VF,x,o.top,w,s,i,i===o.from,col);
+      staves[i]=st;
+      const stt=KScore.barStatus(s,i);
+      if(stt.state!=='ok'){g.save();g.setFillStyle(wrAlpha(col.red,.13));g.fillRect(x,o.top-12,w,4*SP+24);g.restore()}
+      if(bar.ending){
+        const same=j=>j>=0&&j<s.bars.length&&s.bars[j].ending===bar.ending,T=VF.Volta.type;
+        const segStart=!(i>o.from&&same(i-1)),segEnd=!(i+1<o.to&&same(i+1)),closed=!same(i+1)&&bar.ending===1;
+        const fresh=!same(i-1); // a run continued from the line before has no left hook
+        const tp=segStart&&fresh?(segEnd&&closed?T.BEGIN_END:T.BEGIN):(segEnd&&closed?T.END:T.MID);
+        const vTop=o.y0+(o.e.text?18:0)+2;
+        st.setVoltaType(tp,segStart&&fresh?bar.ending+'.':'',vTop-(o.top-60));
+      }
+      st.setContext(g).draw();
+      if(b.voice){
+        new VF.Formatter().joinVoices([b.voice]).format([b.voice],st.getNoteEndX()-st.getNoteStartX()-12);
+        b.voice.draw(g,st);
+        b.beams.forEach(bm=>bm.setContext(g).draw());
+        b.tuplets.forEach(t=>t.vf.setContext(g).draw());
+      }
+      const evX=b.notes.map(n=>n.getAbsoluteX()*z);
+      ll.bars.push({i,x0:x*z,x1:(x+w)*z,nx0:st.getNoteStartX()*z,nx1:st.getNoteEndX()*z,evX});
+      where[i]=li;
+      // section names: the bar's above its start, an event's above that event
+      const ty=o.y0+13;
+      let tx=i===o.from?x+2:x+6;
+      if(i===o.from)text(String(i+1),x+1,o.top-Math.min(o.e.nu,16)+2,9,'normal',col.muted);
+      if(bar.sec){text(bar.sec,tx,ty,11,'bold',col.blue);tx+=bar.sec.length*7+10}
+      if(bar.tempo&&i>0)text('♩ = '+bar.tempo,tx,ty,11,'normal',col.ink);
+      bar.ev.forEach((ev,k)=>{if(ev.sec)text(ev.sec,b.notes[k].getAbsoluteX()-2,ty,11,'bold',col.blue)});
+      x+=w;
+    }
+    lay.lines.push(ll);
+  });
+  // ties (half ties at line breaks), slides, slurs
+  const noteAt=p=>p&&built[p.bar]&&built[p.bar].notes[p.ev];
+  s.bars.forEach((bar,i)=>bar.ev.forEach((ev,k)=>{
+    if(ev.rest||!ev.ps||!ev.ps.length)return;
+    const nx=wrNextEv(s,i,k),nev=nx&&s.bars[nx.bar].ev[nx.ev],a=built[i].notes[k],bn=noteAt(nx);
+    if(ev.tie&&nev&&!nev.rest&&nev.ps){
+      const lo=ev.ps.slice().reverse(),nlo=nev.ps.slice().reverse(),fi=[],la=[];
+      lo.forEach((p,j)=>{const q=nlo.findIndex(r=>r.m===p.m);if(q>=0){fi.push(j);la.push(q)}});
+      if(fi.length){
+        if(where[i]===where[nx.bar])new VF.StaveTie({first_note:a,last_note:bn,first_indices:fi,last_indices:la}).setContext(g).draw();
+        else{
+          new VF.StaveTie({first_note:a,last_note:null,first_indices:fi,last_indices:fi}).setContext(g).draw();
+          new VF.StaveTie({first_note:null,last_note:bn,first_indices:la,last_indices:la}).setContext(g).draw();
+        }
+      }
+    }
+    if(ev.sl){
+      const ya=a.getYs()[a.getYs().length-1],xa=a.getNoteHeadEndX()+2;
+      let xb,yb;
+      if(bn&&nev&&nev.ps&&nev.ps.length&&where[i]===where[nx.bar]){xb=bn.getNoteHeadBeginX()-2;yb=bn.getYs()[bn.getYs().length-1]}
+      else{ // next note on another line (or none): a short stroke towards it
+        const d=nev&&nev.ps&&nev.ps.length?Math.sign(nev.ps[0].m-ev.ps[0].m):0;
+        xb=Math.min(xa+16,staves[i].getX()+staves[i].getWidth()-2);yb=ya-5*d}
+      g.save();g.setLineWidth(1.4);g.beginPath();g.moveTo(xa,ya);g.lineTo(xb,yb);g.stroke();g.restore();
+    }
+  }));
+  let open=null;
+  s.bars.forEach((bar,i)=>bar.ev.forEach((ev,k)=>{
+    const sl=ev.look&&ev.look.slur;if(!sl)return;
+    const n=built[i].notes[k];
+    if(sl==='start'){open={i,n};return}
+    if(sl==='end'&&open){
+      if(where[open.i]===where[i])new VF.Curve(open.n,n,{}).setContext(g).draw();
+      else{new VF.Curve(open.n,null,{}).setContext(g).draw();new VF.Curve(null,n,{}).setContext(g).draw()}
+      open=null;
+    }
+  }));
+  if(open)new VF.Curve(open.n,null,{}).setContext(g).draw();
+  // cursor: a blue line before the event at cur.ev, or after the last one
+  const cb=Math.min(wr.cur.bar,s.bars.length-1),line=L[where[cb]],lb=line&&lay.lines[where[cb]].bars.find(q=>q.i===cb);
+  if(lb){
+    const ns=built[cb].notes,ce=Math.min(wr.cur.ev,ns.length);
+    let cx;
+    if(ce<ns.length)cx=ns[ce].getAbsoluteX()-((ns[ce].getMetrics&&ns[ce].getMetrics().modLeftPx)||0)-5;
+    else if(ns.length){const l=ns[ns.length-1];cx=Math.min(l.getNoteHeadEndX()+10,staves[cb].getNoteEndX()+4)}
+    else cx=staves[cb].getNoteStartX()+6;
+    g.save();g.setStrokeStyle(col.blue);g.setLineWidth(2);g.beginPath();g.moveTo(cx,line.top-8);g.lineTo(cx,line.top+4*SP+8);g.stroke();g.restore();
+    lay.cursor={x:cx*z,bar:cb,ev:ce};
+  }
+  wr.lay=lay;
+  wrInfo();
+  return lay;
+}
+addEventListener('resize',()=>{if(view==='write'&&wr.score&&window.Vex){const w=$('wrStaff').clientWidth;if(w&&w!==wrW)renderWrite()}});
+try{matchMedia('(prefers-color-scheme: dark)').addEventListener('change',()=>{if(view==='write'&&wr.score&&window.Vex)renderWrite()})}catch(e){}
+window.__wr={get state(){return wr},renderWrite,wrPush,loadVexFlow};
+$('wrRetry').onclick=openWrite;
+/* ---------- end Write view ---------- */
+
 /* ---------- draft & views ---------- */
 function saveDraft(){lsSet('komuz-draft',{tuning,tabTuning,chords:$('chordInput').value,chordPins,tab:$('tabInput').value,mel:songMel,oct:songOct,chordMode})}
-function setView(v){if(v!==view){const el=$('v-'+v);if(el){el.classList.remove('reveal');void el.offsetWidth;el.classList.add('reveal')}}view=v;['chords','tabs','analyze','tuner','songs'].forEach(k=>{$('v-'+k).hidden=k!==v;$('t-'+k).setAttribute('aria-selected',k===v)});if(v!=='tuner'){stopTone();if(typeof stopMic==='function')stopMic()}if(v!=='tabs')stopPlay();if(v!=='analyze'&&typeof stopAn==='function'){stopAn();$('anPlayClip').textContent='▶ Hear this part'}refreshView()}
-['chords','tabs','analyze','tuner','songs'].forEach(k=>$('t-'+k).onclick=()=>setView(k));
+function setView(v){if(v!==view){const el=$('v-'+v);if(el){el.classList.remove('reveal');void el.offsetWidth;el.classList.add('reveal')}}view=v;['chords','tabs','write','analyze','tuner','songs'].forEach(k=>{$('v-'+k).hidden=k!==v;$('t-'+k).setAttribute('aria-selected',k===v)});if(v!=='tuner'){stopTone();if(typeof stopMic==='function')stopMic()}if(v!=='tabs')stopPlay();if(v!=='analyze'&&typeof stopAn==='function'){stopAn();$('anPlayClip').textContent='▶ Hear this part'}refreshView()}
+['chords','tabs','write','analyze','tuner','songs'].forEach(k=>$('t-'+k).onclick=()=>setView(k));
 function refreshView(){
   if(view==='chords')renderChords();
   else if(view==='tabs')renderTabs();
+  else if(view==='write'){openWrite();showOnNeck([],null,'Neck')}
   else if(view==='analyze'){showOnNeck([],null,'Neck');if(!$('imAudio').hidden){drawWave();drawRoll()}else showSheet()}
   else if(view==='tuner'){renderTuner();showOnNeck([1,2,3].map(s=>({s,off:0,f:'○'})),null,'Open strings')}
   else {renderSongs();showOnNeck([],null,'Neck')}
