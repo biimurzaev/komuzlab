@@ -478,6 +478,7 @@ input[type=text],textarea{background:var(--paper);border-color:var(--hair)}
     <div id="staff" class="staff"></div>
     <p class="msg">Tap a line's ▶ to start from that line. Loop line repeats one line; Line by line plays each line a few times, then moves on by itself.</p>
 
+    <div class="row"><button class="btn ghost small" id="tabToWrite">Open in Write</button><span class="msg">Edit this melody as a sheet.</span></div>
     <details class="edit" id="editBox">
       <summary><h2 style="display:inline">Edit the tab</h2></summary>
       <div style="display:flex;flex-direction:column;gap:12px;margin-top:10px">
@@ -503,6 +504,16 @@ input[type=text],textarea{background:var(--paper);border-color:var(--hair)}
     <div>
       <h2>Write the sheet</h2>
       <button class="wr-head" id="wrInfo" aria-expanded="false" aria-controls="wrPick" title="Time, key, clef and tempo from this bar on"></button>
+    </div>
+    <div class="row">
+      <input type="text" id="wrTitle" placeholder="Song name" autocomplete="off" style="flex:1;min-width:0" aria-label="Song name for the sheet">
+      <button class="btn" id="wrSave">Save</button>
+    </div>
+    <p class="msg" id="wrNote" hidden aria-live="polite"></p>
+    <div class="wr-pop" id="wrAsk" hidden role="alertdialog" aria-labelledby="wrAskQ">
+      <p id="wrAskQ" style="margin:0"></p>
+      <div id="wrAskBody"></div>
+      <div class="row" id="wrAskBtns" style="gap:6px"></div>
     </div>
     <div class="wr-pop" id="wrPick" hidden role="group" aria-label="Bar settings">
       <p class="lbl" id="wrPickFrom" style="margin:0">From bar 1 on</p>
@@ -705,7 +716,7 @@ input[type=text],textarea{background:var(--paper);border-color:var(--hair)}
       <div class="dt-m"><span class="dt-meta" id="dtMeta"></span></div>
       <div class="dt-m"><p class="dt-syn" id="dtSyn"></p></div>
       <div class="dt-m"><p class="dt-cred">Arranged for three strings in KomuzLab. Комуз үчүн.</p></div>
-      <div class="dt-m"><div class="row"><button class="btn" id="dtOpen">Open in tabs / ачуу</button><button class="btn ghost" id="dtHear">Hear it / угуу</button></div></div>
+      <div class="dt-m"><div class="row"><button class="btn" id="dtOpen">Open in tabs / ачуу</button><button class="btn ghost" id="dtWrite">Fix in Write</button><button class="btn ghost" id="dtHear">Hear it / угуу</button></div></div>
     </div>
     <div class="dt-right">
       <svg id="dtPoster" viewBox="0 0 474 900" role="img" aria-label="Song cover">
@@ -2083,9 +2094,9 @@ function renderKeys(){
   [1,2,3].forEach(s=>{const b=document.createElement('button');b.innerHTML='S'+s;b.setAttribute('aria-label','String '+s);b.disabled=pendFinger==null;b.style.opacity=pendFinger==null?.45:1;b.onclick=()=>{if(pendFinger==null)return;insertTok(pendFinger+SUP[s]);pendFinger=null;renderKeys()};fk.appendChild(b)});
   const lk=document.createElement('div');lk.className='row';lk.style.gridColumn='1 / -1';lk.innerHTML='<span class="lbl">Length of last note</span>';
   [[',,','¼'],[',','½'],['','1'],['.','1½'],['-','2'],['--','3']].forEach(([sx,lab])=>{const b=document.createElement('button');b.className='chip';b.textContent=lab;b.style.fontFamily='var(--mono)';b.setAttribute('aria-label',lab+' beat');
-    b.onclick=()=>{const ta=$('tabInput');ta.value=ta.value.replace(/([0-4][¹²³])[,.'\-]*\s*$/,(m0,g)=>g+sx);onTabInput()};lk.appendChild(b)});
+    b.onclick=()=>{const ta=$('tabInput');ta.value=ta.value.replace(/([0-4][¹²³])[,.'\-t]*\s*$/,(m0,g)=>g+sx);onTabInput()};lk.appendChild(b)});
   const sk=document.createElement('div');sk.className='row';sk.style.gridColumn='1 / -1';
-  const slb=document.createElement('button');slb.className='chip';slb.textContent='Slide to next /';slb.onclick=()=>{const ta=$('tabInput');if(/[¹²³][,.\-]*\s*$/.test(ta.value)){ta.value=ta.value.replace(/\s*$/,'')+'/';onTabInput()}};
+  const slb=document.createElement('button');slb.className='chip';slb.textContent='Slide to next /';slb.onclick=()=>{const ta=$('tabInput');if(/[¹²³][,.\-t]*\s*$/.test(ta.value)){ta.value=ta.value.replace(/\s*$/,'')+'/';onTabInput()}};
   const scb=document.createElement('button');scb.className='chip';scb.textContent='+ Section name';scb.onclick=()=>{insertTok('{Part}');const ta=$('tabInput');const i=ta.value.lastIndexOf('{Part}');ta.focus();try{ta.setSelectionRange(i+1,i+5)}catch(e){}};
   sk.append(slb,scb);
   const del=document.createElement('button');del.textContent='⌫';del.setAttribute('aria-label','Delete last');del.onclick=()=>{const ta=$('tabInput');ta.value=ta.value.trimEnd().replace(/\S+$/,'').trimEnd();onTabInput()};fk.appendChild(del);fk.appendChild(lk);fk.appendChild(sk);
@@ -2533,7 +2544,7 @@ function lsGet(k){try{return JSON.parse(localStorage.getItem(k)||'null')}catch(e
 function lsSet(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}
 function currentSong(title){const tt={...(tabTuning||tuning)};const mel=songMel||KCore.melFromTab($('tabInput').value,tt);
   const shown=!shownAsWritten&&convToks;return {swing:player.swing,title,tuning:{...tuning},chords:$('chordInput').value,chordPins,tab:shown?convToks.map(tokText).join(' '):$('tabInput').value,tabTuning:shown?{...tuning}:tt,mel:melPack(mel),oct:octMiss?(lastGood?curOct:null):songOct,chordMode,updated:Date.now()}}
-function openSaved(sg){chordPins=sg.chordPins||{};songMel=sg.mel&&sg.mel.length?melUnpack(sg.mel):null;lastGoodKey='';curOct=0;songOct=sg.oct??null;chordMode=sg.chordMode||'melody';lastGood=null;setSwing(sg.swing);if(sg.tempo){$('tempo').value=sg.tempo;$('tempoVal').textContent=sg.tempo}tuning=normT(sg.tuning);tabTuning=normT(sg.tabTuning||sg.tuning);$('chordInput').value=sg.chords||'';$('tabInput').value=sg.tab||'';$('songTitle').value=sg.title;selChord=0;selShape=null;refresh();setView(sg.tab&&!sg.chords?'tabs':'chords');saveDraft()}
+function openSaved(sg,opts={}){chordPins=sg.chordPins||{};songMel=sg.mel&&sg.mel.length?melUnpack(sg.mel):null;lastGoodKey='';curOct=0;songOct=sg.oct??null;chordMode=sg.chordMode||'melody';lastGood=null;setSwing(sg.swing);if(sg.tempo){$('tempo').value=sg.tempo;$('tempoVal').textContent=sg.tempo}tuning=normT(sg.tuning);tabTuning=normT(sg.tabTuning||sg.tuning);$('chordInput').value=sg.chords||'';$('tabInput').value=sg.tab||'';$('songTitle').value=sg.title;selChord=0;selShape=null;refresh();if(!opts.stay)setView(sg.tab&&!sg.chords?'tabs':'chords');saveDraft()}
 function renderSongs(){if(typeof shelfSync==='function')shelfSync();
   const el=$('songList');el.innerHTML='';
   if(!songs.length){el.innerHTML='<p class="msg">No songs yet. Name what you have now and tap Save. It keeps the tuning, chords and tab together.</p>';return}
@@ -2554,8 +2565,9 @@ async function removeSong(sg){
   if(store&&sg.id){try{await store.doc(sg.id).delete()}catch(e){$('songMsg').textContent='Could not delete from your account. Try again.'}}
   else lsSet('komuz-songs',songs);
 }
-async function saveSongData(data){
-  const ex=songs.find(x=>x.title.toLowerCase()===data.title.toLowerCase());
+/* exIn: the saved song to update (null: a new one); left out, it is the song with the same title */
+async function saveSongData(data,exIn){
+  const ex=exIn!==undefined?exIn:songs.find(x=>x.title.toLowerCase()===data.title.toLowerCase());
   if(store){const id=ex&&ex.id?ex.id:'s'+Date.now();await store.doc(id).set(data);
     if(!songsDocs){const i=songs.indexOf(ex);if(i>=0)songs[i]={...data,id};else songs.push({...data,id});renderSongs()}return 's:'+id}
   if(ex)Object.assign(ex,data);else songs.push(data);lsSet('komuz-songs',songs);renderSongs();return 's:'+data.title;
@@ -3654,6 +3666,56 @@ function wrPickupBeats(v,cap){
   const b=Math.round(Number(v)*4)/4;
   return Number.isFinite(b)&&b>0&&b<cap?b:0;
 }
+/* where a section name goes: the edit target, except that with the cursor at the start of a bar and nothing selected it
+   is the cursor's bar (its first event), not the note before it in the previous bar */
+function wrSecTarget(bars,cur,sel){
+  const hasSel=sel&&bars[sel.bar]&&sel.ev>=0&&sel.ev<bars[sel.bar].ev.length;
+  if(!hasSel&&cur.ev===0&&cur.bar<bars.length)return {bar:cur.bar,ev:0};
+  return wrEditTarget(bars,cur,sel)||{bar:Math.min(cur.bar,bars.length-1),ev:0};
+}
+/* which version a saved doc opens in Write: 'score' (made in Write, notes unchanged since), 'changed' (made in Write,
+   then changed in Tabs) or 'rebuild' (no sheet yet). curPrint: melPrint of the doc's current notes */
+function wrOpenChoice(doc,curPrint){
+  if(!doc||!doc.score||!doc.score.bars||!doc.score.bars.length||!doc.scorePrint)return 'rebuild';
+  return doc.scorePrint===curPrint?'score':'changed';
+}
+/* the saved tab is the user's own fingering when it differs from the engine's tab for the same notes (spacing ignored);
+   an empty saved tab has nothing to lose */
+const wrTabNorm=t=>String(t||'').trim().split(/\s+/).filter(Boolean).join(' ');
+function wrHandMade(savedTab,engineTab){
+  const a=wrTabNorm(savedTab);
+  return !!a&&a!==wrTabNorm(engineTab);
+}
+/* look-only symbols (ev.look) of the old sheet carried onto a rebuilt one, bar by bar where a bar's notes still match
+   (pitches and lengths). Old bars are taken in playing order (oldOrder, e.g. KScore.playOrder) since a rebuild writes
+   repeats in full; a bar is looked for a few bars ahead so one inserted or removed bar does not lose the rest. */
+function wrCarryLook(oldScore,oldOrder,newScore){
+  const sig=b=>JSON.stringify(b.ev.map(e=>[e.rest||!e.ps?0:e.ps.map(p=>p.m),e.base,e.dots||0,e.tup||0]));
+  const olds=oldOrder.map(i=>oldScore.bars[i]),oSig=olds.map(sig),out=structuredClone(newScore);
+  let j=0;
+  out.bars.forEach(b=>{
+    const s=sig(b);
+    for(let k=j;k<olds.length&&k<j+4;k++){
+      if(oSig[k]!==s)continue;
+      olds[k].ev.forEach((e,x)=>{if(e.look)b.ev[x].look=structuredClone(e.look)});
+      j=k+1;return;
+    }
+  });
+  return out;
+}
+/* the saved-song doc for a Write save. ex: the doc being updated (null for a new song); mel: toMel(score).
+   o: {title, tuning (app tuning, for new songs), oldMel (ex's notes, from its mel or its tab), now, melPrint, melPack,
+   fitTab(mel, tuning, {oct, chordMode}) -> tab text or ''}. Other fields of ex are kept; the tab is re-fitted for the
+   doc's tuning only when the notes changed. */
+function wrSongDoc(ex,score,mel,o){
+  const d=ex?{...ex}:{tuning:{...o.tuning},tabTuning:{...o.tuning},chords:'',chordPins:{},oct:null,
+    chordMode:mel.some(x=>x[0].length>1)?'together':'melody',by:'Written in KomuzLab',tab:''};
+  delete d.id;
+  const print=o.melPrint(mel),changed=!ex||!o.oldMel||!o.oldMel.length||o.melPrint(o.oldMel)!==print;
+  d.title=o.title;d.score=score;d.scorePrint=print;d.mel=o.melPack(mel);d.tempo=score.tempo;d.updated=o.now;
+  if(changed){d.tab=o.fitTab(mel,d.tuning,{oct:d.oct,chordMode:d.chordMode})||'';d.tabTuning={...d.tuning}}
+  return d;
+}
 /* wr-pure:end */
 /* x extent of formatted VexFlow notes, from their tick contexts (no stave needed) */
 function wrSpan(notes){
@@ -3671,7 +3733,7 @@ function wrInfo(){
   const b=Math.min(wr.cur.bar,s.bars.length-1),c=KScore.ctx(s,b);
   $('wrInfo').textContent=c.ts[0]+'/'+c.ts[1]+' · '+wrBadge(c.key)+' · bar '+(b+1)+' of '+s.bars.length;
 }
-function wrSaveDraft(){lsSet('komuz-write-draft',{score:wr.score,cur:wr.cur,songId:wr.songId,dirty:wr.dirty})}
+function wrSaveDraft(){lsSet('komuz-write-draft',{score:wr.score,cur:wr.cur,songId:wr.songId,dirty:wr.dirty,title:$('wrTitle').value})}
 /* next = {score, cur?} as the KScore ops return it, or a bare Score */
 function wrPush(next){
   const n=next&&next.bars?{score:next}:next;
@@ -3687,7 +3749,7 @@ function wrPush(next){
 function openWrite(){
   if(!wr.score){
     const d=lsGet('komuz-write-draft');
-    if(d&&d.score&&d.score.bars&&d.score.bars.length){wr.score=d.score;wr.cur=d.cur||{bar:0,ev:0};wr.songId=d.songId||null;wr.dirty=!!d.dirty}
+    if(d&&d.score&&d.score.bars&&d.score.bars.length){wr.score=d.score;wr.cur=d.cur||{bar:0,ev:0};wr.songId=d.songId||null;wr.dirty=!!d.dirty;$('wrTitle').value=d.title||''}
     else{wr.score=KScore.newScore();wr.cur={bar:0,ev:0}}
   }
   wrInfo();
@@ -4265,7 +4327,7 @@ function wrSyncSyms(){
   box.querySelectorAll('[data-look]').forEach(el=>{const k=el.dataset.look;pr(el,k==='sl'?!!(e&&e.sl):!!L[k],k==='sl'?!snd:!e)});
   box.querySelectorAll('[data-slur]').forEach(el=>pr(el,L.slur===el.dataset.slur,!e));
   box.querySelectorAll('[data-dyn]').forEach(el=>pr(el,L.dyn===el.dataset.dyn,!e));
-  if(document.activeElement!==$('wrSec'))$('wrSec').value=wrSecAt(tg||{bar:b,ev:0});
+  if(document.activeElement!==$('wrSec'))$('wrSec').value=wrSecAt(wrSecTarget(s.bars,wr.cur,wr.sel));
   if(document.activeElement!==$('wrSymTempo'))$('wrSymTempo').value=KScore.ctx(s,b).tempo;
 }
 function wrLook(patch){const tg=wrTarget();if(tg&&wrEvAt(tg))wrEdit(KScore.setLook(wr.score,tg,patch))}
@@ -4278,10 +4340,10 @@ function wrSymClick(el){
   else if(d.slur)wrLook({slur:L.slur===d.slur?null:d.slur});
   else if(d.dyn)wrLook({dyn:L.dyn===d.dyn?null:d.dyn});
 }
-/* section name (as typed; empty clears) on the edit target, or on the cursor's bar when there is none */
+/* section name (as typed; empty clears) where wrSecTarget says: the edit target, or the cursor's bar at a bar start */
 function wrApplySec(){
   const s=wr.score;if(!s)return;
-  const v=$('wrSec').value.trim(),tg=wrTarget()||{bar:wrCurBar(),ev:0};
+  const v=$('wrSec').value.trim(),tg=wrSecTarget(s.bars,wr.cur,wr.sel);
   if(v===wrSecAt(tg))return;
   wrEdit(KScore.setSection(s,tg,v||null));
 }
@@ -4312,6 +4374,138 @@ function wrClosePops(){
   $('wrSec').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();wrApplySec()}});
   $('wrSymTempo').onchange=()=>wrSetTempo($('wrSymTempo').value);
 }
+/* ---------- Write: open a song, save it ---------- */
+/* a saved song's key in wr.songId: its id, or its title for browser-only songs saved before songs had ids */
+const wrDocKey=sg=>sg.id||('t:'+String(sg.title||'').toLowerCase());
+const wrFindDoc=k=>k?songs.find(sg=>wrDocKey(sg)===k)||null:null;
+const wrByTitle=t=>t?songs.find(x=>String(x.title||'').toLowerCase()===t.toLowerCase())||null:null;
+/* a saved doc's notes: its mel, else read from its tab */
+function wrDocMel(doc){
+  if(doc.mel&&doc.mel.length)return melUnpack(doc.mel);
+  try{return doc.tab?KCore.melFromTab(doc.tab,normT(doc.tabTuning||doc.tuning)):[]}catch(e){return []}
+}
+/* the engine's own tab for these notes in tuning t ('' when they do not fit) */
+function wrEngineTab(mel,t,o){
+  try{const r=KCore.fitMelody(mel,normT(t),{oct:o.oct,chordMode:o.chordMode});return r&&r.toks?r.toks.map(tokText).join(' '):''}
+  catch(e){return ''}
+}
+function wrSay(text,err){const n=$('wrNote');n.hidden=!text;n.className='msg'+(err?' err':'');n.textContent=text||''}
+/* an inline question in the Write panel: q, an optional body element, buttons [{t, fn, ghost}] (a click closes it first) */
+function wrAsk(q,body,btns){
+  $('wrAskQ').textContent=q;
+  const b=$('wrAskBody');b.innerHTML='';if(body)b.appendChild(body);b.hidden=!body;
+  const r=$('wrAskBtns');r.innerHTML='';
+  btns.forEach(x=>{const e=document.createElement('button');e.className='btn small'+(x.ghost?' ghost':'');e.textContent=x.t;
+    e.onclick=()=>{wrAskClose();if(x.fn)x.fn()};r.appendChild(e)});
+  const box=$('wrAsk');box.hidden=false;
+  const f=r.querySelector('button');if(f)f.focus({preventScroll:true});
+  try{box.scrollIntoView({block:'nearest'})}catch(e){}
+}
+function wrAskClose(){$('wrAsk').hidden=true;$('wrAskBody').innerHTML='';$('wrAskBtns').innerHTML=''}
+/* put a score on the sheet as a fresh start (no undo history) */
+function wrLoad(score,o){
+  wrAskClose();wrOpenPick(false);wrOpenSyms(false);wrSay('');
+  wr.score=score;wr.cur={bar:0,ev:0};wr.sel=null;wr.undo=[];wr.redo=[];
+  wr.songId=o.songId||null;wr.dirty=!!o.dirty;$('wrTitle').value=o.title||'';
+  wrSaveDraft();wrInfo();renderWrite(); // renderWrite draws nothing until VexFlow is there; openWrite draws it then
+}
+/* rebuild a sheet from notes; on lengths it cannot write it says so and the current sheet stays */
+function wrRebuild(mel,base,opts,oldScore){
+  let s;
+  try{s=KScore.fromMel(mel,opts)}
+  catch(e){wrSay("This song has note lengths the sheet can't show yet: "+e.message,true);return null}
+  if(oldScore)s=wrCarryLook(oldScore,KScore.playOrder(oldScore),s);
+  wrLoad(s,base);return s;
+}
+function wrKeyHint(f){
+  const n=$('wrNote');n.hidden=false;n.className='msg';n.innerHTML='';
+  const b=document.createElement('button');b.className='chip';b.id='wrKeyHint';b.textContent='Key guessed: '+wrSig(f)+' — tap to change';
+  b.onclick=()=>{wr.cur={bar:0,ev:0};wr.sel=null;wrSay('');renderWrite();wrOpenPick(true);$('wrKey').focus()};
+  n.appendChild(b);
+}
+/* an older song (notes only): ask the time signature and pickup once, then lay the notes into bars */
+function wrAskTs(mel,base,tempo){
+  const box=document.createElement('div');box.className='row';box.style.gap='6px';
+  let ts='4/4';
+  const chips=['4/4','3/4','6/8','2/4'].map(v=>{const c=document.createElement('button');c.type='button';c.className='chip';c.textContent=v;
+    c.setAttribute('aria-pressed',v===ts?'true':'false');
+    c.onclick=()=>{ts=v;chips.forEach(x=>x.setAttribute('aria-pressed',x.textContent===ts?'true':'false'))};return c});
+  const pk=document.createElement('input');pk.type='number';pk.id='wrAskPickup';pk.min='0';pk.step='0.5';pk.value='0';pk.className='pgnum wr-num';
+  pk.setAttribute('aria-label','Pickup beats before bar 1 (0 for none)');
+  const lab=document.createElement('span');lab.className='sub';lab.textContent='pickup beats';
+  box.append(...chips,pk,lab);
+  wrAsk('How is “'+(base.title||'this song')+'” counted? Pick the time signature and any pickup beats before bar 1.',box,[
+    {t:'Open',fn:()=>{const t=ts.split('/').map(Number),p=wrPickupBeats(pk.value,t[0]*4/t[1]);
+      const s=wrRebuild(mel,base,{ts:t,pickup:p,tempo:Number(tempo)||90});
+      if(s)wrKeyHint(s.bars[0].key)}},
+    {t:'Cancel',ghost:true}]);
+}
+/* the sheet settings an old score was written in, for rebuilding it from changed notes */
+function wrRebuildOpts(score){
+  const c=KScore.ctx(score,0);
+  return {ts:c.ts,key:c.key,clef:c.clef,pickup:score.pickup||0,tempo:score.tempo};
+}
+/* open a song in Write. it: a shelf item {kind:'lib'|'saved', src}, or {kind:'tabs'} for the song open in Tabs */
+function openInWrite(it){
+  if(!it)return;
+  let doc=null,mel=[],title='',songId=null,tempo=null;
+  if(it.kind==='lib'){const sg=it.src;mel=melUnpack(sg.mel)||melOf(sg.n);title=sg.title||'';tempo=sg.tempo}
+  else if(it.kind==='saved'){doc=wrFindDoc(wrDocKey(it.src))||it.src;mel=wrDocMel(doc);title=doc.title||'';songId=wrDocKey(doc);tempo=doc.tempo}
+  else{ // Tabs: its notes as they are now; the saved song with that name (if any) gives the sheet and is saved over
+    title=$('songTitle').value.trim();
+    try{mel=melUnpack(currentSong(title).mel)||[]}catch(e){mel=[]}
+    const ex=wrByTitle(title);
+    if(ex){doc={...ex,mel:melPack(mel)};songId=wrDocKey(ex)}
+    tempo=Number($('tempo').value)||null;
+  }
+  setView('write');
+  if(!mel.length){wrSay('This song has no notes to put on a sheet.',true);return}
+  const go=()=>{
+    const base={songId,title},ch=doc?wrOpenChoice(doc,KScore.melPrint(mel)):'rebuild';
+    if(ch==='score')wrLoad(structuredClone(doc.score),base);
+    else if(ch==='changed')wrAsk('This song was changed in Tabs since you last saved the sheet.',null,[
+      {t:'Open the Tabs version',fn:()=>wrRebuild(mel,{...base,dirty:true},wrRebuildOpts(doc.score),doc.score)},
+      {t:'Open the sheet as last saved',ghost:true,fn:()=>wrLoad(structuredClone(doc.score),{...base,dirty:true})}]);
+    else wrAskTs(mel,base,tempo);
+  };
+  if(wr.dirty&&wr.score&&!wrIsEmpty(wr.score))
+    wrAsk('The sheet has changes that are not saved. Open “'+(title||'this song')+'” instead?',null,[{t:'Open it',fn:go},{t:'Keep my sheet',ghost:true}]);
+  else go();
+}
+/* save the sheet as a saved song: the one it was opened from, else the one with this name, else a new one */
+function saveWrite(){
+  const s=wr.score;if(!s)return;
+  const title=$('wrTitle').value.trim();
+  if(!title){wrSay('Give the song a name first.',true);$('wrTitle').focus();return}
+  const mel=KScore.toMel(s);
+  if(!mel.length){wrSay('Write some notes first.',true);return}
+  const ex=wrFindDoc(wr.songId)||wrByTitle(title),oldMel=ex?wrDocMel(ex):null;
+  const changed=!ex||KScore.melPrint(mel)!==KScore.melPrint(oldMel);
+  const hand=ex&&changed&&oldMel.length&&wrHandMade(ex.tab,wrEngineTab(oldMel,ex.tabTuning||ex.tuning,ex));
+  const go=()=>wrSaveNow(s,mel,ex,oldMel,title);
+  if(hand)wrAsk('Your own fingering in Tabs will be replaced.',null,[{t:'Replace and save',fn:go},{t:'Cancel',ghost:true}]);
+  else go();
+}
+async function wrSaveNow(s,mel,ex,oldMel,title){
+  const data=wrSongDoc(ex,structuredClone(s),mel,{title,tuning,oldMel,now:Date.now(),melPrint:KScore.melPrint,melPack,fitTab:wrEngineTab});
+  if(!ex&&!store)data.id='s'+Date.now();
+  const was=ex?String(ex.title||''):title;
+  $('wrSave').disabled=true;
+  try{
+    const key=await saveSongData(data,ex);
+    const id=store?String(key).slice(2):(ex&&ex.id)||data.id,saved=id?{...data,id}:{...data};
+    wr.songId=wrDocKey(saved);if(wr.score===s)wr.dirty=false;wrSaveDraft();
+    wrSay((ex?'Updated “':'Saved “')+title+'”'+(store?'.':' in this browser.'));
+    const open=$('songTitle').value.trim().toLowerCase();
+    if(open&&(open===was.toLowerCase()||open===title.toLowerCase()))openSaved(saved,{stay:true});
+  }catch(e){wrSay('Could not save to your account ('+((e&&e.code)||'error')+'). Try again in a moment.',true)}
+  finally{$('wrSave').disabled=false}
+}
+$('wrSave').onclick=saveWrite;
+$('wrTitle').addEventListener('input',()=>{if(wr.score)wrSaveDraft()});
+$('wrTitle').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();saveWrite()}});
+$('dtWrite').onclick=()=>{const it=dtItem;closeDetail(()=>{if(!it)return;openInWrite(it);$('lab').scrollIntoView({behavior:RM.matches?'auto':'smooth'})})};
+$('tabToWrite').onclick=()=>openInWrite({kind:'tabs'});
 const WR_KEYLEN={'1':'w','2':'h','4':'q','8':'8','6':'16'};
 /* laptop keys; capture phase so the komuz keyboard does not also play the letters while writing */
 addEventListener('keydown',e=>{
@@ -4348,7 +4542,7 @@ addEventListener('keydown',e=>{
 },true);
 window.__wr={get state(){return wr},renderWrite,wrPush,loadVexFlow,hitTest,pointFor:wrPointFor,undo:wrUndo,redo:wrRedo,
   setZoom:wrSetZoom,select:wrSelect,step:wrStep,openPick:wrOpenPick,openSyms:wrOpenSyms,barSet:wrBarSet,setTempo:wrSetTempo,
-  setPickup:wrSetPickup,applySec:wrApplySec,symClick:wrSymClick};
+  setPickup:wrSetPickup,applySec:wrApplySec,symClick:wrSymClick,openInWrite,saveWrite};
 /* ---------- end Write view ---------- */
 
 /* ---------- draft & views ---------- */
