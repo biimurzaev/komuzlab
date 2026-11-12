@@ -274,9 +274,67 @@ function setBar(score, barIdx, patch, cur) {
   return { score: respell(s), cur: cur ? { bar: cur.bar, ev: cur.ev } : undefined };
 }
 
+/* bar indices in playing order: repeats played out once, ending:1 bars only on the first pass, ending:2 only on the
+   second. A repEnd jumps back to the last repStart (bar 0 if none since the previous repeat). No nesting. */
+function playOrder(score) {
+  const bars = score.bars, order = [], taken = new Set();
+  let i = 0, start = 0, pass = 1, jumpedFrom = -1;
+  while (i < bars.length) {
+    const bar = bars[i];
+    if (pass === 2 && i > jumpedFrom && !bar.ending) { pass = 1; jumpedFrom = -1; start = i; } // repeat done
+    if (bar.repStart) start = i;
+    if (bar.ending && bar.ending !== pass) { i++; continue; }
+    order.push(i);
+    if (bar.repEnd && !taken.has(i)) { taken.add(i); jumpedFrom = i; pass = 2; i = start; continue; }
+    i++;
+  }
+  return order;
+}
+
+/* score -> the page's unpacked mel: [[pitches high->low], beats, sec|null, slide][] in playing order.
+   A tie merges into the next event only when it has the same pitch set (slide then from the last piece); rests
+   lengthen the previous event (dropped before the first note); a bar's sec goes on its first sounding event,
+   first pass only. Look-only fields are ignored. */
+function toMel(score) {
+  const mel = [], seen = new Set();
+  let sec = null, tied = false;
+  for (const bi of playOrder(score)) {
+    const bar = score.bars[bi];
+    if (bar.sec && !seen.has(bi)) sec = bar.sec;
+    seen.add(bi);
+    for (const ev of bar.ev) {
+      const beats = evBeats(ev), last = mel[mel.length - 1];
+      if (ev.rest || !ev.ps || !ev.ps.length) {
+        if (last) last[1] += beats;
+        tied = false;
+        continue;
+      }
+      const ps = ev.ps.map(p => p.m).sort((a, b) => b - a);
+      if (tied && last && last[0].length === ps.length && last[0].every((m, k) => m === ps[k])) {
+        last[1] += beats;
+        last[3] = !!ev.sl;
+      } else {
+        mel.push([ps, beats, sec, !!ev.sl]);
+        sec = null;
+      }
+      tied = !!ev.tie;
+    }
+  }
+  return mel;
+}
+
+/* stable fingerprint of a mel (unpacked [[ps],b,sec,sl] or saved {p,b,sec,sl} form); beats rounded to 1e-6 */
+function melPrint(mel) {
+  return JSON.stringify(mel.map(e => {
+    const [ps, b, sec, sl] = Array.isArray(e) ? e : [e.p, e.b, e.sec, e.sl];
+    return [ps.slice().sort((x, y) => y - x), +(+b).toFixed(6), sec == null ? null : String(sec), sl ? 1 : 0];
+  }));
+}
+
 const KScore = {
   newScore, evBeats, ctx, barCap, barStatus, diaToMidi, alterAt, splitBeats, respell,
   place, addToChord, remove, setLength, setAlter, octave, toggleTie, toggleSlide, setBar, setLook,
+  playOrder, toMel, melPrint,
 };
 if (typeof module !== 'undefined' && module.exports) module.exports = KScore; else root.KScore = KScore;
 })(typeof self !== 'undefined' ? self : this);
