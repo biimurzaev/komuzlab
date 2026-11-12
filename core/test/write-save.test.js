@@ -134,3 +134,15 @@ test('rebuilt sheets keep look-only symbols on bars whose notes still match, thr
   assert.equal(full.bars.length, 4);
   assert.deepEqual([1, 3].map(i => full.bars[i].ev[0].look), [{ stacc: true }, { stacc: true }]);
 });
+
+test('changed notes re-fit the tab in the song\'s tab tuning (from "Find easier tunings") and keep it', () => {
+  const ex = { id: 's5', title: 'T', tuning: { 1: 52, 2: 45, 3: 50 }, tabTuning: { 1: 50, 2: 45, 3: 50 }, tab: '0 0', mel: melPack([[[60], 1]]) };
+  const score = S.fromMel([[[60], 1], [[62], 1], [[64], 2]], { ts: [4, 4] });
+  const seen = [];
+  const d = W.wrSongDoc(ex, score, S.toMel(score), { title: 'T', tuning: ex.tuning, oldMel: [[[60], 1]], now: 1,
+    melPrint: S.melPrint, melPack, fitTab: (m, t) => { seen.push(t); return 'tab'; } });
+  assert.deepEqual(seen, [{ 1: 50, 2: 45, 3: 50 }]);
+  assert.deepEqual(d.tabTuning, { 1: 50, 2: 45, 3: 50 });
+  assert.deepEqual(d.tuning, { 1: 52, 2: 45, 3: 50 });
+  assert.equal(d.tab, 'tab');
+});
