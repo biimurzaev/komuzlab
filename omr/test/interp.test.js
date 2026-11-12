@@ -1,0 +1,16 @@
+const test=require('node:test'),assert=require('node:assert');const OMR=require('../omr');
+const N=(x,step,o={})=>({t:'note',x,step,head:'black',stem:'up',stemX:x+6,beams:0,dots:0,acc:null,tie:false,grace:false,...o});
+const hdr=(k)=>[{t:'clef',kind:'treble',sp:11.5,x:0},{t:'key',sharps:k,x:10}];
+const ms=r=>r.notes.map(n=>n.m);
+test('key 2 sharps -> F#',()=>{const r=OMR.interpret([...hdr(2),N(100,1),N(140,8)]);assert.deepEqual(ms(r),[66,78])});
+test('flats key -3: E, A, B flat',()=>{const r=OMR.interpret([...hdr(-3),N(100,0),N(140,3),N(180,4)]);assert.deepEqual(ms(r),[63,68,70])});
+test('accidental lasts to barline',()=>{const r=OMR.interpret([...hdr(2),N(100,1,{acc:0}),N(140,1),{t:'bar',x:170,kind:'single'},N(200,1)]);assert.deepEqual(ms(r),[65,65,66])});
+test('durations from beams, dots, heads',()=>{const r=OMR.interpret([...hdr(0),N(100,2,{beams:1,dots:1}),N(130,2,{beams:2}),N(160,2,{head:'half'}),N(200,2)]);assert.deepEqual(r.notes.map(n=>n.b),[0.75,0.25,2,1])});
+test('chord on one stem keeps the top note',()=>{const r=OMR.interpret([...hdr(2),N(100,-1,{stemX:106,beams:1}),N(100,3,{stemX:106,beams:1})]);assert.deepEqual(ms(r),[69]);assert.equal(r.notes[0].b,0.5)});
+test('two voices: lower voice only fills gaps',()=>{const r=OMR.interpret([...hdr(0),N(100,3),N(100,-1,{stem:'down',stemX:94,head:'half'}),N(140,4),{t:'bar',x:170,kind:'single'},N(200,-1,{stem:'down',stemX:194}),N(203,3),N(240,-1,{stem:'down',stemX:234})]);
+  assert.deepEqual(ms(r),[69,71,69,62])});
+test('rests become null pitch',()=>{const r=OMR.interpret([...hdr(0),{t:'rest',x:100,beats:1,dots:0},N(140,2)]);assert.deepEqual(r.notes.map(n=>[n.m,n.b]),[[null,1],[67,1]])});
+test('carry key across staves',()=>{const r=OMR.interpret([N(100,1)],{sharps:2});assert.deepEqual(ms(r),[66])});
+test('double bar starts a section at its bar number',()=>{const r=OMR.interpret([...hdr(0),N(100,2),{t:'bar',x:130,kind:'repeatStart'},N(160,2)]);assert.deepEqual(r.carry.secStarts,[2]);assert.deepEqual(r.notes.map(n=>n.meas),[1,2])});
+test('trailing barline does not add an empty bar across staves',()=>{let r=OMR.interpret([...hdr(0),N(100,2),{t:'bar',x:130,kind:'single'},N(160,2),{t:'bar',x:200,kind:'single'}]);const a=r.notes.map(n=>n.meas);r=OMR.interpret([N(100,2)],r.carry);assert.deepEqual([...a,...r.notes.map(n=>n.meas)],[1,2,3])});
+test('chord tones kept as ps (melody voice)',()=>{const r=OMR.interpret([...hdr(2),N(100,-1,{stemX:106,beams:1}),N(100,3,{stemX:106,beams:1})]);assert.deepEqual(r.notes[0].ps,[69,62])});
