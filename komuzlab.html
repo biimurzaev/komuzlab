@@ -3419,6 +3419,8 @@ function wrTupGroups(evs,beatsOf){
   if(g)out.push(g);
   return out;
 }
+/* x of n events spread evenly over a bar's note area, for a bar VexFlow could not draw (keeps hit-testing working) */
+function wrFallbackX(n,x0,x1){const step=(x1-x0)/Math.max(1,n);return Array.from({length:n},(_,k)=>x0+step*(k+.5))}
 /* wr-pure:end */
 const wrBadge=(f)=>f?Math.abs(f)+(f<0?'♭':'♯'):'no ♯/♭';
 function wrInfo(){
@@ -3437,7 +3439,7 @@ function wrPush(next){
   wr.cur={bar:Math.min(wr.cur.bar,wr.score.bars.length-1),ev:wr.cur.ev};
   wr.cur.ev=Math.min(wr.cur.ev,wr.score.bars[wr.cur.bar].ev.length);
   wr.dirty=true;
-  renderWrite();wrSaveDraft();
+  wrSaveDraft();renderWrite(); // renderWrite never throws; the draft is saved first anyway
 }
 function openWrite(){
   if(!wr.score){
@@ -3448,8 +3450,8 @@ function openWrite(){
   wrInfo();
   if(window.Vex&&Vex.Flow){renderWrite();return}
   $('wrMsg').hidden=false;$('wrMsg').textContent='Loading the sheet…';$('wrRetry').hidden=true;
-  loadVexFlow().then(()=>{$('wrMsg').hidden=true;if(view==='write')renderWrite()})
-    .catch(()=>{$('wrMsg').textContent='The sheet could not load. Check the connection and try again.';$('wrRetry').hidden=false});
+  loadVexFlow().then(()=>{$('wrMsg').hidden=true;if(view==='write')renderWrite()},
+    ()=>{$('wrMsg').textContent='The sheet could not load. Check the connection and try again.';$('wrRetry').hidden=false});
 }
 function wrColors(){
   const cs=getComputedStyle(document.documentElement),t=(n,f)=>cs.getPropertyValue(n).trim()||f;
@@ -3525,7 +3527,23 @@ function wrNextEv(s,i,k){
   for(let b=i+1;b<s.bars.length;b++)if(s.bars[b].ev.length)return b===i+1?{bar:b,ev:0}:null;
   return null;
 }
+/* draws the score; never throws. A bar VexFlow rejects is drawn as an empty red stave with a note, the rest as usual. */
 function renderWrite(){
+  let lay=null;
+  try{lay=wrDraw()}
+  catch(e){
+    console.error('Write: drawing failed',e);
+    $('wrMsg').hidden=false;$('wrMsg').textContent='The sheet could not be drawn. Your notes are kept; undo the last change or try again.';
+    return null;
+  }
+  if(lay){
+    const bad=lay.lines.flatMap(l=>l.bars).filter(b=>b.bad).map(b=>b.i+1);
+    $('wrMsg').hidden=!bad.length;
+    if(bad.length)$('wrMsg').textContent=(bad.length>1?'Bars '+bad.join(', ')+' could':'Bar '+bad[0]+' could')+' not be drawn. The notes are kept; undo or change them.';
+  }
+  return lay;
+}
+function wrDraw(){
   const box=$('wrStaff'),VF=window.Vex&&Vex.Flow,s=wr.score;
   if(!VF||!s||!box)return null;
   const z=wr.zoom||1,cw=box.clientWidth||wrW;
@@ -3534,10 +3552,13 @@ function renderWrite(){
   const W=Math.max(120,Math.floor(cw/z)-2),col=wrColors(),SP=10;
   // 1. measure every bar: fixed (modifiers + barlines) and minimum note width, at a line start and mid-line
   const built=[],meas=s.bars.map((bar,i)=>{
-    const b=wrBarNotes(VF,s,i,i?s.bars[i-1].ev[s.bars[i-1].ev.length-1]:null);built[i]=b;
-    let nw=36;
-    if(b.voice){const f=new VF.Formatter();f.joinVoices([b.voice]);nw=Math.max(36,f.preCalculateMinTotalWidth([b.voice])*1.15+b.notes.length*6+12)}
-    const fx=ls=>{const st=wrMakeStave(VF,0,0,1000,s,i,ls);return st.getNoteStartX()+(1000-st.getNoteEndX())};
+    let b,nw=36;
+    try{
+      b=wrBarNotes(VF,s,i,i?s.bars[i-1].ev[s.bars[i-1].ev.length-1]:null);
+      if(b.voice){const f=new VF.Formatter();f.joinVoices([b.voice]);nw=Math.max(36,f.preCalculateMinTotalWidth([b.voice])*1.15+b.notes.length*6+12)}
+    }catch(e){console.warn('Write: bar '+(i+1)+' cannot be drawn',e);b={bad:true,notes:[],voice:null,beams:[],tuplets:[]};nw=110}
+    built[i]=b;
+    const fx=ls=>{try{const st=wrMakeStave(VF,0,0,1000,s,i,ls);return st.getNoteStartX()+(1000-st.getNoteEndX())}catch(e){b.bad=true;return 20}};
     const f0=fx(true),f1=fx(false);
     return {start:f0+nw,mid:f1+nw,f0,f1};
   });
@@ -3583,10 +3604,16 @@ function renderWrite(){
     const ll={y0:o.y0*z,y1:o.y1*z,staveTopY:o.top*z,lineGap:SP*z,bars:[]};
     let x=1;
     for(let i=o.from;i<o.to;i++){
-      const w=o.w[i-o.from],bar=s.bars[i],b=built[i],st=wrMakeStave(VF,x,o.top,w,s,i,i===o.from,col);
-      staves[i]=st;
+      const w=o.w[i-o.from],bar=s.bars[i],b=built[i];
       const stt=KScore.barStatus(s,i);
-      if(stt.state!=='ok'){g.save();g.setFillStyle(wrAlpha(col.red,.13));g.fillRect(x,o.top-12,w,4*SP+24);g.restore()}
+      const tinted=stt.state!=='ok'||b.bad;
+      if(tinted){g.save();g.setFillStyle(wrAlpha(col.red,.13));g.fillRect(x,o.top-12,w,4*SP+24);g.restore()}
+      // everything VexFlow draws for this bar goes in one group, so a failure part-way can be taken out again
+      const depth=g.groups?g.groups.length:0,grp=g.openGroup('wrbar');
+      let st=null,evX;
+      try{
+      if(b.bad)throw new Error('bar could not be built');
+      st=wrMakeStave(VF,x,o.top,w,s,i,i===o.from,col);
       if(bar.ending){
         const same=j=>j>=0&&j<s.bars.length&&s.bars[j].ending===bar.ending,T=VF.Volta.type;
         const segStart=!(i>o.from&&same(i-1)),segEnd=!(i+1<o.to&&same(i+1)),closed=!same(i+1)&&bar.ending===1;
@@ -3602,8 +3629,23 @@ function renderWrite(){
         b.beams.forEach(bm=>bm.setContext(g).draw());
         b.tuplets.forEach(t=>t.vf.setContext(g).draw());
       }
-      const evX=b.notes.map(n=>n.getAbsoluteX()*z);
-      ll.bars.push({i,x0:x*z,x1:(x+w)*z,nx0:st.getNoteStartX()*z,nx1:st.getNoteEndX()*z,evX});
+      evX=b.notes.map(n=>n.getAbsoluteX()*z);
+      if(evX.some(v=>!isFinite(v)))throw new Error('bad note positions');
+      }catch(e){
+        if(!b.bad)console.warn('Write: bar '+(i+1)+' cannot be drawn',e);
+        if(g.groups)while(g.groups.length>depth+1)g.closeGroup();
+        while(grp.firstChild)grp.removeChild(grp.firstChild);
+        b.bad=true;b.notes=[];b.voice=null;b.beams=[];b.tuplets=[];
+        if(!tinted){g.save();g.setFillStyle(wrAlpha(col.red,.13));g.fillRect(x,o.top-12,w,4*SP+24);g.restore()}
+        g.setFillStyle(col.ink);g.setStrokeStyle(col.ink);
+        st=new VF.Stave(x,o.top,w,{space_above_staff_ln:0,space_below_staff_ln:0,fill_style:col.ink});
+        st.setContext(g).draw();
+        text("can't draw this bar",st.getX()+8,o.top+4*SP+14,10,'normal',col.red,'italic');
+        evX=wrFallbackX(bar.ev.length,(st.getX()+12)*z,(st.getX()+w-8)*z);
+      }
+      if(g.groups)while(g.groups.length>depth)g.closeGroup();
+      staves[i]=st;
+      ll.bars.push({i,x0:x*z,x1:(x+w)*z,nx0:st.getNoteStartX()*z,nx1:st.getNoteEndX()*z,evX,bad:b.bad||undefined});
       where[i]=li;
       // section names: the bar's above its start, an event's above that event
       const ty=o.y0+13;
@@ -3611,17 +3653,18 @@ function renderWrite(){
       if(i===o.from)text(String(i+1),x+1,o.top-Math.min(o.e.nu,16)+2,9,'normal',col.muted);
       if(bar.sec){text(bar.sec,tx,ty,11,'bold',col.blue);tx+=bar.sec.length*7+10}
       if(bar.tempo&&i>0)text('♩ = '+bar.tempo,tx,ty,11,'normal',col.ink);
-      bar.ev.forEach((ev,k)=>{if(ev.sec)text(ev.sec,b.notes[k].getAbsoluteX()-2,ty,11,'bold',col.blue)});
+      bar.ev.forEach((ev,k)=>{if(ev.sec)text(ev.sec,evX[k]/z-2,ty,11,'bold',col.blue)});
       x+=w;
     }
     lay.lines.push(ll);
   });
   // ties (half ties at line breaks), slides, slurs
   const noteAt=p=>p&&built[p.bar]&&built[p.bar].notes[p.ev];
-  s.bars.forEach((bar,i)=>bar.ev.forEach((ev,k)=>{
-    if(ev.rest||!ev.ps||!ev.ps.length)return;
+  const safe=f=>{const d=g.groups?g.groups.length:0;try{f()}catch(e){console.warn('Write: a tie, slide or slur cannot be drawn',e);if(g.groups)while(g.groups.length>d)g.closeGroup()}};
+  s.bars.forEach((bar,i)=>bar.ev.forEach((ev,k)=>safe(()=>{
+    if(built[i].bad||ev.rest||!ev.ps||!ev.ps.length)return;
     const nx=wrNextEv(s,i,k),nev=nx&&s.bars[nx.bar].ev[nx.ev],a=built[i].notes[k],bn=noteAt(nx);
-    if(ev.tie&&nev&&!nev.rest&&nev.ps){
+    if(ev.tie&&bn&&nev&&!nev.rest&&nev.ps){
       const lo=ev.ps.slice().reverse(),nlo=nev.ps.slice().reverse(),fi=[],la=[];
       lo.forEach((p,j)=>{const q=nlo.findIndex(r=>r.m===p.m);if(q>=0){fi.push(j);la.push(q)}});
       if(fi.length){
@@ -3641,25 +3684,26 @@ function renderWrite(){
         xb=Math.min(xa+16,staves[i].getX()+staves[i].getWidth()-2);yb=ya-5*d}
       g.save();g.setLineWidth(1.4);g.beginPath();g.moveTo(xa,ya);g.lineTo(xb,yb);g.stroke();g.restore();
     }
-  }));
+  })));
   let open=null;
-  s.bars.forEach((bar,i)=>bar.ev.forEach((ev,k)=>{
+  s.bars.forEach((bar,i)=>bar.ev.forEach((ev,k)=>safe(()=>{
     const sl=ev.look&&ev.look.slur;if(!sl)return;
-    const n=built[i].notes[k];
+    const n=built[i].notes[k];if(!n)return; // bad bar
     if(sl==='start'){open={i,n};return}
     if(sl==='end'&&open){
       if(where[open.i]===where[i])new VF.Curve(open.n,n,{}).setContext(g).draw();
       else{new VF.Curve(open.n,null,{}).setContext(g).draw();new VF.Curve(null,n,{}).setContext(g).draw()}
       open=null;
     }
-  }));
-  if(open)new VF.Curve(open.n,null,{}).setContext(g).draw();
+  })));
+  if(open)safe(()=>new VF.Curve(open.n,null,{}).setContext(g).draw());
   // cursor: a blue line before the event at cur.ev, or after the last one
   const cb=Math.min(wr.cur.bar,s.bars.length-1),line=L[where[cb]],lb=line&&lay.lines[where[cb]].bars.find(q=>q.i===cb);
   if(lb){
     const ns=built[cb].notes,ce=Math.min(wr.cur.ev,ns.length);
     let cx;
-    if(ce<ns.length)cx=ns[ce].getAbsoluteX()-((ns[ce].getMetrics&&ns[ce].getMetrics().modLeftPx)||0)-5;
+    if(built[cb].bad){const ex=lb.evX;cx=ce<ex.length?ex[ce]/z-6:(ex.length?ex[ex.length-1]/z+8:staves[cb].getNoteStartX()+6)}
+    else if(ce<ns.length)cx=ns[ce].getAbsoluteX()-((ns[ce].getMetrics&&ns[ce].getMetrics().modLeftPx)||0)-5;
     else if(ns.length){const l=ns[ns.length-1];cx=Math.min(l.getNoteHeadEndX()+10,staves[cb].getNoteEndX()+4)}
     else cx=staves[cb].getNoteStartX()+6;
     g.save();g.setStrokeStyle(col.blue);g.setLineWidth(2);g.beginPath();g.moveTo(cx,line.top-8);g.lineTo(cx,line.top+4*SP+8);g.stroke();g.restore();

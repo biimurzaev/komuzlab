@@ -9,7 +9,7 @@ const html = fs.readFileSync(path.join(__dirname, '..', '..', 'komuzlab.html'), 
 const a = html.indexOf('/* wr-pure:start'), b = html.indexOf('/* wr-pure:end */');
 assert.ok(a > 0 && b > a, 'wr-pure block found');
 const W = new Function(html.slice(a, b) +
-  '\nreturn {wrKeySpec, wrVfKey, WR_ACC, wrPackLines, wrStretch, wrTupGroups};')();
+  '\nreturn {wrKeySpec, wrVfKey, WR_ACC, wrPackLines, wrStretch, wrTupGroups, wrFallbackX};')();
 
 test('key specs and staff keys', () => {
   assert.equal(W.wrKeySpec(0), 'C');
@@ -52,4 +52,10 @@ test('triplet groups', () => {
   assert.deepEqual(W.wrTupGroups([t('16'), t('16'), t('16'), p('8')], K.evBeats), [[0, 1, 2]]);
   assert.deepEqual(W.wrTupGroups([t('8'), p('8')], K.evBeats), [[0]]); // an unfinished run is still bracketed
   assert.deepEqual(W.wrTupGroups([p('q')], K.evBeats), []);
+});
+
+test('a bar that cannot be drawn still gets one x per event, spread over its note area', () => {
+  assert.deepEqual(W.wrFallbackX(4, 100, 180), [110, 130, 150, 170]);
+  assert.deepEqual(W.wrFallbackX(1, 0, 50), [25]);
+  assert.deepEqual(W.wrFallbackX(0, 0, 50), []);
 });
