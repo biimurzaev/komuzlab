@@ -279,7 +279,28 @@ input[type=text],textarea{background:var(--paper);border-color:var(--hair)}
 @keyframes clipUp{from{clip-path:inset(0 0 100% 0)}to{clip-path:inset(0 0 0 0)}}
 @media (max-width:420px){.tabs button{letter-spacing:.04em}}
 /* Write (sheet editor) */
-.wr-staff{min-width:0;overflow-x:auto;overflow-y:hidden;background:var(--sheet);color:var(--ink);-webkit-overflow-scrolling:touch;touch-action:pan-y}
+/* touch-action:none: one finger on the staff places a note (no page scroll), two fingers pinch-zoom and pan (handled
+   in JS); the page still scrolls by dragging anywhere outside the staff */
+.wr-staff{min-width:0;overflow-x:auto;overflow-y:hidden;background:var(--sheet);color:var(--ink);-webkit-overflow-scrolling:touch;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+.wr-tools{display:flex;align-items:center;gap:6px}
+.wr-tools .sp{flex:1}
+.wr-zl{min-width:3.4em;text-align:center;font:600 .8rem/1 var(--display);color:var(--muted)}
+.wr-ib{min-width:0;height:40px;border:1px solid var(--hair);background:var(--paper);color:var(--ink);border-radius:2px;font:600 1rem/1 var(--display);padding:0 6px;touch-action:manipulation}
+.wr-tools .wr-ib{min-width:40px}
+.wr-ib:disabled{opacity:.35}
+.wr-ib[aria-pressed="true"]{background:var(--cobalt);color:var(--sheet);border-color:var(--cobalt)}
+.wr-ib.wr-mu{font-family:"Noto Music","Bravura","Segoe UI Symbol","Apple Symbols",serif;font-size:1.3rem;font-weight:400}
+.wr-ib.wr-tx{font-size:.72rem;line-height:1.05;padding:0 1px;white-space:normal}
+.wr-ib.wr-sf{font-size:.95rem;color:var(--cobalt)}
+.wr-r2 .wr-ib{padding:0 2px}
+@media (pointer:coarse){.wr-ib{height:44px}}
+.wr-pal{position:sticky;bottom:0;z-index:3;display:flex;flex-direction:column;gap:4px;margin:0 -14px -14px;padding:8px 14px calc(8px + env(safe-area-inset-bottom,0px));background:var(--sheet);border-top:1px solid var(--hair)}
+.wr-row{display:grid;gap:4px}
+.wr-r1{grid-template-columns:repeat(auto-fit,minmax(36px,1fr))}
+.wr-r2{grid-template-columns:repeat(9,minmax(0,1fr))}
+.wr-more{align-self:flex-start;background:none;border:0;padding:4px 0;font:600 10.5px/1 var(--display);letter-spacing:.14em;text-transform:uppercase;color:var(--cobalt)}
+.wr-bubble{position:fixed;z-index:40;pointer-events:none;transform:translate(-50%,-100%);background:var(--ink);color:var(--sheet);font:700 1.15rem/1 var(--display);padding:9px 12px;border-radius:2px;white-space:nowrap}
+.wr-ghost{position:fixed;z-index:39;pointer-events:none;border-radius:50%;background:var(--cobalt);opacity:.45;transform:rotate(-20deg)}
 .wr-staff:empty{min-height:96px}
 .wr-staff svg{display:block}
 #wrRetry{align-self:flex-start}
@@ -470,10 +491,44 @@ input[type=text],textarea{background:var(--paper);border-color:var(--hair)}
       <h2>Write the sheet</h2>
       <p class="sub" id="wrInfo"></p>
     </div>
+    <div class="wr-tools">
+      <button class="wr-ib" id="wrUndo" aria-label="Undo" title="Undo (Ctrl+Z)" disabled>↶</button>
+      <button class="wr-ib" id="wrRedo" aria-label="Redo" title="Redo (Ctrl+Shift+Z)" disabled>↷</button>
+      <span class="sp"></span>
+      <button class="wr-ib" id="wrZoomOut" aria-label="Smaller" title="Smaller">−</button>
+      <span class="wr-zl" id="wrZoomLbl" aria-live="polite">100%</span>
+      <button class="wr-ib" id="wrZoomIn" aria-label="Bigger" title="Bigger">+</button>
+    </div>
     <p class="msg" id="wrMsg" hidden></p>
     <button class="btn ghost small" id="wrRetry" hidden>Try again</button>
     <div class="wr-staff" id="wrStaff"></div>
+    <div class="wr-pal" id="wrPal" role="toolbar" aria-label="Notes">
+      <div class="wr-row wr-r1">
+        <button class="wr-ib wr-mu" data-len="w" aria-label="Whole note" title="Whole note (1)">𝅝</button>
+        <button class="wr-ib wr-mu" data-len="h" aria-label="Half note" title="Half note (2)">𝅗𝅥</button>
+        <button class="wr-ib wr-mu" data-len="q" aria-label="Quarter note" title="Quarter note (4)">♩</button>
+        <button class="wr-ib wr-mu" data-len="8" aria-label="Eighth note" title="Eighth note (8)">♪</button>
+        <button class="wr-ib wr-mu" data-len="16" aria-label="Sixteenth note" title="Sixteenth note (6)">𝅘𝅥𝅯</button>
+        <button class="wr-ib" data-act="dot" aria-label="Dot" title="Dot (.)">•</button>
+        <button class="wr-ib" data-act="tup" aria-label="Triplet" title="Triplet (T)">3</button>
+        <button class="wr-ib wr-mu" data-act="rest" aria-label="Rest" title="Rest: taps place rests (R places one)">𝄽</button>
+        <button class="wr-ib" data-alt="1" aria-label="Sharp" title="Sharp">♯</button>
+        <button class="wr-ib" data-alt="-1" aria-label="Flat" title="Flat">♭</button>
+        <button class="wr-ib" data-alt="0" aria-label="Natural" title="Natural">♮</button>
+        <button class="wr-ib wr-tx" data-act="tie" aria-label="Tie" title="Tie to the next note (-)">tie</button>
+        <button class="wr-ib wr-tx" data-act="chord" aria-label="Add to chord" title="Add notes to a chord (+)">+ chord</button>
+        <button class="wr-ib" data-act="del" aria-label="Delete" title="Delete (Backspace)">⌫</button>
+      </div>
+      <div class="wr-row wr-r2">
+        <button class="wr-ib wr-sf" data-step="0">Do</button><button class="wr-ib wr-sf" data-step="1">Re</button><button class="wr-ib wr-sf" data-step="2">Mi</button><button class="wr-ib wr-sf" data-step="3">Fa</button><button class="wr-ib wr-sf" data-step="4">Sol</button><button class="wr-ib wr-sf" data-step="5">La</button><button class="wr-ib wr-sf" data-step="6">Si</button>
+        <button class="wr-ib" data-act="up" aria-label="Octave up" title="Octave up (↑)">▲</button>
+        <button class="wr-ib" data-act="down" aria-label="Octave down" title="Octave down (↓)">▼</button>
+      </div>
+      <button class="wr-more" id="wrMore" aria-expanded="false" hidden>More symbols ▾</button>
+    </div>
   </section>
+  <div class="wr-bubble" id="wrBubble" hidden></div>
+  <div class="wr-ghost" id="wrGhost" hidden></div>
 
   <!-- ANALYZE -->
   <section class="panel" id="v-analyze" hidden>
@@ -3363,7 +3418,8 @@ $('dtOpen').onclick=()=>{const it=dtItem;closeDetail(()=>{if(!it)return;if(it.ki
 /* The score (KScore model) is drawn with VexFlow, loaded the first time Write opens. wr.lay maps the drawing for
    hit-testing: every x/y in it is in CSS px from the top-left of the <svg> in #wrStaff (zoom already applied). */
 const VF_URL='https://cdn.jsdelivr.net/npm/vexflow@4.2.5/build/cjs/vexflow.js';
-let wr={score:null,cur:{bar:0,ev:0},sel:null,zoom:1,undo:[],redo:[],songId:null,dirty:false,lay:null};
+let wr={score:null,cur:{bar:0,ev:0},sel:null,zoom:1,undo:[],redo:[],songId:null,dirty:false,lay:null,
+  tool:{base:'q',dots:0,tup:0,rest:false,alter:null,chord:false}}; // tool: what the next tap / Do-Re-Mi / key enters
 let wrVF=null,wrW=0;
 function loadVexFlow(){
   if(window.Vex&&Vex.Flow)return Promise.resolve(Vex.Flow);
@@ -3395,12 +3451,15 @@ function wrPackLines(bars,W){
   }
   return lines;
 }
+/* a bar's notes part from span = the notes' extent when VexFlow packs them as tight as it can (heads 2 px apart,
+   flags and ledger lines not counted): plus the stave's 12 px before the first head, 10 px before the barline,
+   1.5 px of air per note, 6 per unbeamed flag and 4 per note with ledger lines */
+const wrBarNoteWidth=(span,n,flags,ledgers)=>Math.max(36,span+22+1.5*n+6*(flags||0)+4*(ledgers||0));
 /* stretch one line's bars to W: the extra goes to each bar's notes part (min - fixed) in proportion; a short last line
-   (under 60% full) is not stretched. A line up to 15% wider than W is squeezed to W; wider ones keep their minimum
-   (that single bar then scrolls inside the staff box). */
+   (under 60% full) is not stretched. The minimums are what the notes really need, so a line wider than W (only ever a
+   single bar: packing never adds a bar that does not fit) keeps them and scrolls inside the staff box. */
 function wrStretch(mins,fixed,W,last){
   const used=mins.reduce((a,b)=>a+b,0);
-  if(used>W&&used<=W*1.15)return mins.map(m=>m*W/used);
   if(used>=W||(last&&used<W*.6))return mins.slice();
   const flex=mins.map((m,k)=>Math.max(1,m-fixed[k])),fsum=flex.reduce((a,b)=>a+b,0);
   return mins.map((m,k)=>m+(W-used)*flex[k]/fsum);
@@ -3421,7 +3480,89 @@ function wrTupGroups(evs,beatsOf){
 }
 /* x of n events spread evenly over a bar's note area, for a bar VexFlow could not draw (keeps hit-testing working) */
 function wrFallbackX(n,x0,x1){const step=(x1-x0)/Math.max(1,n);return Array.from({length:n},(_,k)=>x0+step*(k+.5))}
+/* --- entering notes --- */
+/* dia of the top staff line: F5 in treble, A3 in bass (bottom lines E4 / G2 are 8 steps lower) */
+const wrTopDia=clef=>clef==='bass'?26:38;
+const WR_LEDGER=8; // staff steps reachable above the top line / below the bottom line (4 ledger lines)
+/* y (same units as staveTopY/lineGap) -> dia, snapped to the nearest line or space, kept within 4 ledger lines */
+function wrYToDia(y,staveTopY,lineGap,clef){
+  const top=wrTopDia(clef),steps=Math.round((y-staveTopY)/(lineGap/2));
+  return Math.max(top-8-WR_LEDGER,Math.min(top+WR_LEDGER,top-steps));
+}
+const wrDiaToY=(dia,staveTopY,lineGap,clef)=>staveTopY+(wrTopDia(clef)-dia)*lineGap/2;
+/* touch drag: dia moves one line/space per `step` px of vertical finger travel (dy < 0 = up) */
+function wrDragDia(dia0,dy,step,clef){
+  const top=wrTopDia(clef),d=dia0-Math.round(dy/step);
+  return Math.max(top-8-WR_LEDGER,Math.min(top+WR_LEDGER,d));
+}
+/* the dia of staff step `step` (0 = Do/C … 6 = Si/B) nearest to dia `ref` (always within 3 steps) */
+function wrNearDia(step,ref){let d=wrMod7(step-ref);if(d>3)d-=7;return ref+d}
+const WR_SOLF=['Do','Re','Mi','Fa','Sol','La','Si'];
+const WR_ACC_SIGN={'-2':'♭♭','-1':'♭','0':'','1':'♯','2':'♯♯'};
+/* 'Mi5', 'Si♭4', 'Fa♯4': solfège name of the staff step, accidental, octave of the written note */
+const wrNoteName=(dia,alter)=>WR_SOLF[wrMod7(dia)]+(WR_ACC_SIGN[alter|0]||'')+Math.floor(dia/7);
+/* one semitone up (dir 1) or down (-1) from (dia, alter), respelt: a natural if there is one, else a sharp going up /
+   a flat going down -> {dia, alter} */
+function wrSemitone(dia,alter,dir){
+  const nat=d=>12*(Math.floor(d/7)+1)+[0,2,4,5,7,9,11][wrMod7(d)],m=nat(dia)+(alter|0)+dir;
+  const c=[dia-1,dia,dia+1].map(d=>({dia:d,alter:m-nat(d)})).filter(o=>Math.abs(o.alter)<=1);
+  return c.find(o=>o.alter===0)||c.find(o=>o.alter===dir)||c[0]||{dia,alter:(alter|0)+dir};
+}
+/* the event before position cur (crossing back into earlier bars) -> {bar, ev} or null */
+function wrPrevAt(bars,cur){
+  if(cur.ev>0)return {bar:cur.bar,ev:Math.min(cur.ev,bars[cur.bar].ev.length)-1};
+  for(let b=cur.bar-1;b>=0;b--)if(bars[b].ev.length)return {bar:b,ev:bars[b].ev.length-1};
+  return null;
+}
+/* top pitch dia of the nearest sounding event before cur, else the middle line of the clef */
+function wrRefDia(bars,cur,clef){
+  for(let p=wrPrevAt(bars,cur);p;p=wrPrevAt(bars,p)){const e=bars[p.bar].ev[p.ev];if(!e.rest&&e.ps&&e.ps.length)return e.ps[0].dia}
+  return wrTopDia(clef)-4;
+}
+/* hit-test a point (x, y in wr.lay units: CSS px from the svg's top-left) against the layout.
+   barInfo(i) -> {clef, evs}. Result: bar, ev (insert index: the events whose head centre is left of x), dia (snapped,
+   in that bar's clef), near (event whose head is nearest in x, if within ~a head width), onEv (near, when the point is
+   also on one of its heads, ±1 step; on a rest: within 3 steps of the middle line), line (index in lay.lines). */
+function wrHit(lay,x,y,barInfo){
+  if(!lay||!lay.lines||!lay.lines.length)return null;
+  const Ls=lay.lines;
+  let li=Ls.findIndex(l=>y>=l.y0&&y<l.y1);
+  if(li<0)li=y<Ls[0].y0?0:Ls.length-1;
+  const L=Ls[li];if(!L.bars.length)return null;
+  const B=L.bars.find(b=>x>=b.x0&&x<b.x1)||(x<L.bars[0].x0?L.bars[0]:L.bars[L.bars.length-1]);
+  const info=barInfo(B.i)||{},clef=info.clef||'treble',evs=info.evs||[];
+  const dia=wrYToDia(y,L.staveTopY,L.lineGap,clef),hw=L.lineGap*1.2;
+  let near=-1,nd=1e9;
+  B.evX.forEach((ex,k)=>{const d=Math.abs(x-(ex+hw/2));if(d<nd){nd=d;near=k}});
+  const out={bar:B.i,ev:B.evX.filter(ex=>ex+hw/2<x).length,dia,line:li};
+  if(near>=0&&nd<=hw*1.1){
+    out.near=near;
+    const e=evs[near];
+    if(e&&nd<=hw*.75){
+      const rest=e.rest||!e.ps||!e.ps.length;
+      if(rest?Math.abs(dia-(wrTopDia(clef)-4))<=3:e.ps.some(p=>Math.abs(p.dia-dia)<=1))out.onEv=near;
+    }
+  }
+  return out;
+}
+/* zoom steps for the −/+ buttons; pinch is free within the same limits */
+const WR_ZOOMS=[.75,1,1.25,1.5,2,2.5,3];
+const wrClampZoom=z=>Math.max(.75,Math.min(3,Math.round(z*100)/100));
+function wrZoomStep(z,dir){
+  if(dir>0){const n=WR_ZOOMS.find(v=>v>z+1e-6);return n==null?3:n}
+  const p=WR_ZOOMS.filter(v=>v<z-1e-6);return p.length?p[p.length-1]:.75;
+}
 /* wr-pure:end */
+/* x extent of formatted VexFlow notes, from their tick contexts (no stave needed) */
+function wrSpan(notes){
+  let a=1e9,b=-1e9;
+  for(const n of notes){
+    const x=n.getTickContext().getX(),m=n.getMetrics();
+    a=Math.min(a,x-(m.modLeftPx||0)-(m.leftDisplacedHeadPx||0));
+    b=Math.max(b,x+m.notePx+(m.modRightPx||0)+(m.rightDisplacedHeadPx||0));
+  }
+  return notes.length?b-a:0;
+}
 const wrBadge=(f)=>f?Math.abs(f)+(f<0?'♭':'♯'):'no ♯/♭';
 function wrInfo(){
   const s=wr.score;if(!s)return;
@@ -3533,9 +3674,12 @@ function renderWrite(){
   try{lay=wrDraw()}
   catch(e){
     console.error('Write: drawing failed',e);
+    wr.lay=null; // the old map no longer matches the score: no hit-testing until the next good draw
     $('wrMsg').hidden=false;$('wrMsg').textContent='The sheet could not be drawn. Your notes are kept; undo the last change or try again.';
+    wrSyncPal();
     return null;
   }
+  wrSyncPal();
   if(lay){
     const bad=lay.lines.flatMap(l=>l.bars).filter(b=>b.bad).map(b=>b.i+1);
     $('wrMsg').hidden=!bad.length;
@@ -3555,7 +3699,8 @@ function wrDraw(){
     let b,nw=36;
     try{
       b=wrBarNotes(VF,s,i,i?s.bars[i-1].ev[s.bars[i-1].ev.length-1]:null);
-      if(b.voice){const f=new VF.Formatter();f.joinVoices([b.voice]);nw=Math.max(36,f.preCalculateMinTotalWidth([b.voice])*1.15+b.notes.length*6+12)}
+      if(b.voice){const f=new VF.Formatter();f.joinVoices([b.voice]);f.format([b.voice],1);const top=KScore.ctx(s,i).clef==='bass'?26:38,led=bar.ev.filter(e=>(e.ps||[]).some(p=>p.dia>top+1||p.dia<top-9)).length;
+        nw=wrBarNoteWidth(wrSpan(b.notes),b.notes.length,b.notes.filter(n=>n.hasFlag&&n.hasFlag()).length,led)}
     }catch(e){console.warn('Write: bar '+(i+1)+' cannot be drawn',e);b={bad:true,notes:[],voice:null,beams:[],tuplets:[]};nw=110}
     built[i]=b;
     const fx=ls=>{try{const st=wrMakeStave(VF,0,0,1000,s,i,ls);return st.getNoteStartX()+(1000-st.getNoteEndX())}catch(e){b.bad=true;return 20}};
@@ -3715,8 +3860,280 @@ function wrDraw(){
 }
 addEventListener('resize',()=>{if(view==='write'&&wr.score&&window.Vex){const w=$('wrStaff').clientWidth;if(w&&w!==wrW)renderWrite()}});
 try{matchMedia('(prefers-color-scheme: dark)').addEventListener('change',()=>{if(view==='write'&&wr.score&&window.Vex)renderWrite()})}catch(e){}
-window.__wr={get state(){return wr},renderWrite,wrPush,loadVexFlow};
 $('wrRetry').onclick=openWrite;
+
+/* ---------- Write: entering and editing notes ---------- */
+/* Edits act on the selected note, else on the note before the cursor ("last placed"). Pointer: one finger / mouse on the
+   staff places (bubble with the name while the finger is down, ghost head under the mouse), a tap on a head selects
+   it; two fingers pinch-zoom and pan. */
+const wrInView=()=>view==='write'&&!!wr.score&&$('play').hidden&&$('detail').hidden;
+const wrEvAt=p=>p&&wr.score&&wr.score.bars[p.bar]?wr.score.bars[p.bar].ev[p.ev]:undefined;
+const wrClefAt=i=>KScore.ctx(wr.score,Math.min(i,wr.score.bars.length-1)).clef;
+const wrTarget=()=>wr.sel&&wrEvAt(wr.sel)?wr.sel:wrPrevAt(wr.score.bars,wr.cur);
+const wrSounding=e=>e&&!e.rest&&e.ps&&e.ps.length;
+function wrSyncPal(){
+  const pal=$('wrPal');if(!pal)return;
+  const t=wr.tool,pr=(b,on)=>b&&b.setAttribute('aria-pressed',on?'true':'false');
+  pal.querySelectorAll('[data-len]').forEach(b=>pr(b,b.dataset.len===t.base));
+  pal.querySelectorAll('[data-alt]').forEach(b=>pr(b,t.alter!=null&&+b.dataset.alt===t.alter));
+  pr(pal.querySelector('[data-act="dot"]'),t.dots);pr(pal.querySelector('[data-act="tup"]'),t.tup);
+  pr(pal.querySelector('[data-act="rest"]'),t.rest);pr(pal.querySelector('[data-act="chord"]'),t.chord);
+  $('wrUndo').disabled=!wr.undo.length;$('wrRedo').disabled=!wr.redo.length;
+  const z=wr.zoom||1;$('wrZoomLbl').textContent=Math.round(z*100)+'%';
+  $('wrZoomOut').disabled=z<=.75+1e-6;$('wrZoomIn').disabled=z>=3-1e-6;
+}
+/* an edit of an existing event: keeps the cursor and the selection */
+const wrEdit=r=>{if(r&&r.score)wrPush({score:r.score})};
+/* enter a note at `at` (default the cursor) or, in chord mode, add it to chordAt (default the target). rest: a rest */
+function wrEnter(dia,at,chordAt,rest){
+  const t=wr.tool,s=wr.score;if(!s)return;
+  if(t.chord&&!rest){
+    const tg=chordAt||wrTarget();if(!tg||!wrEvAt(tg)||dia==null)return;
+    const o={dia};if(t.alter!=null)o.alter=t.alter;
+    t.alter=null;wrEdit(KScore.addToChord(s,tg,o));return;
+  }
+  const o={base:t.base,dots:t.dots};
+  if(t.tup)o.tup=3;
+  if(rest)o.rest=true;else{o.dia=dia;if(t.alter!=null)o.alter=t.alter}
+  const r=KScore.place(s,at||wr.cur,o);
+  t.alter=null;wr.sel=null;wrPush(r);
+}
+/* Do-Re-Mi button / letter key: that step in the octave nearest the previous note (in chord mode: the chord's top) */
+function wrStep(step){
+  const s=wr.score;if(!s)return;
+  const e=wr.tool.chord?wrEvAt(wrTarget()):null;
+  wrEnter(wrNearDia(step,wrSounding(e)?e.ps[0].dia:wrRefDia(s.bars,wr.cur,wrClefAt(wr.cur.bar))),null,null,false);
+}
+/* length / dot / triplet: sets the tool, and changes the selected note */
+function wrLen(patch){
+  const t=wr.tool;Object.assign(t,patch);
+  if(wr.sel&&wrEvAt(wr.sel)){wrEdit(KScore.setLength(wr.score,wr.sel,{base:t.base,dots:t.dots,tup:t.tup?3:0}));return}
+  wrSyncPal();
+}
+/* ♯ ♭ ♮: on the selected note; with nothing selected, for the next note entered */
+function wrAlter(a){
+  if(wr.sel&&wrEvAt(wr.sel)){if(wrSounding(wrEvAt(wr.sel)))wrEdit(KScore.setAlter(wr.score,wr.sel,a));return}
+  wr.tool.alter=wr.tool.alter===a?null:a;wrSyncPal();
+}
+function wrOn(op,arg){const tg=wrTarget();if(tg&&wrSounding(wrEvAt(tg)))wrEdit(op(wr.score,tg,arg))}
+const wrOct=dir=>wrOn(KScore.octave,dir);
+const wrTie=()=>wrOn(KScore.toggleTie);
+const wrSlide=()=>wrOn(KScore.toggleSlide);
+/* shift+↑/↓: the target's top pitch one semitone, respelt */
+function wrSemi(dir){
+  const tg=wrTarget(),e=wrEvAt(tg);if(!wrSounding(e))return;
+  const p=e.ps[0],n=wrSemitone(p.dia,p.m-KScore.diaToMidi(p.dia,0),dir);
+  const s=structuredClone(wr.score),ev=s.bars[tg.bar].ev[tg.ev];
+  ev.ps[0]={m:KScore.diaToMidi(n.dia,n.alter),dia:n.dia};ev.ps.sort((a,b)=>b.m-a.m);
+  wrPush({score:KScore.respell(s)});
+}
+function wrToggleChord(){wr.tool.chord=!wr.tool.chord;wrSyncPal()}
+function wrToggleRest(){wr.tool.rest=!wr.tool.rest;wrSyncPal()}
+/* ⌫: the selected note; else the note before the cursor; an empty last bar is taken away */
+function wrDelete(){
+  const s=wr.score,c=wr.cur;if(!s)return;
+  if(wr.sel&&wrEvAt(wr.sel)){
+    const t=wr.sel,r=KScore.remove(s,t);
+    wr.sel=null;wrPush({score:r.score,cur:c.bar===t.bar&&c.ev>t.ev?{bar:c.bar,ev:c.ev-1}:c});return;
+  }
+  if(c.ev>0){wrPush(KScore.remove(s,{bar:c.bar,ev:Math.min(c.ev,s.bars[c.bar].ev.length)-1}));return}
+  if(c.bar===0)return;
+  if(!s.bars[c.bar].ev.length&&c.bar===s.bars.length-1){wrPush(KScore.remove(s,c));return}
+  const p=wrPrevAt(s.bars,c);if(!p)return;
+  if(p.bar===c.bar-1)wrPush({score:KScore.remove(s,p).score,cur:c});
+  else{wr.cur={bar:c.bar-1,ev:s.bars[c.bar-1].ev.length};wrSaveDraft();renderWrite()} // empty bar in the middle: just step back
+}
+/* ←/→: move the cursor one event (into the neighbouring bar at the ends) */
+function wrMove(dir){
+  const s=wr.score,c=wr.cur;if(!s)return;
+  let n=c;
+  if(dir<0){if(c.ev>0)n={bar:c.bar,ev:c.ev-1};else if(c.bar>0)n={bar:c.bar-1,ev:s.bars[c.bar-1].ev.length}}
+  else if(c.ev<s.bars[c.bar].ev.length)n={bar:c.bar,ev:c.ev+1};
+  else if(c.bar+1<s.bars.length)n={bar:c.bar+1,ev:0};
+  wr.sel=null;wr.cur=n;wrSaveDraft();renderWrite();
+}
+/* select an event: the cursor goes after it, the tool takes its length */
+function wrSelect(p){
+  const e=wrEvAt(p);if(!e)return;
+  wr.sel={bar:p.bar,ev:p.ev};wr.cur={bar:p.bar,ev:p.ev+1};
+  Object.assign(wr.tool,{base:e.base,dots:e.dots||0,tup:e.tup?3:0,alter:null});
+  wrSaveDraft();renderWrite();
+}
+function wrUndoRedo(from,to){
+  if(!from.length)return;
+  to.push({score:wr.score,cur:wr.cur});
+  const u=from.pop();wr.score=u.score;wr.cur=u.cur;wr.sel=null;wr.dirty=true;
+  wrSaveDraft();renderWrite();
+}
+const wrUndo=()=>wrUndoRedo(wr.undo,wr.redo),wrRedo=()=>wrUndoRedo(wr.redo,wr.undo);
+/* zoom, keeping the point (cx, cy) in client px where it was (default: the middle of the staff box, sideways only) */
+function wrSetZoom(z,cx,cy){
+  z=wrClampZoom(z);const box=$('wrStaff'),z0=wr.zoom||1;
+  if(Math.abs(z-z0)<1e-6){wrSyncPal();return}
+  const svg=box.querySelector('svg'),r=svg&&svg.getBoundingClientRect();
+  if(cx==null){const br=box.getBoundingClientRect();cx=br.left+br.width/2;cy=null}
+  wr.zoom=z;renderWrite();
+  const s2=box.querySelector('svg');if(!r||!s2)return;
+  const r2=s2.getBoundingClientRect(),f=z/z0;
+  box.scrollLeft+=r2.left+(cx-r.left)*f-cx;
+  if(cy!=null)window.scrollBy(0,r2.top+(cy-r.top)*f-cy);
+}
+/* client px -> wr.lay units (the svg's own rect already moves with #wrStaff's scrollLeft and the page scroll) */
+function wrPoint(cx,cy){const svg=$('wrStaff').querySelector('svg');if(!svg)return null;const r=svg.getBoundingClientRect();return {x:cx-r.left,y:cy-r.top,r}}
+/* hitTest(clientX, clientY) -> {bar, ev (insert index), dia, onEv?, near?, line} or null */
+function hitTest(cx,cy){
+  if(!wr.lay||!wr.score)return null;
+  const p=wrPoint(cx,cy);if(!p)return null;
+  return wrHit(wr.lay,p.x,p.y,i=>({clef:wrClefAt(i),evs:wr.score.bars[i]?wr.score.bars[i].ev:[]}));
+}
+/* client px of a point for tests and the browser checklist: bar i, staff step dia, on head k (k omitted: after the
+   bar's last head, where a click appends) */
+function wrPointFor(bar,dia,k){
+  const lay=wr.lay;if(!lay)return null;
+  let L=null,B=null;
+  for(const l of lay.lines){const b=l.bars.find(q=>q.i===bar);if(b){L=l;B=b;break}}
+  if(!B)return null;
+  const p=wrPoint(0,0),hw=L.lineGap*1.2;if(!p)return null;
+  let x;
+  if(k!=null&&k<B.evX.length)x=B.evX[k]+hw/2;
+  else if(B.evX.length)x=Math.min(B.x1-3,B.evX[B.evX.length-1]+hw*1.5);
+  else x=Math.min(B.x1-3,Math.max(B.nx0,B.x0)+hw);
+  return {x:p.r.left+x,y:p.r.top+wrDiaToY(dia,L.staveTopY,L.lineGap,wrClefAt(bar))};
+}
+function wrHitName(h){
+  if(wr.tool.rest&&!wr.tool.chord)return 'Rest';
+  const a=wr.tool.alter!=null?wr.tool.alter:KScore.alterAt(wr.score,{bar:h.bar,ev:h.ev},h.dia);
+  return wrNoteName(h.dia,a);
+}
+/* ghost head centred at client x cx on h's staff step; returns its top in client px */
+function wrShowGhost(h,cx){
+  const g=$('wrGhost'),L=wr.lay&&wr.lay.lines[h.line],p=wrPoint(0,0);if(!L||!p)return 0;
+  const y=p.r.top+wrDiaToY(h.dia,L.staveTopY,L.lineGap,wrClefAt(h.bar)),w=L.lineGap*1.3,hh=L.lineGap*.95;
+  g.style.left=(cx-w/2)+'px';g.style.top=(y-hh/2)+'px';g.style.width=w+'px';g.style.height=hh+'px';g.hidden=false;
+  return y-hh/2;
+}
+function wrShowBubble(text,cx,bottom){const b=$('wrBubble');b.textContent=text;b.style.left=Math.max(40,Math.min((document.documentElement.clientWidth||400)-40,cx))+'px';b.style.top=Math.max(44,bottom)+'px';b.hidden=false}
+function wrHideHints(){$('wrGhost').hidden=true;$('wrBubble').hidden=true}
+const wrPtrs=new Map();let wrG=null; // pointers down on the staff; the gesture in progress
+function wrPinchStart(){
+  wrHideHints();
+  const [a,b]=[...wrPtrs.values()],svg=$('wrStaff').querySelector('svg'),m={x:(a.x+b.x)/2,y:(a.y+b.y)/2};
+  wrG={pinch:true,d0:Math.hypot(a.x-b.x,a.y-b.y)||1,z0:wr.zoom||1,z:wr.zoom||1,last:m,svg};
+  if(svg){const r=svg.getBoundingClientRect();svg.style.transformOrigin=(m.x-r.left)+'px '+(m.y-r.top)+'px'}
+}
+function wrPinchMove(){
+  const g=wrG;if(g.done||wrPtrs.size<2)return;
+  const [a,b]=[...wrPtrs.values()],m={x:(a.x+b.x)/2,y:(a.y+b.y)/2};
+  g.z=wrClampZoom(g.z0*Math.hypot(a.x-b.x,a.y-b.y)/g.d0);
+  $('wrStaff').scrollLeft-=m.x-g.last.x;window.scrollBy(0,-(m.y-g.last.y)); // two fingers also pan
+  g.last=m;
+  if(g.svg)g.svg.style.transform='scale('+(g.z/g.z0)+')';
+}
+function wrPinchEnd(){
+  const g=wrG;if(!g||g.done)return;g.done=true;
+  if(g.svg){g.svg.style.transform='';g.svg.style.transformOrigin=''}
+  wrSetZoom(g.z,g.last.x,g.last.y);
+}
+{
+  const st=$('wrStaff');
+  st.addEventListener('pointerdown',e=>{
+    if(!wr.lay||!wr.score||(e.pointerType==='mouse'&&e.button!==0))return;
+    const ae=document.activeElement;if(ae&&/^(INPUT|TEXTAREA|SELECT)$/.test(ae.tagName))ae.blur();
+    wrPtrs.set(e.pointerId,{x:e.clientX,y:e.clientY});
+    try{st.setPointerCapture(e.pointerId)}catch(_){}
+    e.preventDefault();
+    if(wrPtrs.size===2){wrPinchStart();return}
+    if(wrPtrs.size>2||(wrG&&wrG.pinch))return;
+    const h=hitTest(e.clientX,e.clientY);if(!h)return;
+    const touch=e.pointerType!=='mouse';
+    wrG={id:e.pointerId,touch,h,dia0:h.dia,x0:e.clientX,y0:e.clientY,moved:false,mode:h.onEv!=null?'select':'place'};
+    if(wrG.mode==='place'){const top=wrShowGhost(h,e.clientX);wrShowBubble(wrHitName(h),e.clientX,touch?e.clientY-56:top-6)}
+  });
+  st.addEventListener('pointermove',e=>{
+    if(wrPtrs.has(e.pointerId))wrPtrs.set(e.pointerId,{x:e.clientX,y:e.clientY});
+    const g=wrG;
+    if(g&&g.pinch){wrPinchMove();return}
+    if(g&&g.id===e.pointerId){
+      const dy=e.clientY-g.y0;
+      if(!g.moved&&Math.hypot(e.clientX-g.x0,dy)>6){g.moved=true;if(g.mode==='select')g.mode='place'} // a drag from a head enters a note
+      if(g.mode!=='place')return;
+      const L=wr.lay&&wr.lay.lines[g.h.line];if(!L)return;
+      const clef=wrClefAt(g.h.bar);
+      let dia;
+      if(g.touch)dia=wrDragDia(g.dia0,dy,Math.max(L.lineGap/2,8),clef); // a finger: one step per 8+ px of travel
+      else{const p=wrPoint(e.clientX,e.clientY);dia=wrYToDia(p.y,L.staveTopY,L.lineGap,clef)}
+      g.h=Object.assign({},g.h,{dia});
+      const top=wrShowGhost(g.h,g.touch?g.x0:e.clientX);
+      wrShowBubble(wrHitName(g.h),e.clientX,g.touch?e.clientY-56:top-6);
+      return;
+    }
+    if(e.pointerType==='mouse'&&!e.buttons&&!g){ // hover: the ghost follows the mouse, snapped to lines and spaces
+      const h=hitTest(e.clientX,e.clientY);
+      st.style.cursor=h&&h.onEv!=null?'pointer':'';
+      if(!h||h.onEv!=null){wrHideHints();return}
+      wrShowBubble(wrHitName(h),e.clientX,wrShowGhost(h,e.clientX)-6);
+    }
+  });
+  const end=(e,cancel)=>{
+    wrPtrs.delete(e.pointerId);
+    const g=wrG;
+    if(g&&g.pinch){if(wrPtrs.size<2)wrPinchEnd();if(!wrPtrs.size)wrG=null;return}
+    if(!g||g.id!==e.pointerId)return;
+    wrG=null;wrHideHints();
+    if(cancel)return;
+    if(g.mode==='select')wrSelect({bar:g.h.bar,ev:g.h.onEv});
+    else if(wr.tool.chord)wrEnter(g.h.dia,null,g.h.near!=null?{bar:g.h.bar,ev:g.h.near}:null,false);
+    else wrEnter(g.h.dia,{bar:g.h.bar,ev:g.h.ev},null,wr.tool.rest);
+  };
+  st.addEventListener('pointerup',e=>end(e,false));
+  st.addEventListener('pointercancel',e=>end(e,true));
+  st.addEventListener('pointerleave',e=>{if(e.pointerType==='mouse'&&!wrG){wrHideHints();st.style.cursor=''}});
+  addEventListener('scroll',()=>{if(!wrG)wrHideHints()},{passive:true});
+  $('wrPal').addEventListener('click',e=>{
+    const b=e.target.closest('button');if(!b||!wr.score)return;
+    const d=b.dataset;
+    if(d.len)wrLen({base:d.len});
+    else if(d.alt!=null)wrAlter(+d.alt);
+    else if(d.step!=null)wrStep(+d.step);
+    else({dot:()=>wrLen({dots:wr.tool.dots?0:1}),tup:()=>wrLen({tup:wr.tool.tup?0:3}),rest:wrToggleRest,tie:wrTie,
+      chord:wrToggleChord,del:wrDelete,up:()=>wrOct(1),down:()=>wrOct(-1)}[d.act]||(()=>{}))();
+  });
+  $('wrUndo').onclick=wrUndo;$('wrRedo').onclick=wrRedo;
+  $('wrZoomIn').onclick=()=>wrSetZoom(wrZoomStep(wr.zoom||1,1));
+  $('wrZoomOut').onclick=()=>wrSetZoom(wrZoomStep(wr.zoom||1,-1));
+}
+const WR_KEYLEN={'1':'w','2':'h','4':'q','8':'8','6':'16'};
+/* laptop keys; capture phase so the komuz keyboard does not also play the letters while writing */
+addEventListener('keydown',e=>{
+  if(!wrInView())return;
+  const tg=e.target;
+  if(tg&&(/^(INPUT|TEXTAREA|SELECT)$/.test(tg.tagName)||tg.isContentEditable))return;
+  const k=e.key,l=(k||'').toLowerCase();
+  let done=true;
+  if(e.ctrlKey||e.metaKey){
+    if(e.altKey)done=false;
+    else if(l==='z'&&!e.shiftKey)wrUndo();
+    else if(l==='z'||l==='y')wrRedo();
+    else done=false;
+  }
+  else if(e.altKey)done=false;
+  else if(WR_KEYLEN[k])wrLen({base:WR_KEYLEN[k]});
+  else if(k==='.')wrLen({dots:wr.tool.dots?0:1});
+  else if(l==='t')wrLen({tup:wr.tool.tup?0:3});
+  else if(l==='r')wrEnter(null,null,null,true);
+  else if(/^[a-g]$/.test(l))wrStep(WR_STEP.indexOf(l));
+  else if(k==='ArrowUp'||k==='ArrowDown'){const d=k==='ArrowUp'?1:-1;if(e.shiftKey)wrSemi(d);else wrOct(d)}
+  else if(k==='ArrowLeft'||k==='ArrowRight')wrMove(k==='ArrowLeft'?-1:1);
+  else if(k==='+'||k==='=')wrToggleChord();
+  else if(k==='-')wrTie();
+  else if(k==='/')wrSlide();
+  else if(k==='Backspace'||k==='Delete')wrDelete();
+  else if(k==='Escape'&&wr.sel){wr.sel=null;renderWrite()}
+  else done=false;
+  if(done){e.preventDefault();e.stopPropagation()}
+},true);
+window.__wr={get state(){return wr},renderWrite,wrPush,loadVexFlow,hitTest,pointFor:wrPointFor,undo:wrUndo,redo:wrRedo,
+  setZoom:wrSetZoom,select:wrSelect,step:wrStep};
 /* ---------- end Write view ---------- */
 
 /* ---------- draft & views ---------- */
