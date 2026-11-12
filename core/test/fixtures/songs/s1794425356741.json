@@ -1,0 +1,355 @@
+{
+  "by": "From your Dracula sheet",
+  "chordMode": "together",
+  "chords": "",
+  "desc": "Dracula (refrain), melody written out from your piano sheet, with chord notes. Tuned Si · La · Re (B2 · A3 · D3).",
+  "mel": [
+    {
+      "b": 1,
+      "p": [
+        74,
+        71,
+        66
+      ],
+      "sec": null,
+      "sl": false
+    },
+    {
+      "b": 0.5,
+      "p": [
+        78
+      ],
+      "sec": null,
+      "sl": false
+    },
+    {
+      "b": 0.5,
+      "p": [
+        79
+      ],
+      "sec": null,
+      "sl": false
+    },
+    {
+      "b": 0.5,
+      "p": [
+        78
+      ],
+      "sec": null,
+      "sl": false
+    },
+    {
+      "b": 0.5,
+      "p": [
+        74
+      ],
+      "sec": null,
+      "sl": false
+    },
+    {
+      "b": 0.5,
+      "p": [
+        74
+      ],
+      "sec": null,
+      "sl": false
+    },
+    {
+      "b": 0.5,
+      "p": [
+        71
+      ],
+      "sec": null,
+      "sl": false
+    },
+    {
+      "b": 0.5,
+      "p": [
+        72,
+        67
+      ],
+      "sec": null,
+      "sl": false
+    },
+    {
+      "b": 0.5,
+      "p": [
+        74
+      ],
+      "sec": null,
+      "sl": false
+    },
+    {
+      "b": 3,
+      "p": [
+        76
+      ],
+      "sec": null,
+      "sl": false
+    },
+    {
+      "b": 1,
+      "p": [
+        74,
+        71,
+        66
+      ],
+      "sec": null,
+      "sl": false
+    },
+    {
+      "b": 0.5,
+      "p": [
+        78
+      ],
+      "sec": null,
+      "sl": false
+    },
+    {
+      "b": 0.5,
+      "p": [
+        79
+      ],
+      "sec": null,
+      "sl": false
+    },
+    {
+      "b": 0.5,
+      "p": [
+        78
+      ],
+      "sec": null,
+      "sl": false
+    },
+    {
+      "b": 0.5,
+      "p": [
+        74
+      ],
+      "sec": null,
+      "sl": false
+    },
+    {
+      "b": 0.5,
+      "p": [
+        74
+      ],
+      "sec": null,
+      "sl": false
+    },
+    {
+      "b": 0.5,
+      "p": [
+        71
+      ],
+      "sec": null,
+      "sl": false
+    },
+    {
+      "b": 0.5,
+      "p": [
+        72,
+        67
+      ],
+      "sec": null,
+      "sl": false
+    },
+    {
+      "b": 0.5,
+      "p": [
+        74
+      ],
+      "sec": null,
+      "sl": false
+    },
+    {
+      "b": 2,
+      "p": [
+        76
+      ],
+      "sec": null,
+      "sl": false
+    },
+    {
+      "b": 1,
+      "p": [
+        74
+      ],
+      "sec": null,
+      "sl": false
+    },
+    {
+      "b": 1,
+      "p": [
+        74,
+        71,
+        66
+      ],
+      "sec": null,
+      "sl": false
+    },
+    {
+      "b": 0.5,
+      "p": [
+        78
+      ],
+      "sec": null,
+      "sl": false
+    },
+    {
+      "b": 0.5,
+      "p": [
+        79
+      ],
+      "sec": null,
+      "sl": false
+    },
+    {
+      "b": 0.5,
+      "p": [
+        78
+      ],
+      "sec": null,
+      "sl": false
+    },
+    {
+      "b": 0.5,
+      "p": [
+        74
+      ],
+      "sec": null,
+      "sl": false
+    },
+    {
+      "b": 0.5,
+      "p": [
+        74
+      ],
+      "sec": null,
+      "sl": false
+    },
+    {
+      "b": 0.5,
+      "p": [
+        71
+      ],
+      "sec": null,
+      "sl": false
+    },
+    {
+      "b": 0.5,
+      "p": [
+        72,
+        67
+      ],
+      "sec": null,
+      "sl": false
+    },
+    {
+      "b": 0.5,
+      "p": [
+        74
+      ],
+      "sec": null,
+      "sl": false
+    },
+    {
+      "b": 2.5,
+      "p": [
+        76
+      ],
+      "sec": null,
+      "sl": false
+    },
+    {
+      "b": 0.5,
+      "p": [
+        71
+      ],
+      "sec": null,
+      "sl": false
+    },
+    {
+      "b": 0.5,
+      "p": [
+        75,
+        71,
+        69
+      ],
+      "sec": null,
+      "sl": false
+    },
+    {
+      "b": 0.5,
+      "p": [
+        76
+      ],
+      "sec": null,
+      "sl": false
+    },
+    {
+      "b": 2.5,
+      "p": [
+        78
+      ],
+      "sec": null,
+      "sl": false
+    },
+    {
+      "b": 0.5,
+      "p": [
+        71
+      ],
+      "sec": null,
+      "sl": false
+    },
+    {
+      "b": 0.5,
+      "p": [
+        76,
+        71
+      ],
+      "sec": null,
+      "sl": false
+    },
+    {
+      "b": 0.5,
+      "p": [
+        78
+      ],
+      "sec": null,
+      "sl": false
+    },
+    {
+      "b": 2.5,
+      "p": [
+        79
+      ],
+      "sec": null,
+      "sl": false
+    },
+    {
+      "b": 0.5,
+      "p": [
+        71
+      ],
+      "sec": null,
+      "sl": false
+    }
+  ],
+  "oct": null,
+  "tab": "0¹+0³ [1] 3¹, 4¹, 3¹, 0¹, 0¹, 0³, [0.5] 1³, 0¹, 2¹-- 0¹+0³ [1] 3¹, 4¹, 3¹, 0¹, 0¹, 0³, [0.5] 1³, 0¹, 2¹- 0¹ 0¹+0³ [1] 3¹, 4¹, 3¹, 0¹, 0¹, 0³, [0.5] 1³, 0¹, 2¹-. 0³, 1¹+0³, 2¹, [1] 3¹-. 0³, 1¹+0³, 3¹, 4¹-. 0³,",
+  "tabTuning": {
+    "1": 50,
+    "2": 57,
+    "3": 47
+  },
+  "tempo": 120,
+  "title": "Dracula Refrain",
+  "tuning": {
+    "1": 50,
+    "2": 57,
+    "3": 47
+  },
+  "updated": 1794462882520
+}
