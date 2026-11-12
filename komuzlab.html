@@ -294,7 +294,7 @@ input[type=text],textarea{background:var(--paper);border-color:var(--hair)}
 .wr-ib.wr-tx{font-size:.72rem;line-height:1.05;padding:0 1px;white-space:normal}
 .wr-ib.wr-sf{font-size:.95rem;color:var(--cobalt)}
 .wr-r2 .wr-ib{padding:0 2px}
-@media (pointer:coarse){.wr-ib{height:44px}}
+@media (pointer:coarse){.wr-ib{height:44px}.wr-staff{margin-right:24px}} /* a finger always has room beside the staff to scroll */
 .wr-pal{position:sticky;bottom:0;z-index:3;display:flex;flex-direction:column;gap:4px;margin:0 -14px -14px;padding:8px 14px calc(8px + env(safe-area-inset-bottom,0px));background:var(--sheet);border-top:1px solid var(--hair)}
 .wr-row{display:grid;gap:4px}
 .wr-r1{grid-template-columns:repeat(auto-fit,minmax(36px,1fr))}
@@ -3791,6 +3791,11 @@ function wrFreeTitle(t,titles){
   while(has(base+' ('+k+')'))k++;
   return base+' ('+k+')';
 }
+/* one finger on the staff: travelling more than 3 staff steps (step px each) within the first 150 ms is a flick to
+   scroll the page, not a pitch drag; slower drags keep picking the pitch. dx, dy: px from the touch-down, dt: ms */
+function wrIsFlick(dx,dy,dt,step){return dt<=150&&Math.hypot(dx,dy)>3*step}
+/* tracked pointers ({t: ms of their last event}) not heard from for over 1 s at now: their up/cancel was lost */
+function wrStalePtrs(ptrs,now){const out=[];for(const [id,p] of ptrs)if(now-p.t>1000)out.push(id);return out}
 /* wr-pure:end */
 /* x extent of formatted VexFlow notes, from their tick contexts (no stave needed) */
 function wrSpan(notes){
@@ -4260,7 +4265,15 @@ function wrShowGhost(h,cx){
 }
 function wrShowBubble(text,cx,bottom){const b=$('wrBubble');b.textContent=text;b.style.left=Math.max(40,Math.min((document.documentElement.clientWidth||400)-40,cx))+'px';b.style.top=Math.max(44,bottom)+'px';b.hidden=false}
 function wrHideHints(){$('wrGhost').hidden=true;$('wrBubble').hidden=true}
-const wrPtrs=new Map();let wrG=null; // pointers down on the staff; the gesture in progress
+var wrPtrs=new Map(),wrG=null; // pointers down on the staff ({x, y, t: ms of their last event}); the gesture in progress
+/* forget every tracked pointer and the gesture in progress: an up/cancel that never came (lost capture), leaving the
+   view, the page hidden. (var: setView may call this before the line above has run) */
+function wrPtrReset(){
+  if(!wrPtrs)return;
+  wrPtrs.clear();const g=wrG;wrG=null;
+  if(g&&g.pinch&&g.svg){g.svg.style.transform='';g.svg.style.transformOrigin=''}
+  wrHideHints();
+}
 function wrPinchStart(){
   wrHideHints();
   const [a,b]=[...wrPtrs.values()],svg=$('wrStaff').querySelector('svg'),m={x:(a.x+b.x)/2,y:(a.y+b.y)/2};
@@ -4285,22 +4298,34 @@ function wrPinchEnd(){
   st.addEventListener('pointerdown',e=>{
     if(!wr.lay||!wr.score||(e.pointerType==='mouse'&&e.button!==0))return;
     const ae=document.activeElement;if(ae&&/^(INPUT|TEXTAREA|SELECT)$/.test(ae.tagName))ae.blur();
-    wrPtrs.set(e.pointerId,{x:e.clientX,y:e.clientY});
+    const now=performance.now();
+    if(e.isPrimary&&wrStalePtrs(wrPtrs,now).length)wrPtrReset(); // a first finger: anything still tracked is left over
+    wrPtrs.set(e.pointerId,{x:e.clientX,y:e.clientY,t:now});
     try{st.setPointerCapture(e.pointerId)}catch(_){}
     e.preventDefault();
     if(wrPtrs.size===2){wrPinchStart();return}
     if(wrPtrs.size>2||(wrG&&wrG.pinch))return;
-    const h=hitTest(e.clientX,e.clientY);if(!h)return;
-    const touch=e.pointerType!=='mouse';
-    wrG={id:e.pointerId,touch,h,dia0:h.dia,x0:e.clientX,y0:e.clientY,moved:false,mode:h.onEv!=null?'select':'place'};
+    const h=hitTest(e.clientX,e.clientY),touch=e.pointerType!=='mouse';
+    if(!h){if(touch)wrG={id:e.pointerId,touch,scroll:true,lx:e.clientX,ly:e.clientY};return} // off the lines: a finger scrolls
+    wrG={id:e.pointerId,touch,h,dia0:h.dia,x0:e.clientX,y0:e.clientY,t0:now,moved:false,mode:h.onEv!=null?'select':'place'};
     if(wrG.mode==='place'){const top=wrShowGhost(h,e.clientX);wrShowBubble(wrHitName(h),e.clientX,touch?e.clientY-56:top-6)}
   });
   st.addEventListener('pointermove',e=>{
-    if(wrPtrs.has(e.pointerId))wrPtrs.set(e.pointerId,{x:e.clientX,y:e.clientY});
+    if(wrPtrs.has(e.pointerId))wrPtrs.set(e.pointerId,{x:e.clientX,y:e.clientY,t:performance.now()});
     const g=wrG;
     if(g&&g.pinch){wrPinchMove();return}
+    if(g&&g.id===e.pointerId&&g.scroll){ // the finger scrolls the page (and the staff sideways when zoomed in)
+      st.scrollLeft-=e.clientX-g.lx;window.scrollBy(0,-(e.clientY-g.ly));g.lx=e.clientX;g.ly=e.clientY;return;
+    }
     if(g&&g.id===e.pointerId){
       const dy=e.clientY-g.y0;
+      if(g.touch){ // a quick flick is a scroll: no note; the page moves by what the finger has travelled so far
+        const L0=wr.lay&&wr.lay.lines[g.h.line];
+        if(wrIsFlick(e.clientX-g.x0,dy,performance.now()-g.t0,Math.max(L0?L0.lineGap/2:0,8))){
+          wrHideHints();wrG={id:g.id,touch:true,scroll:true,lx:g.x0,ly:g.y0};
+          st.scrollLeft-=e.clientX-g.x0;window.scrollBy(0,-dy);wrG.lx=e.clientX;wrG.ly=e.clientY;return;
+        }
+      }
       if(!g.moved&&Math.hypot(e.clientX-g.x0,dy)>6){g.moved=true;if(g.mode==='select')g.mode='place'} // a drag from a head enters a note
       if(g.mode!=='place')return;
       const L=wr.lay&&wr.lay.lines[g.h.line];if(!L)return;
@@ -4326,13 +4351,15 @@ function wrPinchEnd(){
     if(g&&g.pinch){if(wrPtrs.size<2)wrPinchEnd();if(!wrPtrs.size)wrG=null;return}
     if(!g||g.id!==e.pointerId)return;
     wrG=null;wrHideHints();
-    if(cancel)return;
+    if(cancel||g.scroll)return;
     if(g.mode==='select')wrSelect({bar:g.h.bar,ev:g.h.onEv});
     else if(wr.tool.chord)wrEnter(g.h.dia,null,g.h.near!=null?{bar:g.h.bar,ev:g.h.near}:null,false);
     else wrEnter(g.h.dia,{bar:g.h.bar,ev:g.h.ev},null,wr.tool.rest);
   };
   st.addEventListener('pointerup',e=>end(e,false));
   st.addEventListener('pointercancel',e=>end(e,true));
+  st.addEventListener('lostpointercapture',e=>end(e,true)); // after a pointerup this finds nothing left to do
+  document.addEventListener('visibilitychange',()=>{if(document.hidden)wrPtrReset()});
   st.addEventListener('pointerleave',e=>{if(e.pointerType==='mouse'&&!wrG){wrHideHints();st.style.cursor=''}});
   addEventListener('scroll',()=>{if(!wrG)wrHideHints()},{passive:true});
   $('wrPal').addEventListener('click',e=>{
@@ -4682,7 +4709,7 @@ window.__wr={get state(){return wr},play:wrPlay,stop:wrPlayStop,schedule:wrSched
 
 /* ---------- draft & views ---------- */
 function saveDraft(){lsSet('komuz-draft',{tuning,tabTuning,chords:$('chordInput').value,chordPins,tab:$('tabInput').value,mel:songMel,oct:songOct,chordMode})}
-function setView(v){if(v!==view){const el=$('v-'+v);if(el){el.classList.remove('reveal');void el.offsetWidth;el.classList.add('reveal')}}view=v;['chords','tabs','write','analyze','tuner','songs'].forEach(k=>{$('v-'+k).hidden=k!==v;$('t-'+k).setAttribute('aria-selected',k===v)});if(v!=='tuner'){stopTone();if(typeof stopMic==='function')stopMic()}if(v!=='tabs')stopPlay();if(v!=='write')wrPlayStop();if(v!=='analyze'&&typeof stopAn==='function'){stopAn();$('anPlayClip').textContent='▶ Hear this part'}refreshView()}
+function setView(v){if(v!==view){const el=$('v-'+v);if(el){el.classList.remove('reveal');void el.offsetWidth;el.classList.add('reveal')}}view=v;['chords','tabs','write','analyze','tuner','songs'].forEach(k=>{$('v-'+k).hidden=k!==v;$('t-'+k).setAttribute('aria-selected',k===v)});if(v!=='tuner'){stopTone();if(typeof stopMic==='function')stopMic()}if(v!=='tabs')stopPlay();if(v!=='write')wrPlayStop();wrPtrReset();if(v!=='analyze'&&typeof stopAn==='function'){stopAn();$('anPlayClip').textContent='▶ Hear this part'}refreshView()}
 ['chords','tabs','write','analyze','tuner','songs'].forEach(k=>$('t-'+k).onclick=()=>setView(k));
 function refreshView(){
   if(view==='chords')renderChords();
