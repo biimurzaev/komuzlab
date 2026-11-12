@@ -11,9 +11,9 @@ const SUP={1:'¹',2:'²',3:'³'};
 const posTag=w=>POSNAME[w]||('+'+w);
 const isNote=t=>!!t&&t.f!=null;
 
-function durSuf(d){if(!d||d===1)return '';if(d<1){return d<=0.3?',,':d<=0.4?',,.':d<=0.6?',':',.'}
+function durSuf(d){if(!d||d===1)return '';const q4=d*4,q6=d*6;if(Math.abs(q4-Math.round(q4))>1e-6&&Math.abs(q6-Math.round(q6))<=1e-6)return durSuf(d*1.5)+'t';if(d<1){return d<=0.3?',,':d<=0.4?',,.':d<=0.6?',':',.'}
   const n=Math.floor(d+1e-9),fr=Math.round((d-n)*4)/4;return '-'.repeat(n-1)+(fr>=.5?'.':'')+(fr===.25||fr===.75?"'":'')}
-function sufDur(suf){const c=(suf.match(/,/g)||[]).length,dot=suf.includes('.');
+function sufDur(suf){if(suf.endsWith('t'))return sufDur(suf.slice(0,-1))*2/3;const c=(suf.match(/,/g)||[]).length,dot=suf.includes('.');
   if(c)return (c>=2?0.25:0.5)*(dot?1.5:1);return 1+(suf.match(/-/g)||[]).length+(dot?0.5:0)+(suf.match(/'/g)||[]).length*0.25}
 
 /* tab text -> tokens. A note: finger^string (1¹). A chord: notes joined by + (1¹+0²), duration suffix once after the group. */
@@ -21,7 +21,7 @@ function parseTab(txt){
   const out=[],errs=[];let w=2;
   const src=String(txt||'').replace(/¹/g,'^1').replace(/²/g,'^2').replace(/³/g,'^3');
   const NOTE='([0-4])\\s*\\^\\s*([1-3])';
-  const re=new RegExp('\\{([^}]*)\\}|\\[([^\\]]*)\\]|('+NOTE.replace(/\(/g,'(?:')+'(?:\\s*\\+\\s*'+NOTE.replace(/\(/g,'(?:')+')*)([,.\'\\-]*)(\\/?)|([0-4])\\s*\\/\\s*([1-3])([,.\'\\-]*)|(\\S+)','g');
+  const re=new RegExp('\\{([^}]*)\\}|\\[([^\\]]*)\\]|('+NOTE.replace(/\(/g,'(?:')+'(?:\\s*\\+\\s*'+NOTE.replace(/\(/g,'(?:')+')*)([,.\'\\-t]*)(\\/?)|([0-4])\\s*\\/\\s*([1-3])([,.\'\\-t]*)|(\\S+)','g');
   let mt;
   while((mt=re.exec(src))){
     if(mt[1]!=null){const n=mt[1].trim();if(n)out.push({sec:n});continue}
