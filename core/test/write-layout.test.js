@@ -10,7 +10,7 @@ const a = html.indexOf('/* wr-pure:start'), b = html.indexOf('/* wr-pure:end */'
 assert.ok(a > 0 && b > a, 'wr-pure block found');
 const W = new Function(html.slice(a, b) +
   '\nreturn {wrKeySpec, wrVfKey, WR_ACC, wrPackLines, wrStretch, wrTupGroups, wrFallbackX, wrBarNoteWidth,' +
-  ' wrTopDia, wrYToDia, wrDiaToY, wrDragDia, wrNearDia, wrNoteName, wrSemitone, wrPrevAt, wrRefDia, wrHit,' +
+  ' wrTopDia, wrYToDia, wrDiaToY, wrDragDia, wrNearDia, wrNoteName, wrSemitone, wrPrevAt, wrEditTarget, wrRefDia, wrHit,' +
   ' wrClampZoom, wrZoomStep};')();
 
 test('key specs and staff keys', () => {
@@ -196,4 +196,22 @@ test('zoom steps', () => {
   assert.equal(W.wrClampZoom(5), 3);
   assert.equal(W.wrClampZoom(0.2), 0.75);
   assert.equal(W.wrClampZoom(1.234), 1.23);
+});
+
+test('edit target: the selection, else the last event before the cursor in score order', () => {
+  const n = dia => ({ base: '8', dots: 0, ps: [{ m: K.diaToMidi(dia, 0), dia }] });
+  // bar 1 just filled by its 7th note; place() moved the cursor to the new empty bar 2
+  const bars = [{ ev: [n(36), n(36), n(38), n(37), n(35), n(35), n(36)] }, { ev: [] }];
+  assert.deepEqual(W.wrEditTarget(bars, { bar: 1, ev: 0 }, null), { bar: 0, ev: 6 });
+  assert.deepEqual(W.wrEditTarget(bars, { bar: 0, ev: 3 }, null), { bar: 0, ev: 2 });
+  assert.deepEqual(W.wrEditTarget(bars, { bar: 1, ev: 0 }, { bar: 0, ev: 1 }), { bar: 0, ev: 1 });
+  // a stale selection (deleted event) falls back to the cursor
+  assert.deepEqual(W.wrEditTarget(bars, { bar: 1, ev: 0 }, { bar: 1, ev: 0 }), { bar: 0, ev: 6 });
+  // a stale cursor past the end of an empty bar, or past the last bar, still finds the note
+  assert.deepEqual(W.wrEditTarget(bars, { bar: 1, ev: 3 }, null), { bar: 0, ev: 6 });
+  assert.deepEqual(W.wrEditTarget(bars, { bar: 5, ev: 0 }, null), { bar: 0, ev: 6 });
+  assert.equal(W.wrEditTarget([{ ev: [] }], { bar: 0, ev: 0 }, null), null);
+  // the ops reach it: toggleTie on the target ties the bar-filling D5
+  const sc = { v: 1, tempo: 90, pickup: 0, bars: [Object.assign({ ts: [4, 4], key: -1, clef: 'treble' }, bars[0]), bars[1]] };
+  assert.equal(K.toggleTie(sc, W.wrEditTarget(sc.bars, { bar: 1, ev: 0 }, null)).score.bars[0].ev[6].tie, true);
 });

@@ -2654,6 +2654,7 @@ addEventListener('keyup',e=>{
 });
 addEventListener('blur',()=>{kbHeld[1]=[];kbHeld[2]=[];kbHeld[3]=[]});
 addEventListener('keydown',e=>{
+  if(wrInView())return; // the Write view owns the keys (its own listener); no komuz plucks while writing
   const tg=e.target;if(tg&&((tg.tagName==='INPUT'&&tg.type!=='range')||tg.tagName==='TEXTAREA'||tg.tagName==='SELECT'||tg.isContentEditable))return;
   if(e.ctrlKey||e.metaKey||e.altKey)return;
   const k=KMAP[e.code];
@@ -3510,9 +3511,17 @@ function wrSemitone(dia,alter,dir){
 }
 /* the event before position cur (crossing back into earlier bars) -> {bar, ev} or null */
 function wrPrevAt(bars,cur){
-  if(cur.ev>0)return {bar:cur.bar,ev:Math.min(cur.ev,bars[cur.bar].ev.length)-1};
-  for(let b=cur.bar-1;b>=0;b--)if(bars[b].ev.length)return {bar:b,ev:bars[b].ev.length-1};
+  const bi=Math.min(cur.bar,bars.length-1),k=bi<cur.bar?bars[bi].ev.length:Math.min(cur.ev,bars[bi].ev.length);
+  if(k>0)return {bar:bi,ev:k-1};
+  for(let b=bi-1;b>=0;b--)if(bars[b].ev.length)return {bar:b,ev:bars[b].ev.length-1};
   return null;
+}
+/* the event the edit ops (length, dot, triplet, accidental, tie, slide, octave, semitone, ⌫) act on: the selection when it
+   still exists, else the most recently placed note = the last event before the cursor in score order (so right after a
+   note fills a bar and the cursor sits at {bar+1, ev:0}, it is that note) -> {bar, ev} or null */
+function wrEditTarget(bars,cur,sel){
+  if(sel&&bars[sel.bar]&&sel.ev>=0&&sel.ev<bars[sel.bar].ev.length)return {bar:sel.bar,ev:sel.ev};
+  return wrPrevAt(bars,cur);
 }
 /* top pitch dia of the nearest sounding event before cur, else the middle line of the clef */
 function wrRefDia(bars,cur,clef){
@@ -3869,7 +3878,7 @@ $('wrRetry').onclick=openWrite;
 const wrInView=()=>view==='write'&&!!wr.score&&$('play').hidden&&$('detail').hidden;
 const wrEvAt=p=>p&&wr.score&&wr.score.bars[p.bar]?wr.score.bars[p.bar].ev[p.ev]:undefined;
 const wrClefAt=i=>KScore.ctx(wr.score,Math.min(i,wr.score.bars.length-1)).clef;
-const wrTarget=()=>wr.sel&&wrEvAt(wr.sel)?wr.sel:wrPrevAt(wr.score.bars,wr.cur);
+const wrTarget=()=>wrEditTarget(wr.score.bars,wr.cur,wr.sel);
 const wrSounding=e=>e&&!e.rest&&e.ps&&e.ps.length;
 function wrSyncPal(){
   const pal=$('wrPal');if(!pal)return;
@@ -3936,10 +3945,12 @@ function wrDelete(){
     const t=wr.sel,r=KScore.remove(s,t);
     wr.sel=null;wrPush({score:r.score,cur:c.bar===t.bar&&c.ev>t.ev?{bar:c.bar,ev:c.ev-1}:c});return;
   }
-  if(c.ev>0){wrPush(KScore.remove(s,{bar:c.bar,ev:Math.min(c.ev,s.bars[c.bar].ev.length)-1}));return}
-  if(c.bar===0)return;
-  if(!s.bars[c.bar].ev.length&&c.bar===s.bars.length-1){wrPush(KScore.remove(s,c));return}
-  const p=wrPrevAt(s.bars,c);if(!p)return;
+  const p=wrEditTarget(s.bars,c,null);if(!p)return;
+  if(p.bar===c.bar){wrPush(KScore.remove(s,p));return}
+  // cursor at the start of a bar: the last note before it goes; an empty last bar goes with it (one undo step)
+  if(!s.bars[c.bar].ev.length&&c.bar===s.bars.length-1&&p.bar===c.bar-1){
+    const r=KScore.remove(KScore.remove(s,c).score,p);wrPush({score:r.score,cur:{bar:p.bar,ev:p.ev}});return;
+  }
   if(p.bar===c.bar-1)wrPush({score:KScore.remove(s,p).score,cur:c});
   else{wr.cur={bar:c.bar-1,ev:s.bars[c.bar-1].ev.length};wrSaveDraft();renderWrite()} // empty bar in the middle: just step back
 }
