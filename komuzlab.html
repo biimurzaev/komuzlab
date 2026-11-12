@@ -288,6 +288,7 @@ input[type=text],textarea{background:var(--paper);border-color:var(--hair)}
 .wr-ib{min-width:0;height:40px;border:1px solid var(--hair);background:var(--paper);color:var(--ink);border-radius:2px;font:600 1rem/1 var(--display);padding:0 6px;touch-action:manipulation}
 .wr-tools .wr-ib{min-width:40px}
 .wr-ib:disabled{opacity:.35}
+.wr-staff .wr-playing path,.wr-staff .wr-playing rect{fill:var(--cobalt)!important;stroke:var(--cobalt)!important}
 .wr-ib[aria-pressed="true"]{background:var(--cobalt);color:var(--sheet);border-color:var(--cobalt)}
 .wr-ib.wr-mu{font-family:"Noto Music","Bravura","Segoe UI Symbol","Apple Symbols",serif;font-size:1.3rem;font-weight:400}
 .wr-ib.wr-tx{font-size:.72rem;line-height:1.05;padding:0 1px;white-space:normal}
@@ -528,6 +529,7 @@ input[type=text],textarea{background:var(--paper);border-color:var(--hair)}
       <button class="btn ghost small" id="wrPickClose" style="align-self:flex-start">Done</button>
     </div>
     <div class="wr-tools">
+      <button class="wr-ib" id="wrPlay" aria-label="Play" title="Play (Space)">▶</button>
       <button class="wr-ib" id="wrUndo" aria-label="Undo" title="Undo (Ctrl+Z)" disabled>↶</button>
       <button class="wr-ib" id="wrRedo" aria-label="Redo" title="Redo (Ctrl+Shift+Z)" disabled>↷</button>
       <span class="sp"></span>
@@ -3716,6 +3718,29 @@ function wrSongDoc(ex,score,mel,o){
   if(changed){d.tab=o.fitTab(mel,d.tuning,{oct:d.oct,chordMode:d.chordMode})||'';d.tabTuning={...d.tuning}}
   return d;
 }
+/* The playing schedule from startBar: [{t (s from start), dur (s), ps:[midi, high->low], bar, ev}], repeats and endings
+   played out (KScore.playOrder, from the first time startBar is played). Rests are silent; a tie to the next event with
+   the same pitches (in the next played bar) lengthens one entry instead of sounding again; tempo is quarter = N, per bar. */
+function wrSchedule(score,startBar){
+  const K=KScore,order=K.playOrder(score);
+  let from=order.indexOf(startBar||0);
+  if(from<0){from=order.findIndex(b=>b>=(startBar||0));if(from<0)from=0}
+  const out=[];let t=0,tied=false,prevBi=-1,last=null;
+  for(let oi=from;oi<order.length;oi++){
+    const bi=order[oi],bar=score.bars[bi],spb=60/(K.ctx(score,bi).tempo||90);
+    if(oi>from&&bi!==prevBi+1)tied=false; // a repeat jump: a tie never reaches the jumped-to note
+    prevBi=bi;
+    bar.ev.forEach((ev,k)=>{
+      const d=K.evBeats(ev)*spb;
+      if(ev.rest||!ev.ps||!ev.ps.length){tied=false;t+=d;return}
+      const ps=ev.ps.map(p=>p.m).sort((a,b)=>b-a);
+      if(tied&&last&&last.ps.length===ps.length&&last.ps.every((m,j)=>m===ps[j]))last.dur+=d;
+      else{last={t,dur:d,ps,bar:bi,ev:k};out.push(last)}
+      tied=!!ev.tie;t+=d;
+    });
+  }
+  return out;
+}
 /* wr-pure:end */
 /* x extent of formatted VexFlow notes, from their tick contexts (no stave needed) */
 function wrSpan(notes){
@@ -3738,6 +3763,7 @@ function wrSaveDraft(){lsSet('komuz-write-draft',{score:wr.score,cur:wr.cur,song
 function wrPush(next){
   const n=next&&next.bars?{score:next}:next;
   if(!n||!n.score)return;
+  wrPlayStop();
   wr.undo.push({score:wr.score,cur:wr.cur});if(wr.undo.length>200)wr.undo.shift();
   wr.redo=[];wr.score=n.score;
   if(n.cur)wr.cur=n.cur;
@@ -3919,7 +3945,7 @@ function wrDraw(){
       if(tinted){g.save();g.setFillStyle(wrAlpha(col.red,.13));g.fillRect(x,o.top-12,w,4*SP+24);g.restore()}
       // everything VexFlow draws for this bar goes in one group, so a failure part-way can be taken out again
       const depth=g.groups?g.groups.length:0,grp=g.openGroup('wrbar');
-      let st=null,evX;
+      let st=null,evX,els=[];
       try{
       if(b.bad)throw new Error('bar could not be built');
       st=wrMakeStave(VF,x,o.top,w,s,i,i===o.from,col);
@@ -3939,6 +3965,7 @@ function wrDraw(){
         b.tuplets.forEach(t=>t.vf.setContext(g).draw());
       }
       evX=b.notes.map(n=>n.getAbsoluteX()*z);
+      els=b.notes.map(n=>{try{return n.getSVGElement()||null}catch(e){return null}});
       if(evX.some(v=>!isFinite(v)))throw new Error('bad note positions');
       }catch(e){
         if(!b.bad)console.warn('Write: bar '+(i+1)+' cannot be drawn',e);
@@ -3954,7 +3981,7 @@ function wrDraw(){
       }
       if(g.groups)while(g.groups.length>depth)g.closeGroup();
       staves[i]=st;
-      ll.bars.push({i,x0:x*z,x1:(x+w)*z,nx0:st.getNoteStartX()*z,nx1:st.getNoteEndX()*z,evX,bad:b.bad||undefined});
+      ll.bars.push({i,x0:x*z,x1:(x+w)*z,nx0:st.getNoteStartX()*z,nx1:st.getNoteEndX()*z,evX,els:b.bad?[]:els,bad:b.bad||undefined});
       where[i]=li;
       // section names: the bar's above its start, an event's above that event
       const ty=o.y0+13;
@@ -4020,6 +4047,7 @@ function wrDraw(){
   }
   wr.lay=lay;
   wrInfo();
+  if(wr.playing&&wr.playing.cur)wrPlayMark(wr.playing.cur,false); // a redraw keeps the sounding note lit
   return lay;
 }
 addEventListener('resize',()=>{if(view==='write'&&wr.score&&window.Vex){const w=$('wrStaff').clientWidth;if(w&&w!==wrW)renderWrite()}});
@@ -4128,6 +4156,7 @@ function wrSelect(p){
 }
 function wrUndoRedo(from,to){
   if(!from.length)return;
+  wrPlayStop();
   to.push({score:wr.score,cur:wr.cur});
   const u=from.pop();wr.score=u.score;wr.cur=u.cur;wr.sel=null;wr.dirty=true;
   wrSaveDraft();renderWrite();
@@ -4525,6 +4554,7 @@ addEventListener('keydown',e=>{
     else done=false;
   }
   else if(e.altKey)done=false;
+  else if(k===' ')wrPlayToggle();
   else if(WR_KEYLEN[k])wrLen({base:WR_KEYLEN[k]});
   else if(k==='.')wrLen({dots:wr.tool.dots?0:1});
   else if(l==='t')wrLen({tup:wr.tool.tup?0:3});
@@ -4540,14 +4570,61 @@ addEventListener('keydown',e=>{
   else done=false;
   if(done){e.preventDefault();e.stopPropagation()}
 },true);
-window.__wr={get state(){return wr},renderWrite,wrPush,loadVexFlow,hitTest,pointFor:wrPointFor,undo:wrUndo,redo:wrRedo,
+/* ---- playback: the schedule plays through pluck(); the sounding note is lit by a class on its SVG group (no redraw) ---- */
+function wrPlayMark(at,scroll){
+  const box=$('wrStaff');box.querySelectorAll('.wr-playing').forEach(e=>e.classList.remove('wr-playing'));
+  if(!at||!wr.lay)return;
+  for(const L of wr.lay.lines){const B=L.bars.find(q=>q.i===at.bar);if(!B)continue;
+    const el=B.els&&B.els[at.ev];if(!el)return;
+    el.classList.add('wr-playing');
+    if(scroll){
+      const r=el.getBoundingClientRect(),sr=box.getBoundingClientRect(),vh=innerHeight;
+      if(r.left<sr.left+8||r.right>sr.right-8||r.top<56||r.bottom>vh-8||r.top>vh||r.bottom<0){
+        try{el.scrollIntoView({block:'center',inline:'center',behavior:RM.matches?'auto':'smooth'})}catch(e){}
+      }
+    }
+    return;
+  }
+}
+function wrPlayStop(){
+  const p=wr.playing;if(!p)return;
+  p.timers.forEach(clearTimeout);wr.playing=null;
+  wrPlayMark(null);
+  const b=$('wrPlay');if(b){b.textContent='▶';b.setAttribute('aria-label','Play');b.title='Play (Space)'}
+}
+function wrPlay(){
+  if(!wr.score)return;
+  wrPlayStop();
+  const startBar=(wr.cur.bar>0||wr.cur.ev>0)?Math.min(wr.cur.bar,wr.score.bars.length-1):0;
+  const sched=wrSchedule(wr.score,startBar);
+  if(!sched.length){wrSay('Nothing to play from here.');return}
+  const c=ac(),LEAD=0.08,AHEAD=150,p={timers:[],cur:null};
+  const a0=c?c.currentTime+LEAD:0,p0=performance.now()+LEAD*1000;
+  wr.playing=p;wr.playLog=[];
+  const b=$('wrPlay');b.textContent='■';b.setAttribute('aria-label','Stop');b.title='Stop (Space)';
+  sched.forEach(it=>{
+    const fire=p0+it.t*1000;
+    // the sound is queued a moment ahead on the audio clock, so timer jitter does not reach the ear
+    p.timers.push(setTimeout(()=>{if(wr.playing!==p||!c)return;const w=Math.max(0,a0+it.t-c.currentTime);it.ps.forEach(m=>pluck(m,w))},Math.max(0,fire-AHEAD-performance.now())));
+    p.timers.push(setTimeout(()=>{
+      if(wr.playing!==p)return;
+      p.cur={bar:it.bar,ev:it.ev};wr.playLog.push({bar:it.bar,ev:it.ev,at:performance.now()});
+      wrPlayMark(p.cur,true);
+    },Math.max(0,fire-performance.now())));
+  });
+  const end=sched[sched.length-1];
+  p.timers.push(setTimeout(()=>{if(wr.playing===p)wrPlayStop()},Math.max(0,p0+(end.t+end.dur)*1000-performance.now())));
+}
+const wrPlayToggle=()=>{if(wr.playing)wrPlayStop();else wrPlay()};
+$('wrPlay').onclick=wrPlayToggle;
+window.__wr={get state(){return wr},play:wrPlay,stop:wrPlayStop,schedule:wrSchedule,renderWrite,wrPush,loadVexFlow,hitTest,pointFor:wrPointFor,undo:wrUndo,redo:wrRedo,
   setZoom:wrSetZoom,select:wrSelect,step:wrStep,openPick:wrOpenPick,openSyms:wrOpenSyms,barSet:wrBarSet,setTempo:wrSetTempo,
   setPickup:wrSetPickup,applySec:wrApplySec,symClick:wrSymClick,openInWrite,saveWrite};
 /* ---------- end Write view ---------- */
 
 /* ---------- draft & views ---------- */
 function saveDraft(){lsSet('komuz-draft',{tuning,tabTuning,chords:$('chordInput').value,chordPins,tab:$('tabInput').value,mel:songMel,oct:songOct,chordMode})}
-function setView(v){if(v!==view){const el=$('v-'+v);if(el){el.classList.remove('reveal');void el.offsetWidth;el.classList.add('reveal')}}view=v;['chords','tabs','write','analyze','tuner','songs'].forEach(k=>{$('v-'+k).hidden=k!==v;$('t-'+k).setAttribute('aria-selected',k===v)});if(v!=='tuner'){stopTone();if(typeof stopMic==='function')stopMic()}if(v!=='tabs')stopPlay();if(v!=='analyze'&&typeof stopAn==='function'){stopAn();$('anPlayClip').textContent='▶ Hear this part'}refreshView()}
+function setView(v){if(v!==view){const el=$('v-'+v);if(el){el.classList.remove('reveal');void el.offsetWidth;el.classList.add('reveal')}}view=v;['chords','tabs','write','analyze','tuner','songs'].forEach(k=>{$('v-'+k).hidden=k!==v;$('t-'+k).setAttribute('aria-selected',k===v)});if(v!=='tuner'){stopTone();if(typeof stopMic==='function')stopMic()}if(v!=='tabs')stopPlay();if(v!=='write')wrPlayStop();if(v!=='analyze'&&typeof stopAn==='function'){stopAn();$('anPlayClip').textContent='▶ Hear this part'}refreshView()}
 ['chords','tabs','write','analyze','tuner','songs'].forEach(k=>$('t-'+k).onclick=()=>setView(k));
 function refreshView(){
   if(view==='chords')renderChords();
