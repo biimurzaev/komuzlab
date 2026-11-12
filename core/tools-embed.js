@@ -1,6 +1,8 @@
-// node core/tools-embed.js komuzlab.html -> embeds core/melody.js as <script id="kcore"> before the main script
+// node core/tools-embed.js komuzlab.html -> embeds core/melody.js as <script id="kcore"> and core/score.js as <script id="kscore"> before the main script
 const fs=require('fs'),path=require('path');const f=process.argv[2];let h=fs.readFileSync(f,'utf8');
-const src=fs.readFileSync(path.join(__dirname,'melody.js'),'utf8');if(/<\/script/i.test(src))throw new Error('</script in core');
-const block='<script id="kcore">\n'+src+'\n</script>\n';const re=/<script id="kcore">[\s\S]*?<\/script>\n/;
+const parts=[['kcore','melody.js'],['kscore','score.js']];let block='';const names=[];
+for(const [id,file] of parts){const src=fs.readFileSync(path.join(__dirname,file),'utf8');if(/<\/script/i.test(src))throw new Error('</script in '+file);
+  block+='<script id="'+id+'">\n'+src+'\n</script>\n';names.push(id+' '+src.length)}
+const re=/<script id="kcore">[\s\S]*?<\/script>\n(?:<script id="kscore">[\s\S]*?<\/script>\n)?/;
 if(re.test(h))h=h.replace(re,()=>block);else{const i=h.indexOf('<script>');if(i<0)throw new Error('no <script>');h=h.slice(0,i)+block+h.slice(i)}
-fs.writeFileSync(f,h);console.log('core embedded',src.length);
+fs.writeFileSync(f,h);console.log('cores embedded: '+names.join(', '));
