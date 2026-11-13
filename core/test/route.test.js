@@ -1,0 +1,31 @@
+/* parseRoute / routeToView / viewToRoute, the hash router's pure part, taken from komuzlab.html between the route-pure markers. */
+const test = require('node:test');
+const assert = require('node:assert');
+const fs = require('fs');
+const path = require('path');
+
+const html = fs.readFileSync(path.join(__dirname, '..', '..', 'komuzlab.html'), 'utf8');
+const a = html.indexOf('/* route-pure:start'), b = html.indexOf('/* route-pure:end */');
+const R = new Function(html.slice(a, b) + '\nreturn {parseRoute, routeToView, viewToRoute};')();
+
+test('every screen route parses to itself', () => {
+  for (const r of ['songs', 'play', 'write', 'chords', 'tune', 'import']) {
+    assert.deepStrictEqual(R.parseRoute('#/' + r), { screen: r });
+    assert.deepStrictEqual(R.parseRoute('#/' + r + '/'), { screen: r });
+  }
+});
+test('launch, play mode, legacy and unknown routes', () => {
+  for (const h of ['', '#', '#/', undefined]) assert.deepStrictEqual(R.parseRoute(h), { screen: 'launch' });
+  assert.deepStrictEqual(R.parseRoute('#/play-mode'), { screen: 'play', mode: true });
+  assert.deepStrictEqual(R.parseRoute('#play'), { screen: 'play', mode: true, legacy: true });
+  for (const h of ['#/nope', '#lab', '#/Play', '#/songs/x', '#shelf', '#/tabs']) assert.strictEqual(R.parseRoute(h), null);
+});
+test('old view names map to routes and back', () => {
+  const pairs = { songs: 'songs', tabs: 'play', write: 'write', chords: 'chords', tuner: 'tune', analyze: 'import' };
+  for (const [v, r] of Object.entries(pairs)) {
+    assert.strictEqual(R.viewToRoute(v), r);
+    assert.strictEqual(R.routeToView(r), v);
+  }
+  assert.strictEqual(R.viewToRoute('bogus'), 'songs');
+  assert.strictEqual(R.routeToView('bogus'), null);
+});
