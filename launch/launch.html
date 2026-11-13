@@ -469,7 +469,8 @@ function mount(root,opts={}){
     for(let i=0;i<len;i++)d[i]=d[i]/mx*Math.min(1,i/40);
     return bufs[f]=b;
   }
-  function playString(i){
+  function playString(i,strum){
+    if(typeof opts.play==='function'){opts.play(i,!!strum);return}
     initAudio();if(!I.ac||!chain)return;
     try{const s=I.ac.createBufferSource();s.buffer=ksBuffer(FREQ[i]);const g=I.ac.createGain();g.gain.value=.8+Math.random()*.2;s.connect(g);g.connect(chain);s.start();if(typeof opts.track==='function')opts.track(s,g)}catch(e){}
   }
@@ -503,7 +504,7 @@ function mount(root,opts={}){
 
   /* ───────── interaction ───────── */
   const S={ry:.25,rx:0,vy:0,drag:null,relT:-10,px:0,py:0,tpx:0,tpy:0};
-  let onTap=()=>{}, onHover=()=>false, showModel=()=>{}, pluckAll=()=>{[2,0,1].forEach((i,k)=>I.timers.push(setTimeout(()=>I.alive&&playString(i),k*90)));const L=layout();puff(L.W/2,L.H*L.cy,16)};
+  let onTap=()=>{}, onHover=()=>false, showModel=()=>{}, pluckAll=()=>{[2,0,1].forEach((i,k)=>I.timers.push(setTimeout(()=>I.alive&&playString(i,true),k*90)));const L=layout();puff(L.W/2,L.H*L.cy,16)};
   const local=e=>{const r=root.getBoundingClientRect();return[e.clientX-r.left,e.clientY-r.top]};
   stage.addEventListener('pointerdown',e=>{
     try{stage.setPointerCapture(e.pointerId)}catch(_){}
@@ -737,15 +738,15 @@ function mount(root,opts={}){
       const boxHit=hits.length&&hits[0].object.userData.string!=null;
       return (boxHit||n.d<thr)?n:null;
     }
-    function pluck(i,x,y){
+    function pluck(i,x,y,strum){
       const M=models[shown],s=M.strings[i];
-      s.t0=performance.now()/1000;playString(i);
+      s.t0=performance.now()/1000;playString(i,strum);
       if(x==null){v3.copy(s.A).lerp(s.B,.3);M.g.localToWorld(v3);v3.project(camera);const {W,H}=layout();x=(v3.x+1)/2*W;y=(1-v3.y)/2*H}
       puff(x,y,reduced?8:16);
     }
     onTap=(x,y,type)=>{const n=probe(x,y,type==='mouse'?16:28);if(n)pluck(n.i,n.x,n.y)};
     onHover=(x,y)=>!!probe(x,y,14);
-    pluckAll=()=>[2,0,1].forEach((i,k)=>I.timers.push(setTimeout(()=>I.alive&&pluck(i),k*90)));
+    pluckAll=()=>[2,0,1].forEach((i,k)=>I.timers.push(setTimeout(()=>I.alive&&pluck(i,null,null,true),k*90)));
 
     let Hw=6,baseY=0;
     function resize(){
