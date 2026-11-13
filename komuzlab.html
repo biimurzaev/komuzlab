@@ -261,6 +261,7 @@ body::after{content:"";position:fixed;inset:0;z-index:40;pointer-events:none;mix
 }
 @media (max-width:768px) and (prefers-reduced-motion:reduce){.knav-list li,.knav.open .knav-list li{transform:none}.knav-ico path{transition:opacity .3s var(--ease-b)}}
 .scr-head{display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap}
+[data-screen] h1:focus{outline:none}
 .scr-ttl{margin:0;font:600 24px/1.2 var(--display);letter-spacing:-.02em;color:var(--ink)}
 .song-ctx{display:flex;align-items:center;gap:12px 24px;flex-wrap:wrap;padding:12px 16px;border:1px solid var(--hair);border-radius:12px;background:var(--sheet)}
 .song-ctx .sc-it{display:flex;flex-direction:column;gap:4px;min-width:0}
@@ -3382,14 +3383,14 @@ function pFrame(tm){pRAF=0;if(!pOpen)return;
 function pSetMode(m){P.mode=m;savePlay();document.querySelectorAll('[data-pm]').forEach(b=>b.setAttribute('aria-selected',b.dataset.pm===m));pPtrs.clear();[1,2,3].forEach(s_=>{pHolds[s_].clear();pLast[s_]=0});pLayout();pChordText();pKick()}
 document.querySelectorAll('[data-pm]').forEach(b=>b.onclick=()=>pSetMode(b.dataset.pm));
 function openPlayMode(){
-  if(pOpen)return;pOpen=true;Transport.stop();$('play').hidden=false;document.documentElement.style.overflow='hidden';
+  if(pOpen)return;pOpen=true;Transport.stop();$('play').hidden=false;lockScroll();
   loadSamples();
   $('pSp').value=P.sp||60;$('pN').value=P.N;$('pReal').checked=P.real;$('pSnap').checked=P.snap;$('pNames').checked=P.names;$('pFlip').checked=P.flip;
   document.querySelectorAll('[data-pm]').forEach(b=>b.setAttribute('aria-selected',b.dataset.pm===P.mode));
   requestAnimationFrame(()=>{pLayout();pChordText();pKick()});
   try{navigator.wakeLock?.request('screen').then(l=>{wakeLock=l}).catch(()=>{})}catch(e){}
 }
-function closePlayMode(){if(!pOpen)return;pOpen=false;$('play').hidden=true;document.documentElement.style.overflow='';pPtrs.clear();
+function closePlayMode(){if(!pOpen)return;pOpen=false;$('play').hidden=true;lockScroll();pPtrs.clear();
   try{wakeLock&&wakeLock.release()}catch(e){}wakeLock=null;try{document.fullscreenElement&&document.exitFullscreen()}catch(e){}}
 $('pExit').onclick=()=>leavePlayMode(); // Play mode is the #/play-mode route (the router opens and closes it)
 addEventListener('resize',()=>{if(pOpen){pLayout();pKick()}});
@@ -3609,7 +3610,7 @@ function openDetail(){
   $('dtSyn').textContent=it.desc||'';
   $('dtArt').innerHTML=`<svg width="474" height="900" viewBox="0 0 474 900">${coverArt(it,'dp_')}</svg>`;
   const g=$('dtBlots');g.innerHTML=BLOTS.map(([x,y])=>`<circle cx="${x}" cy="${y}" r="0" fill="#fff"/>`).join('');
-  const d=$('detail');d.hidden=false;d.scrollTop=0;document.documentElement.style.overflow='hidden';
+  const d=$('detail');d.hidden=false;d.scrollTop=0;lockScroll();
   const r=coverRect(),fast=RM.matches;
   d.getAnimations().forEach(a=>a.cancel());
   d.animate([{clipPath:r?insetOf(r):'inset(50% 50% 50% 50%)'},{clipPath:'inset(0px 0px 0px 0px round 0px)'}],{duration:fast?1:1050,easing:'cubic-bezier(.76,0,.18,1)',fill:'both'});
@@ -3622,8 +3623,10 @@ function openDetail(){
 function closeDetail(after){
   const d=$('detail');if(d.hidden)return;const r=coverRect();
   const a=d.animate([{clipPath:'inset(0px 0px 0px 0px round 0px)'},{clipPath:r?insetOf(r):'inset(50% 50% 50% 50%)'}],{duration:RM.matches||after?1:850,easing:'cubic-bezier(.76,0,.18,1)',fill:'both'});
-  a.onfinish=()=>{d.hidden=true;d.getAnimations().forEach(x=>x.cancel());document.documentElement.style.overflow='';cancelAnimationFrame(dtRaf);if(after)after();else $('shArc').focus({preventScroll:true});shelfKick()};
+  a.onfinish=()=>{d.hidden=true;d.getAnimations().forEach(x=>x.cancel());lockScroll();cancelAnimationFrame(dtRaf);if(after)after();else $('shArc').focus({preventScroll:true});shelfKick()};
 }
+/* leaving the Songs screen (a link, Back): the sheet goes at once, no animation, focus left to the router */
+function dropDetail(){const d=$('detail');if(d.hidden)return;d.getAnimations().forEach(x=>x.cancel());d.hidden=true;cancelAnimationFrame(dtRaf);lockScroll()}
 $('dtClose').onclick=()=>closeDetail();
 addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('detail').hidden){e.preventDefault();closeDetail()}});
 $('dtHear').onclick=()=>{if(Transport.is('shelf'))Transport.stop();else hearItem(dtItem)};
@@ -4829,10 +4832,12 @@ function parseRoute(h){
 /* route-pure:end */
 var curScreen=null,routeSeen=null;
 const SCREEN_TITLE={songs:'Songs',play:'Play',write:'Write',chords:'Chords',tune:'Tune',import:'Import'};
-function showScreen(r,mode){
+/* the page stops scrolling while any overlay is open: phone menu, song detail sheet, Play mode */
+function lockScroll(){const n=$('knav');document.documentElement.style.overflow=(pOpen||!$('detail').hidden||(n&&n.classList.contains('open')))?'hidden':''}
+function showScreen(r,mode,init){
   const changed=r!==curScreen;
   if(changed){
-    Transport.stop();curScreen=r;
+    Transport.stop();curScreen=r;dropDetail();
     const scr=document.querySelector(`[data-screen="${r}"]`);
     document.querySelectorAll('[data-screen]').forEach(s=>{s.hidden=s!==scr});
     // the song bar and the neck travel with the screen that shows them
@@ -4840,8 +4845,9 @@ function showScreen(r,mode){
     put('songCtx','ctx');put('neckPanel','neck');
     document.querySelectorAll('[data-slot]').forEach(s=>{s.hidden=!s.children.length});
     document.querySelectorAll('#navMenu a[data-route]').forEach(a=>{if(a.dataset.route===r)a.setAttribute('aria-current','page');else a.removeAttribute('aria-current')});
-    const inMenu=$('navMenu').contains(document.activeElement);navMenu(false,false);
-    if(inMenu)try{$('main').focus({preventScroll:true})}catch(e){}
+    navMenu(false,false);
+    // tell keyboard and screen reader users the page changed: focus the new screen's heading (not on the first load)
+    const h1=scr&&scr.querySelector('h1');if(!init&&h1){h1.tabIndex=-1;try{h1.focus({preventScroll:true})}catch(e){}}
     document.title=(r==='songs'?'':SCREEN_TITLE[r]+' · ')+'KomuzLab';
     scrollTo(0,0);
   }
@@ -4858,7 +4864,7 @@ function onRoute(init){
   if(!p||p.screen==='launch'){p={screen:'songs'};replaceRoute('#/songs',kl)} // launch screen: Task 5; until then songs
   else if(p.legacy)replaceRoute('#/play-mode',kl);
   else{routeSeen=h;if(init||history.state==null)try{history.replaceState({kl},'',h)}catch(e){}}
-  showScreen(p.screen,!!p.mode);
+  showScreen(p.screen,!!p.mode,init);
 }
 function leavePlayMode(){if(history.state&&history.state.kl===1&&location.hash==='#/play-mode')history.back();else{replaceRoute('#/play',history.state?history.state.kl:0);showScreen('play',false)}}
 /* the song bar on Play, Write and Chords */
@@ -4866,10 +4872,10 @@ function ctxUpdate(){const t=$('ctxTitle');if(!t)return;t.textContent=$('songTit
 /* phone menu: a full height panel; links rise in one after another (CSS) */
 function navMenu(open,focus=true){const n=$('knav'),t=$('navTog');if(!n)return;const was=n.classList.contains('open');if(open==null)open=!was;if(open===was)return;
   n.classList.toggle('open',open);t.setAttribute('aria-expanded',open);t.setAttribute('aria-label',open?'Close menu':'Open menu');
-  $('main').inert=open;document.documentElement.style.overflow=open||pOpen?'hidden':'';
+  $('main').inert=open;n.querySelector('.knav-brand').inert=open;lockScroll();
   if(focus)try{(open?$('navMenu').querySelector('a'):t).focus({preventScroll:true})}catch(e){}}
 $('navTog').onclick=()=>navMenu();
-$('knav').addEventListener('click',e=>{if(e.target.closest('a'))navMenu(false,false)});
+$('knav').addEventListener('click',e=>{const l=e.target.closest('a');if(l)navMenu(false,l.getAttribute('href')===location.hash)}); // same screen: focus back to the toggle
 addEventListener('keydown',e=>{if(e.key==='Escape'&&$('knav').classList.contains('open'))navMenu(false)});
 try{matchMedia('(max-width:768px)').addEventListener('change',e=>{if(!e.matches)navMenu(false,false)})}catch(e){}
 $('songTitle').addEventListener('input',ctxUpdate);
