@@ -6,7 +6,7 @@ const path = require('path');
 
 const html = fs.readFileSync(path.join(__dirname, '..', '..', 'komuzlab.html'), 'utf8');
 const a = html.indexOf('/* route-pure:start'), b = html.indexOf('/* route-pure:end */');
-const R = new Function(html.slice(a, b) + '\nreturn {parseRoute, routeToView, viewToRoute};')();
+const R = new Function(html.slice(a, b) + '\nreturn {parseRoute, routeToView, viewToRoute, shouldShowLaunch};')();
 
 test('every screen route parses to itself', () => {
   for (const r of ['songs', 'play', 'write', 'chords', 'tune', 'import']) {
@@ -28,4 +28,14 @@ test('old view names map to routes and back', () => {
   }
   assert.strictEqual(R.viewToRoute('bogus'), 'songs');
   assert.strictEqual(R.routeToView('bogus'), null);
+});
+test('launch shows on a cold open unless skipped, and always on a later visit to #/', () => {
+  for (const h of ['', '#', '#/']) {
+    assert.strictEqual(R.shouldShowLaunch(h, false, true), true);
+    assert.strictEqual(R.shouldShowLaunch(h, true, true), false);
+    assert.strictEqual(R.shouldShowLaunch(h, true, false), true);
+    assert.strictEqual(R.shouldShowLaunch(h, false, false), true);
+  }
+  for (const h of ['#/songs', '#/play', '#/play-mode', '#play', '#/nope'])
+    for (const skip of [false, true]) assert.strictEqual(R.shouldShowLaunch(h, skip, true), false);
 });
