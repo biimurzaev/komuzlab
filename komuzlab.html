@@ -215,7 +215,6 @@ kbd{font-family:var(--mono);font-size:.78em;border:1px solid var(--line);border-
 .dt-right svg{height:min(100%,78vh);max-height:78vh;width:auto;max-width:100%;aspect-ratio:474/900}
 @media (max-width:767px){.dt-grid{grid-template-columns:1fr;padding:84px 16px 40px;gap:24px;align-items:start}.dt-right{order:-1}.dt-right svg{height:46svh}.dt-title{font-size:42px}.dt-brand{display:none}.dt-close{left:16px;top:20px}}
 #tabRec{border-radius:0!important;background:var(--paper)!important}
-.staff{max-width:560px}
 .sh-add{display:grid;justify-items:center;gap:10px;margin-top:22px;padding-left:16px;padding-right:16px;text-align:center}
 .sh-add .msg{max-width:52ch;margin:0}
 @media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
@@ -343,6 +342,17 @@ input[type=text],textarea{background:var(--paper);border-color:var(--hair)}
 .chip.wr-ch{text-transform:none;letter-spacing:.02em;font-size:.8rem}
 .chip.wr-dy{text-transform:none;letter-spacing:0;font:italic 700 .95rem/1 "Times New Roman",serif}
 .chip:disabled{opacity:.35}
+/* tab laid out in bars + View options */
+[data-screen=play].wrap{max-width:1180px}
+.vw-bar{display:flex;gap:8px;align-items:stretch;position:relative}
+.vw-bar>.seg{flex:1;min-width:0}
+.vw-btn{display:inline-flex;align-items:center;gap:6px;flex:none}
+.vw-btn svg{width:16px;height:16px}
+.vw-pop{position:absolute;right:0;top:calc(100% + 6px);z-index:30;width:min(300px,calc(100vw - 32px));background:var(--surface);color:var(--fg);border:1px solid var(--line);border-radius:12px;box-shadow:0 8px 24px rgba(0,0,0,.14);padding:12px;display:flex;flex-direction:column;gap:10px}
+.vw-pop .seg button[aria-pressed="true"]{background:var(--cobalt);color:var(--sheet)}
+.staff-row svg .bn{font-size:9px;fill:var(--muted)}
+.staff-row svg .secl{font-family:var(--display);font-weight:600;fill:var(--accent)}
+.staff-row svg .nn{fill:var(--muted)}
 </style>
 
 <div class="kanji kl" aria-hidden="true">КОМУЗ</div>
@@ -464,9 +474,20 @@ input[type=text],textarea{background:var(--paper);border-color:var(--hair)}
       <button class="chip" data-rep="3" aria-pressed="false">×3</button>
       <button class="chip" data-rep="4" aria-pressed="false">×4</button>
     </div>
-    <div class="seg" role="tablist" aria-label="Show as">
-      <button role="tab" id="vw-tab" aria-selected="true">Komuz tab</button>
-      <button role="tab" id="vw-sheet" aria-selected="false">Sheet music</button>
+    <div class="vw-bar">
+      <div class="seg" role="tablist" aria-label="Show as">
+        <button role="tab" id="vw-tab" aria-selected="true">Komuz tab</button>
+        <button role="tab" id="vw-sheet" aria-selected="false">Sheet music</button>
+      </div>
+      <button class="btn ghost small vw-btn" id="viewBtn" aria-expanded="false" aria-controls="viewPop"><svg viewBox="0 0 256 256" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="16" stroke-linecap="round"><line x1="40" y1="80" x2="216" y2="80"/><line x1="40" y1="176" x2="216" y2="176"/><circle cx="160" cy="80" r="20" fill="var(--surface)"/><circle cx="96" cy="176" r="20" fill="var(--surface)"/></svg>View</button>
+      <div class="vw-pop" id="viewPop" role="dialog" aria-label="View options" hidden>
+        <div class="lbl">Bars per line</div>
+        <div class="seg" id="vwPer"><button data-v="auto">Auto</button><button data-v="1">1</button><button data-v="2">2</button><button data-v="4">4</button></div>
+        <div class="lbl">Text size</div>
+        <div class="seg" id="vwSize"><button data-v="s" aria-label="Small">S</button><button data-v="m" aria-label="Medium">M</button><button data-v="l" aria-label="Large">L</button></div>
+        <label class="opt"><input type="checkbox" id="vwNames"><span>Note names under the tab</span></label>
+        <label class="opt"><input type="checkbox" id="vwSheet"><span>Sheet music above the tab</span></label>
+      </div>
     </div>
     <div id="sheetView" hidden style="display:flex;flex-direction:column;gap:10px">
       <label class="opt"><input type="checkbox" id="shFing" checked><span>Show komuz fingering under the notes</span></label>
@@ -1829,6 +1850,142 @@ if (typeof module !== 'undefined' && module.exports) module.exports = KScore; el
 })(typeof self !== 'undefined' ? self : this);
 
 </script>
+<script id="ktablayout">
+/* KomuzLab tab layout core: the fitted tab laid out in bars. No DOM.
+   Works in Node (module.exports) and in the page (self.KTabLayout). Needs KScore (score.js) for songs with a score.
+
+   barsForSong({score, mel, toks, ts, pickup}) -> Bar[] in playing order (repeats written out)
+     Bar   = {i, n (bar number shown: 0 for a pickup bar, else 1..), src (score bar index or null), beats (length of
+              the bar), cell (beats one equal width cell stands for: a whole bar), offset (beats of empty cell before
+              the bar's content: a pickup sits at the end of its cell), events:Event[], marks:Mark[]}
+     Event = {tokIndex, ni (index among note tokens), start (beats into the bar), dur (beats inside this bar),
+              tieOut? (the note carries on into the next bar), cont? (the carried part, at the start of a bar)}
+     Mark  = {tokIndex, start, sec?|pos?}  a section or position token, at the start of the note after it
+   Bars come from `score` when it has bars and its played beats match the mel; otherwise bars of `ts` (default 4/4)
+   with a `pickup` bar (beats) first. Note tokens are matched to bars by cumulative beats (token d), one note token
+   per mel event. A note crossing a bar line stays in the bar it starts in; the rest goes to the next bar as `cont`.
+   Rests in a score lengthen the note before them (as in KScore.toMel); leading rests shift the first note. */
+(function(root){
+'use strict';
+const EPS = 1e-6;
+const isNote = t => !!t && t.f != null;
+const tsBeats = ts => ts[0] * 4 / ts[1];
+
+function scoreBars(KS, score) {
+  const order = KS.playOrder(score), out = [];
+  let lead = 0, sounding = false;
+  order.forEach((bi, k) => {
+    const bar = score.bars[bi], cap = KS.barCap(score, bi);
+    let used = 0;
+    for (const ev of bar.ev) {
+      const b = KS.evBeats(ev);
+      if (!sounding && (ev.rest || !ev.ps || !ev.ps.length)) lead += b; else sounding = true;
+      used += b;
+    }
+    const pick = bi === 0 && score.pickup > 0, full = tsBeats(KS.ctx(score, bi).ts);
+    const beats = Math.max(cap, used);
+    out.push({ src: bi, beats, used, cell: pick ? Math.max(full, beats) : beats, offset: pick ? Math.max(0, full - beats) : 0, pick });
+  });
+  return { bars: out, lead };
+}
+
+function barsForSong(o) {
+  const mel = o.mel || [];
+  const toks = o.toks || mel.map(e => ({ f: 0, s: 1, d: e[1] }));
+  const total = toks.reduce((a, t) => a + (isNote(t) ? t.d || 0 : 0), 0);
+  const KS = o.KScore || (typeof root.KScore !== 'undefined' ? root.KScore : (typeof require === 'function' ? require('./score') : null));
+  let plan = null;
+  if (o.score && o.score.bars && o.score.bars.length && KS) {
+    try {
+      const p = scoreBars(KS, o.score);
+      const sum = p.bars.reduce((a, b) => a + b.used, 0) - p.lead;
+      if (Math.abs(sum - total) < 1e-4) plan = p;
+    } catch (e) { plan = null; }
+  }
+  const ts = o.ts && o.ts[0] && o.ts[1] ? o.ts : [4, 4], full = tsBeats(ts);
+  let bars, lead = 0;
+  if (plan) { bars = plan.bars; lead = plan.lead; }
+  else {
+    bars = [];
+    const pickup = o.pickup > 0 && o.pickup < full - EPS ? o.pickup : 0;
+    let t = 0;
+    if (pickup) { bars.push({ src: null, beats: pickup, used: pickup, cell: full, offset: full - pickup, pick: true }); t = pickup; }
+    while (t < total - EPS || !bars.length) { bars.push({ src: null, beats: full, used: full, cell: full, offset: 0 }); t += full; }
+  }
+  // bar start times in played beats
+  let acc = 0;
+  const hasPick = bars.length && bars[0].pick;
+  const out = bars.map((b, i) => {
+    const r = { i, n: hasPick ? i : i + 1, src: b.src, beats: b.beats, cell: b.cell, offset: b.offset, events: [], marks: [], t0: acc, t1: acc + b.used };
+    acc += b.used;
+    return r;
+  });
+  const barAt = (t, from) => {
+    let k = from;
+    while (k < out.length - 1 && t >= out[k].t1 - EPS) k++;
+    return k;
+  };
+  let t = lead, k = 0, ni = 0, pending = [];
+  toks.forEach((tok, ti) => {
+    if (!isNote(tok)) {
+      if (tok && (tok.sec != null || tok.pos != null)) pending.push(ti);
+      return;
+    }
+    k = barAt(t, k);
+    const bar = out[k];
+    for (const pi of pending) {
+      const m = { tokIndex: pi, start: t - bar.t0 };
+      if (toks[pi].sec != null) m.sec = toks[pi].sec; else m.pos = toks[pi].pos;
+      bar.marks.push(m);
+    }
+    pending = [];
+    const d = tok.d || 0, end = t + d;
+    // the last bar takes whatever is left (an overlong last note in a mel without a score)
+    const inBar = k === out.length - 1 ? d : Math.min(d, bar.t1 - t);
+    const ev = { tokIndex: ti, ni, start: t - bar.t0, dur: inBar };
+    bar.events.push(ev);
+    let left = d - inBar, j = k + 1;
+    if (left > EPS) ev.tieOut = true;
+    while (left > EPS && j < out.length) {
+      const b = out[j], take = j === out.length - 1 ? left : Math.min(left, b.t1 - b.t0);
+      const c = { tokIndex: ti, ni, start: 0, dur: take, cont: true };
+      left -= take;
+      if (left > EPS) c.tieOut = true;
+      b.events.push(c);
+      j++;
+    }
+    t = end; ni++;
+  });
+  if (pending.length && out.length) {
+    const bar = out[out.length - 1];
+    for (const pi of pending) {
+      const m = { tokIndex: pi, start: Math.max(0, t - bar.t0) };
+      if (toks[pi].sec != null) m.sec = toks[pi].sec; else m.pos = toks[pi].pos;
+      bar.marks.push(m);
+    }
+  }
+  out.forEach(b => { delete b.t0; delete b.t1; });
+  return out;
+}
+
+/* bars per line: a forced 1/2/4, or Auto by the tab box's content width in CSS px */
+function perLineFor(width, setting) {
+  const n = Number(setting);
+  if (n === 1 || n === 2 || n === 4) return n;
+  return width < 520 ? 1 : width < 900 ? 2 : 4;
+}
+
+function toLines(bars, per) {
+  const lines = [];
+  for (let i = 0; i < bars.length; i += per) lines.push(bars.slice(i, i + per));
+  return lines;
+}
+
+const KTabLayout = { barsForSong, perLineFor, toLines };
+if (typeof module !== 'undefined' && module.exports) module.exports = KTabLayout; else root.KTabLayout = KTabLayout;
+})(typeof self !== 'undefined' ? self : this);
+
+</script>
 <script>
 (function(){
 const $=id=>document.getElementById(id);
@@ -2202,7 +2359,7 @@ function renderKeys(){
   const del=document.createElement('button');del.textContent='⌫';del.setAttribute('aria-label','Delete last');del.onclick=()=>{const ta=$('tabInput');ta.value=ta.value.trimEnd().replace(/\S+$/,'').trimEnd();onTabInput()};fk.appendChild(del);fk.appendChild(lk);fk.appendChild(sk);
 }
 function insertTok(t){const ta=$('tabInput');ta.value=(ta.value.trimEnd()+' '+t).trim();onTabInput()}
-function onTabInput(){songMel=null;songOct=null;lastGood=null;lastGoodKey='';curOct=0;$('fitNote').hidden=true;if(!tabTuning)tabTuning={...tuning};renderTabs();saveDraft()}
+function onTabInput(){songMel=null;songScore=null;songTs=null;songPickup=0;songOct=null;lastGood=null;lastGoodKey='';curOct=0;$('fitNote').hidden=true;if(!tabTuning)tabTuning={...tuning};renderTabs();saveDraft()}
 let convToks=null;
 let songMel=null,songOct=null,chordMode='melody',lastGood=null,lastGoodKey='',curOct=0,shownAsWritten=true,octMiss=false;
 function renderOctRow(mel){const o=songOct??curOct;$('octVal').textContent=(o>0?'+':'')+o;$('octAuto').setAttribute('aria-pressed',songOct==null);
@@ -2345,7 +2502,7 @@ $('dlXml').onclick=async()=>{if(!staffNotes.length)return;const m=$('dlMsg');m.c
 let staffNotes=[]; // {s,f,w,d,off,m,row}
 let staffRows=[];
 function buildStaffNotes(userToks,useUser){
-  const src=useUser?userToks:convToks;if(!src)return [];
+  const src=useUser?userToks:convToks;staffToks=src||null;if(!src)return [];
   const out=[];let lastW=null,sec=null;
   src.forEach(t=>{if(t.sec!=null){sec=t.sec;return}if(!isNote(t))return;const off=t.f===0?0:t.w+t.f-1;
     const showPos=t.f>0&&t.w!==lastW;if(t.f>0)lastW=t.w;
@@ -2353,38 +2510,110 @@ function buildStaffNotes(userToks,useUser){
     out.push({s:t.s,f:t.f,w:t.w,d:t.d||1,off,m:tuning[t.s]+off,showPos,sl:!!t.sl,sec,ex});sec=null});
   return out;
 }
+/* the song's sheet (Write) and time signature, for laying the tab out in bars */
+let songScore=null,songTs=null,songPickup=0,staffToks=null;
+/* View options for the tab (Play screen), per device */
+const VIEW_DEF={per:'auto',size:'m',names:false,sheet:false},VIEW_SCALE={s:.85,m:1,l:1.2};
+let viewOpt=(()=>{const v=lsGet('komuz-view');return {...VIEW_DEF,...(v&&typeof v==='object'?v:{})}})();
+function setViewOpt(p){viewOpt={...viewOpt,...p};lsSet('komuz-view',viewOpt);syncViewPop();renderStaff()}
+function syncViewPop(){
+  $('vwPer').querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.v===String(viewOpt.per))));
+  $('vwSize').querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.v===viewOpt.size)));
+  $('vwNames').checked=!!viewOpt.names;$('vwSheet').checked=!!viewOpt.sheet;
+}
+function viewPopOpen(on){$('viewPop').hidden=!on;$('viewBtn').setAttribute('aria-expanded',String(on));if(on)syncViewPop()}
+$('viewBtn').onclick=e=>{e.stopPropagation();viewPopOpen($('viewPop').hidden)};
+$('vwPer').querySelectorAll('button').forEach(b=>b.onclick=()=>setViewOpt({per:b.dataset.v==='auto'?'auto':Number(b.dataset.v)}));
+$('vwSize').querySelectorAll('button').forEach(b=>b.onclick=()=>setViewOpt({size:b.dataset.v}));
+$('vwNames').onchange=()=>setViewOpt({names:$('vwNames').checked});
+$('vwSheet').onchange=()=>setViewOpt({sheet:$('vwSheet').checked});
+document.addEventListener('click',e=>{if(!$('viewPop').hidden&&!e.target.closest('#viewPop,#viewBtn'))viewPopOpen(false)});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('viewPop').hidden){viewPopOpen(false);$('viewBtn').focus()}});
+/* the tab box's width: re-lay the bars when it changes (debounced) */
+let staffW=0,staffWT=0;
+function staffWidthChanged(){clearTimeout(staffWT);staffWT=setTimeout(()=>{const w=Math.round($('staff').clientWidth);if(w&&w!==staffW&&staffNotes.length)renderStaff()},150)}
+try{new ResizeObserver(staffWidthChanged).observe($('staff'))}catch(e){addEventListener('resize',staffWidthChanged)}
+/* the tab in bars: lines of equal bar cells, notes placed by their start beat. Sheet music (optional) drawn above on
+   the same grid. Bars come from the song's score when it has one (repeats written out, numbered in played order). */
+const LETTERS='CDEFGAB';
+function writtenDia(m){const w=m+12,pc=((w%12)+12)%12;return {dia:(Math.floor(w/12)-1)*7+LETTERS.indexOf(FL[pc]),flat:FA[pc]<0}}
 function renderStaff(){
   const el=$('staff');el.innerHTML='';staffRows=[];
   if(!staffNotes.length){el.innerHTML='<p class="msg">No notes yet. Open a melody from Songs, or write one under Edit the tab.</p>';return}
-  const RW=290,L=22,MIN=28,UNIT=30;
-  let row=[],x=L+14,beat=0;
-  const rows=[];
-  staffNotes.forEach((n,i)=>{const adv=Math.max(MIN,n.d*UNIT);
-    if(row.length&&(n.sec||(x+adv>RW&&Math.abs(beat-Math.round(beat))<1e-6)||x>RW-14)){rows.push(row);row=[];x=L+14}
-    row.push({n,i,x,adv});x+=adv;beat+=n.d});
-  if(row.length)rows.push(row);
-  rows.forEach((r,ri)=>{
-    const lineY=s=>27+(s-1)*25;
-    let h=`<svg viewBox="0 0 ${RW} 90" role="img" aria-label="Tab line ${ri+1}">`;
-    for(let s=1;s<=3;s++)h+=`<text x="2" y="${lineY(s)+4}" font-size="10" fill="var(--muted)">S${s}</text><line x1="${L}" y1="${lineY(s)}" x2="${RW-2}" y2="${lineY(s)}" stroke="var(--muted)" stroke-opacity=".55" stroke-width="${s===2?1.6:1.1}"/>`;
-    r.forEach(({n,i,x,adv},k)=>{
-      const nx=r[k+1];
-      if(n.sl&&nx&&nx.n.s===n.s){const y0=lineY(n.s);h+=`<path d="M${x+11} ${y0-3} L${nx.x-11} ${y0-3+(nx.n.m>n.m?-6:6)}" stroke="var(--accent)" stroke-width="2.4" fill="none" stroke-linecap="round"/><text x="${(x+nx.x)/2}" y="${y0-12}" text-anchor="middle" font-size="8.5" font-weight="700" fill="var(--accent)">sl.</text>`}
-      const y=lineY(n.s),col=n.f?`var(--f${n.f})`:'var(--surface)';
-      if(n.showPos)h+=`<text x="${x}" y="11" text-anchor="middle" font-size="10.5" fill="var(--accent)" font-weight="700">[${posTag(n.w)}]</text>`;
-      const ex=n.ex||[];
-      if(n.d>1)[n,...ex].forEach(e=>{const ey=lineY(e.s);h+=`<line x1="${x+8}" y1="${ey}" x2="${x+adv-8}" y2="${ey}" stroke="${e.f?`var(--f${e.f})`:'var(--muted)'}" stroke-width="5" stroke-linecap="round" opacity=".45"/>`});
-      if(ex.length){const ys=[n,...ex].map(e=>lineY(e.s));h+=`<line x1="${x}" y1="${Math.min(...ys)}" x2="${x}" y2="${Math.max(...ys)}" stroke="var(--muted)" stroke-width="2.5" stroke-linecap="round"/>`}
-      ex.forEach(e=>{const yy=lineY(e.s),cc=e.f?`var(--f${e.f})`:'var(--surface)';h+=`<circle cx="${x}" cy="${yy}" r="${n.d<1?10:12}" fill="${cc}" ${e.f?'':'stroke="var(--muted)" stroke-width="1.5"'}/><text x="${x}" y="${yy+4}" text-anchor="middle" font-size="${n.d<1?11:13}" font-weight="700" fill="${e.f?'var(--fx)':'var(--fg)'}" pointer-events="none">${e.f}</text>`});
-      h+=`<g class="nt" data-i="${i}" style="cursor:pointer"><circle class="c" cx="${x}" cy="${y}" r="${n.d<1?10:12}" fill="${col}" ${n.f?'':'stroke="var(--muted)" stroke-width="1.5"'}/><text x="${x}" y="${y+4}" text-anchor="middle" font-size="${n.d<1?11:13}" font-weight="700" fill="${n.f?'var(--fx)':'var(--fg)'}" pointer-events="none">${n.f}</text></g>`;
-    });
+  const boxW=Math.round(el.clientWidth)||staffW||Math.min(1100,Math.max(320,innerWidth-48));staffW=Math.round(el.clientWidth)||staffW;
+  const per=KTabLayout.perLineFor(boxW,viewOpt.per),sc=VIEW_SCALE[viewOpt.size]||1;
+  let bars;
+  try{bars=KTabLayout.barsForSong({score:songMel?songScore:null,toks:staffToks||[],ts:songTs,pickup:songPickup})}catch(e){bars=KTabLayout.barsForSong({toks:staffToks||[]})}
+  const lines=KTabLayout.toLines(bars,per);
+  const W=Math.max(200,boxW-36)/sc,L=24,PAD=14,bw=(W-L-3)/per,sheet=!!viewOpt.sheet,names=!!viewOpt.names;
+  const top=16,sTop=top,sBot=sTop+58,tabTop=top+(sheet?84:0),posY=tabTop+11,lineY=s=>tabTop+28+(s-1)*25;
+  const H=lineY(3)+16+(names?16:0);
+  const ink='var(--fg)',noteX=[];let lastSec=null;
+  lines.forEach((line,li)=>{
+    const bx=j=>L+j*bw,xIn=(b,j,t)=>bx(j)+PAD+((b.offset+t)/b.cell)*(bw-2*PAD);
+    let gap=Infinity;line.forEach((b,j)=>{const xs=b.events.filter(e=>!e.cont).map(e=>xIn(b,j,e.start));for(let k=1;k<xs.length;k++)gap=Math.min(gap,xs[k]-xs[k-1])});
+    const R=Math.max(7,Math.min(12,gap/2-1)),FS=R+1;
+    const endX=bx(line.length),lastLine=li===lines.length-1;
+    let h=`<svg viewBox="0 0 ${W.toFixed(1)} ${H}" role="img" aria-label="${line.length>1?'Bars '+line[0].n+' to '+line[line.length-1].n:'Bar '+line[0].n}">`;
+    // grid: strings, staff, bar lines, bar number
+    for(let s=1;s<=3;s++)h+=`<text x="2" y="${lineY(s)+4}" font-size="10" fill="var(--muted)">S${s}</text><line x1="${L}" y1="${lineY(s)}" x2="${endX}" y2="${lineY(s)}" stroke="var(--muted)" stroke-opacity=".55" stroke-width="${s===2?1.6:1.1}"/>`;
+    if(sheet){for(let k=0;k<5;k++)h+=`<line x1="${L}" y1="${sTop+30+k*7}" x2="${endX}" y2="${sTop+30+k*7}" stroke="${ink}" stroke-opacity=".55" stroke-width="1"/>`;
+      h+=`<text x="1" y="${sBot+6}" font-size="34" fill="${ink}" style="font-family:serif">𝄞</text><text x="9" y="${sBot+20}" font-size="8" fill="${ink}">8</text>`}
+    line.forEach((b,j)=>{const x=bx(j);
+      h+=`<line class="bl" x1="${x}" y1="${lineY(1)}" x2="${x}" y2="${lineY(3)}" stroke="var(--muted)" stroke-width="1.2"/>`;
+      if(sheet)h+=`<line x1="${x}" y1="${sTop+30}" x2="${x}" y2="${sBot}" stroke="${ink}" stroke-opacity=".7" stroke-width="1"/>`});
+    const fin=lastLine&&line[line.length-1]===bars[bars.length-1];
+    [[lineY(1),lineY(3)]].concat(sheet?[[sTop+30,sBot]]:[]).forEach(([y1,y2])=>{h+=`<line class="bl" x1="${endX}" y1="${y1}" x2="${endX}" y2="${y2}" stroke="var(--muted)" stroke-width="1.2"/>`;if(fin)h+=`<line x1="${endX-4}" y1="${y1}" x2="${endX-4}" y2="${y2}" stroke="var(--muted)" stroke-width="1.2"/>`});
+    h+=`<text class="bn" x="2" y="${posY}">${line[0].n}</text>`;
+    // marks: sections over the bar where they start
+    line.forEach((b,j)=>b.marks.forEach(m=>{if(m.sec!=null)h+=`<text class="secl" x="${Math.max(bx(j)+2,xIn(b,j,m.start)-R)}" y="11" font-size="10.5">${escH(String(m.sec))}</text>`}));
+    // notes
+    let from=-1,to=-1;
+    line.forEach((b,j)=>b.events.forEach(e=>{
+      const n=staffNotes[e.ni];if(!n)return;const all=[n,...(n.ex||[])];
+      const x=e.cont?bx(j)+PAD*0.9:xIn(b,j,e.start),xe=e.tieOut?bx(j+1)-4:xIn(b,j,e.start+e.dur)-6;
+      if(e.cont){
+        all.forEach(a=>{const y=lineY(a.s);h+=`<path class="tie" d="M${bx(j)+3} ${y-6} Q${bx(j)+PAD} ${y-15} ${bx(j)+2*PAD-3} ${y-6}" stroke="${a.f?`var(--f${a.f})`:'var(--muted)'}" stroke-width="2" fill="none" stroke-linecap="round"/>`;
+          if(xe>bx(j)+6)h+=`<line x1="${bx(j)+4}" y1="${y}" x2="${xe}" y2="${y}" stroke="${a.f?`var(--f${a.f})`:'var(--muted)'}" stroke-width="5" stroke-linecap="round" opacity=".45"/>`});
+      }else{
+        if(from<0)from=e.ni;to=e.ni;noteX[e.ni]={li,x};
+        const y=lineY(n.s),col=n.f?`var(--f${n.f})`:'var(--surface)';
+        if(n.showPos)h+=`<text x="${x}" y="${posY}" text-anchor="middle" font-size="10.5" fill="var(--accent)" font-weight="700">[${posTag(n.w)}]</text>`;
+        if(e.dur>1||e.tieOut)all.forEach(a=>{const ey=lineY(a.s);if(xe>x+8)h+=`<line x1="${x+8}" y1="${ey}" x2="${xe}" y2="${ey}" stroke="${a.f?`var(--f${a.f})`:'var(--muted)'}" stroke-width="5" stroke-linecap="round" opacity=".45"/>`});
+        const ex=n.ex||[];
+        if(ex.length){const ys=all.map(a=>lineY(a.s));h+=`<line x1="${x}" y1="${Math.min(...ys)}" x2="${x}" y2="${Math.max(...ys)}" stroke="var(--muted)" stroke-width="2.5" stroke-linecap="round"/>`}
+        ex.forEach(a=>{const yy=lineY(a.s),cc=a.f?`var(--f${a.f})`:'var(--surface)';h+=`<circle cx="${x}" cy="${yy}" r="${R}" fill="${cc}" ${a.f?'':'stroke="var(--muted)" stroke-width="1.5"'}/><text x="${x}" y="${yy+FS/3}" text-anchor="middle" font-size="${FS}" font-weight="700" fill="${a.f?'var(--fx)':'var(--fg)'}" pointer-events="none">${a.f}</text>`});
+        h+=`<g class="nt" data-i="${e.ni}" style="cursor:pointer"><circle class="c" cx="${x}" cy="${y}" r="${R}" fill="${col}" ${n.f?'':'stroke="var(--muted)" stroke-width="1.5"'}/><text x="${x}" y="${y+FS/3}" text-anchor="middle" font-size="${FS}" font-weight="700" fill="${n.f?'var(--fx)':'var(--fg)'}" pointer-events="none">${n.f}</text></g>`;
+        if(names)h+=`<text class="nn" x="${x}" y="${lineY(3)+28}" text-anchor="middle" font-size="9.5">${so(n.m)}${oct(n.m)}</text>`;
+      }
+      if(sheet){ // noteheads on the same grid: written an octave up, flats, no beams
+        const hs=all.map(a=>({...writtenDia(a.m)})),y=d=>sBot-(d-30)*3.5,hx=e.cont?bx(j)+PAD*1.4:x,dur=e.dur;
+        hs.forEach(p=>{
+          for(let d=28;d>=p.dia;d-=2)h+=`<line x1="${hx-7}" y1="${y(d)}" x2="${hx+7}" y2="${y(d)}" stroke="${ink}" stroke-width="1"/>`;
+          for(let d=40;d<=p.dia;d+=2)h+=`<line x1="${hx-7}" y1="${y(d)}" x2="${hx+7}" y2="${y(d)}" stroke="${ink}" stroke-width="1"/>`;
+          h+=`<ellipse cx="${hx}" cy="${y(p.dia)}" rx="4.6" ry="3.3" transform="rotate(-20 ${hx} ${y(p.dia)})" fill="${dur<2?ink:'none'}" stroke="${ink}" stroke-width="1.3"/>`;
+          if(p.flat&&!e.cont)h+=`<text x="${hx-11}" y="${y(p.dia)+4}" font-size="11" fill="${ink}" text-anchor="middle">♭</text>`;
+          if([0.375,0.75,1.5,3].some(v=>Math.abs(v-dur)<1e-6))h+=`<circle cx="${hx+8}" cy="${y(p.dia)-1}" r="1.3" fill="${ink}"/>`});
+        if(e.cont){const p=hs[0];h+=`<path d="M${bx(j)+2} ${y(p.dia)-6} Q${bx(j)+PAD*0.7} ${y(p.dia)-11} ${hx-3} ${y(p.dia)-6}" stroke="${ink}" stroke-width="1.2" fill="none"/>`}
+        if(dur<4-1e-6){const ds=hs.map(p=>p.dia),lo=Math.min(...ds),hi=Math.max(...ds),up=(lo+hi)/2<34;
+          const sx=up?hx+4.3:hx-4.3,y1=up?y(lo):y(hi),y2=up?y(hi)-24:y(lo)+24;
+          h+=`<line x1="${sx}" y1="${y1}" x2="${sx}" y2="${y2}" stroke="${ink}" stroke-width="1.2"/>`;
+          const fl=dur<0.5-1e-6?2:dur<1-1e-6?1:0;
+          for(let k=0;k<fl;k++){const fy=y2+(up?k*6:-k*6);h+=`<path d="M${sx} ${fy} q6 ${up?6:-6} 5 ${up?13:-13}" stroke="${ink}" stroke-width="1.4" fill="none"/>`}}
+      }
+    }));
+    // slides between notes on the same line
+    line.forEach(b=>b.events.forEach(e=>{if(e.cont)return;const i=e.ni,n=staffNotes[i],nx=staffNotes[i+1],p=noteX[i],c=noteX[i+1];
+      if(!n||!n.sl||!nx||nx.s!==n.s||!c||c.li!==li)return;const y0=lineY(n.s);
+      h+=`<path d="M${p.x+R-1} ${y0-3} L${c.x-R+1} ${y0-3+(nx.m>n.m?-6:6)}" stroke="var(--accent)" stroke-width="2.4" fill="none" stroke-linecap="round"/><text x="${(p.x+c.x)/2}" y="${y0-12}" text-anchor="middle" font-size="8.5" font-weight="700" fill="var(--accent)">sl.</text>`}));
     h+='</svg>';
-    if(r[0].n.sec){const hd=document.createElement('div');hd.className='sec-h';hd.textContent=r[0].n.sec;el.appendChild(hd)}
     const wrap=document.createElement('div');wrap.className='staff-row';wrap.innerHTML=h;
-    const b=document.createElement('button');b.className='rp';b.textContent='▶';b.setAttribute('aria-label','Play line '+(ri+1));
-    b.onclick=()=>rowClicked(ri);
-    wrap.prepend(b);el.appendChild(wrap);
-    staffRows.push({el:wrap,from:r[0].i,to:r[r.length-1].i,sec:r[0].n.sec||(staffRows.length?staffRows[staffRows.length-1].sec:null)});
+    const btn=document.createElement('button');btn.className='rp';btn.textContent=player.on&&player.row===staffRows.length?'■':'▶';btn.setAttribute('aria-label','Play line '+(li+1));
+    const ri=staffRows.length;btn.onclick=()=>rowClicked(ri);
+    wrap.prepend(btn);el.appendChild(wrap);
+    if(from<0){const p=staffRows[staffRows.length-1];from=to=p?p.to:0}
+    for(let i=0;i<=from;i++)if(staffNotes[i]&&staffNotes[i].sec)lastSec=staffNotes[i].sec;
+    staffRows.push({el:wrap,from,to,sec:lastSec});
   });
   buildSections();updateLineUI();
   el.querySelectorAll('.nt').forEach(g=>g.addEventListener('click',()=>{const n=staffNotes[Number(g.dataset.i)];pluck(n.m,0,n.s);(n.ex||[]).forEach(x=>pluck(x.m,0,x.s));markNow(Number(g.dataset.i))}));
@@ -2517,7 +2746,7 @@ function recommendFor(sg,opts={}){
 const moves=r=>Math.max(0,r.toks.filter(t=>t.pos!=null).length-1);
 const plural=(n,w)=>n+' '+w+(n===1?'':'s');
 let libOpen=null,lastFit=null;
-function openLib(sg,opts={}){const prevSong={songMel,songOct,chordMode,lastGood,lastGoodKey,curOct};songMel=melUnpack(sg.mel)||melOf(sg.n);songOct=null;chordMode=sg.chordMode||(songMel.some(x=>x[0].length>1)?'together':'melody');lastGood=null;lastGoodKey='';curOct=0;if(sg.keep)opts={...opts,keepKey:true};setSwing(sg.swing);if(sg.tempo){$('tempo').value=sg.tempo;$('tempoVal').textContent=sg.tempo}
+function openLib(sg,opts={}){const prevSong={songMel,songOct,chordMode,lastGood,lastGoodKey,curOct,songScore,songTs,songPickup};songScore=sg.score&&sg.score.bars&&sg.score.bars.length?sg.score:null;songTs=sg.ts||null;songPickup=sg.pickup||0;songMel=melUnpack(sg.mel)||melOf(sg.n);songOct=null;chordMode=sg.chordMode||(songMel.some(x=>x[0].length>1)?'together':'melody');lastGood=null;lastGoodKey='';curOct=0;if(sg.keep)opts={...opts,keepKey:true};setSwing(sg.swing);if(sg.tempo){$('tempo').value=sg.tempo;$('tempoVal').textContent=sg.tempo}
   if(opts.high)MELW=9;
   let here=fitSong(sg,tuning,opts),recs=recommendFor(sg,opts),rec=recs[0];
   let autoFold=false,autoHigh=false;
@@ -2527,7 +2756,7 @@ function openLib(sg,opts={}){const prevSong={songMel,songOct,chordMode,lastGood,
   let use=here,useT=tuning;
   if(!here&&rec){if(rec.high){MELW=9;use=fitSong(sg,rec.t,opts);MELW=opts.high?9:6}else use=rec.f;useT=rec.t}
   if(!opts.high)MELW=6;
-  if(!use){({songMel,songOct,chordMode,lastGood,lastGoodKey,curOct}=prevSong);MELW=6;$('libMsg').className='msg err';$('libMsg').textContent=sg.title+' is too wide for any komuz tuning in range.';return false}
+  if(!use){({songMel,songOct,chordMode,lastGood,lastGoodKey,curOct,songScore,songTs,songPickup}=prevSong);MELW=6;$('libMsg').className='msg err';$('libMsg').textContent=sg.title+' is too wide for any komuz tuning in range.';return false}
   $('libMsg').textContent='';libOpen=sg;
   const meta=sg.n.map(x=>({sec:x[2]||null,sl:!!x[3]}));
   if(opts.high){$('tabInput').value=decorate(use.r.toks,meta).map(tokText).join(' ');MELW=6}
@@ -2647,7 +2876,7 @@ function lsGet(k){try{return JSON.parse(localStorage.getItem(k)||'null')}catch(e
 function lsSet(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}
 function currentSong(title){const tt={...(tabTuning||tuning)};const mel=songMel||KCore.melFromTab($('tabInput').value,tt);
   const shown=!shownAsWritten&&convToks;return {swing:player.swing,title,tuning:{...tuning},chords:$('chordInput').value,chordPins,tab:shown?convToks.map(tokText).join(' '):$('tabInput').value,tabTuning:shown?{...tuning}:tt,mel:melPack(mel),oct:octMiss?(lastGood?curOct:null):songOct,chordMode,updated:Date.now()}}
-function openSaved(sg,opts={}){chordPins=sg.chordPins||{};songMel=sg.mel&&sg.mel.length?melUnpack(sg.mel):null;lastGoodKey='';curOct=0;songOct=sg.oct??null;chordMode=sg.chordMode||'melody';lastGood=null;setSwing(sg.swing);if(sg.tempo){$('tempo').value=sg.tempo;$('tempoVal').textContent=sg.tempo}tuning=normT(sg.tuning);tabTuning=normT(sg.tabTuning||sg.tuning);$('chordInput').value=sg.chords||'';$('tabInput').value=sg.tab||'';$('songTitle').value=sg.title;selChord=0;selShape=null;refresh();if(!opts.stay)setView(sg.tab&&!sg.chords?'tabs':'chords');saveDraft()}
+function openSaved(sg,opts={}){chordPins=sg.chordPins||{};songScore=sg.score&&sg.score.bars&&sg.score.bars.length?sg.score:null;songTs=sg.ts||null;songPickup=sg.pickup||0;songMel=sg.mel&&sg.mel.length?melUnpack(sg.mel):null;lastGoodKey='';curOct=0;songOct=sg.oct??null;chordMode=sg.chordMode||'melody';lastGood=null;setSwing(sg.swing);if(sg.tempo){$('tempo').value=sg.tempo;$('tempoVal').textContent=sg.tempo}tuning=normT(sg.tuning);tabTuning=normT(sg.tabTuning||sg.tuning);$('chordInput').value=sg.chords||'';$('tabInput').value=sg.tab||'';$('songTitle').value=sg.title;selChord=0;selShape=null;refresh();if(!opts.stay)setView(sg.tab&&!sg.chords?'tabs':'chords');saveDraft()}
 function renderSongs(){if(typeof shelfSync==='function')shelfSync();
   const el=$('songList');el.innerHTML='';
   if(!songs.length){el.innerHTML='<p class="msg">No songs yet. Name what you have now and tap Save. It keeps the tuning, chords and tab together.</p>';return}
@@ -4808,7 +5037,7 @@ window.__wr={get state(){return wr},play:wrPlay,stop:wrPlayStop,schedule:wrSched
 /* ---------- end Write view ---------- */
 
 /* ---------- draft & views ---------- */
-function saveDraft(){lsSet('komuz-draft',{tuning,tabTuning,chords:$('chordInput').value,chordPins,tab:$('tabInput').value,mel:songMel,oct:songOct,chordMode,title:$('songTitle').value})}
+function saveDraft(){lsSet('komuz-draft',{tuning,tabTuning,chords:$('chordInput').value,chordPins,tab:$('tabInput').value,mel:songMel,score:songScore,ts:songTs,pickup:songPickup,oct:songOct,chordMode,title:$('songTitle').value})}
 /* the panel inside a screen (the old in-page views, by their old names) */
 function showView(v){if(Transport.owner!=null&&Transport.owner!==v)Transport.stop();if(v!==view){const el=$('v-'+v);if(el){el.classList.remove('reveal');void el.offsetWidth;el.classList.add('reveal')}}view=v;['chords','tabs','write','analyze','tuner','songs'].forEach(k=>{$('v-'+k).hidden=k!==v});if(v!=='tuner'){stopTone();if(typeof stopMic==='function')stopMic()}if(v!=='tabs')stopPlay();if(v!=='write')wrPlayStop();wrPtrReset();if(v!=='analyze'&&typeof stopAn==='function'){stopAn();$('anPlayClip').textContent='▶ Hear this part'}refreshView()}
 /* old call sites keep working: setView('tabs') goes to #/play, 'analyze' to #/import, 'tuner' to #/tune */
@@ -4891,7 +5120,7 @@ function refreshView(){
 function refresh(){stopPlay();if(SH.n){shelfRulerTarget();const it=SH.items[SH.active];if(it){const y=$('capY');shelfCaptionY()}}renderTuning();$('chordSugg').innerHTML='';$('tabSugg').innerHTML='';if(holdStr&&view==='tuner')startTone(holdStr);refreshView();if(kb.on)renderKb();saveDraft()}
 
 const d=lsGet('komuz-draft');
-if(d&&d.tuning){chordPins=d.chordPins||{};songMel=d.mel||null;songOct=d.oct??null;chordMode=d.chordMode||'melody';tuning=normT(d.tuning);tabTuning=normT(d.tabTuning)||null;$('chordInput').value=d.chords??'Dm Em';$('tabInput').value=d.tab??EXAMPLE;if(d.title)$('songTitle').value=d.title}
+if(d&&d.tuning){chordPins=d.chordPins||{};songMel=d.mel||null;songScore=d.score||null;songTs=d.ts||null;songPickup=d.pickup||0;songOct=d.oct??null;chordMode=d.chordMode||'melody';tuning=normT(d.tuning);tabTuning=normT(d.tabTuning)||null;$('chordInput').value=d.chords??'Dm Em';$('tabInput').value=d.tab??EXAMPLE;if(d.title)$('songTitle').value=d.title}
 else{$('tabInput').value=EXAMPLE;tabTuning={1:52,2:45,3:50}}
 {const sm=lsGet('komuz-sound');if(sm==='simple'){soundMode='simple';$('sndKomuz').setAttribute('aria-pressed','false');$('sndSimple').setAttribute('aria-pressed','true')}}
 renderKeys();renderLib();renderTuning();renderNeck();refreshView();renderKb();initStore();
