@@ -192,6 +192,8 @@ kbd{font-family:var(--mono);font-size:.78em;border:1px solid var(--line);border-
 .sh-arw{position:absolute;top:calc(clamp(28px,3.4vw,46px)*.56 - 22px);width:44px;height:44px;border:0;background:transparent;color:var(--cobalt);display:grid;place-items:center;left:calc(50% - min(19vw,250px) - 22px)}
 .sh-arw.r{left:calc(50% + min(19vw,250px) - 22px)}
 .sh-arw:hover{background:rgba(31,63,176,.08)}
+.sh-info{display:inline-flex;align-items:center;gap:6px;min-height:44px;padding:0 12px;border:0;background:transparent;color:var(--cobalt);font:500 10.5px/1 var(--display);letter-spacing:.08em;text-transform:uppercase;cursor:pointer}
+.sh-info:hover{background:rgba(31,63,176,.08)}
 .sh-ruler{position:relative;height:46px;margin:26px max(36px,env(safe-area-inset-right,0px)) 0 max(36px,env(safe-area-inset-left,0px));cursor:default}
 .sh-ruler .ln{position:absolute;left:0;right:0;top:12px;height:1px;background:var(--cobalt);opacity:.75}
 .sh-ruler .tk{position:absolute;top:12px;width:1px;background:var(--cobalt)}
@@ -333,7 +335,7 @@ input[type=text],textarea{background:var(--paper);border-color:var(--hair)}
 <section class="shelf-hero" id="shelf" aria-label="Song shelf">
   <div class="sh-probe" id="shProbe"></div>
   <div class="sh-floor" aria-hidden="true"></div>
-  <div class="sh-arc" id="shArc" tabindex="0" aria-label="Songs. Use the arrow keys to browse, Enter to open.">
+  <div class="sh-arc" id="shArc" tabindex="0" aria-label="Songs. Use the arrow keys to browse, Enter to open, I for details.">
     <div class="sh-stage" id="shStage"></div>
   </div>
   <button class="sh-ring" id="shRing" aria-label="Hear this song"><svg viewBox="0 0 12 12" width="12" height="12"><path d="M2 1l9 5-9 5z" fill="currentColor"/></svg></button>
@@ -344,6 +346,7 @@ input[type=text],textarea{background:var(--paper);border-color:var(--hair)}
     <div class="sh-mask sh-s" id="capS"></div>
     <span class="sh-rule"></span>
     <div class="sh-mask sh-y" id="capY"></div>
+    <button class="sh-info" id="shInfo" aria-label="About this song"><svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><circle cx="8" cy="8" r="7" fill="none" stroke="currentColor" stroke-width="1.2"/><path d="M8 7v4.5" stroke="currentColor" stroke-width="1.4"/><circle cx="8" cy="4.6" r=".9" fill="currentColor"/></svg><span>Details</span></button>
   </div>
   <div class="sh-ruler" id="shRuler" aria-hidden="true"></div>
   <div class="sh-add">
@@ -1851,6 +1854,34 @@ function loadSamples(){
   return sampLoading;
 }
 const voices={};
+/* tr-pure:start — one transport for every scheduled sound. start(owner,fn) stops whatever was playing, then fn schedules
+   through it; pluck() registers its nodes and T.timer() its timeouts, so stop() silences the queued notes (30 ms fade) and
+   clears the timers. end() closes a session that finished on its own and lets the last note ring. */
+function makeTransport(env){
+  const FADE=0.03;
+  const T={owner:null,nodes:[],timers:[],cbs:[],
+    start(owner,fn){T.stop();T.owner=owner;if(fn)fn(T);return T},
+    stop(){return T._close(true)},
+    end(){return T._close(false)},
+    _close(silence){if(T.owner==null)return false;T.owner=null;
+      if(silence)T.cut();else{T.timers.forEach(env.clearTimer);T.timers=[];T.nodes=[]}
+      const cbs=T.cbs;T.cbs=[];cbs.forEach(cb=>{try{cb()}catch(e){}});return true},
+    cut(){const t=env.now(),ns=T.nodes;T.nodes=[];T.timers.forEach(env.clearTimer);T.timers=[];
+      ns.forEach(n=>{try{if(n.g){const g=n.g.gain;g.cancelScheduledValues(t);g.setValueAtTime(g.value,t);g.linearRampToValueAtTime(0,t+FADE)}}catch(e){}
+        try{n.s.stop(t+FADE+0.005)}catch(e){}});
+      if(env.afterCut&&ns.length)env.afterCut(ns);return ns.length},
+    onStop(cb){if(T.owner!=null)T.cbs.push(cb)},
+    track(s,g){if(T.owner==null||!s)return null;const n={s,g};T.nodes.push(n);return()=>{const i=T.nodes.indexOf(n);if(i>=0)T.nodes.splice(i,1)}},
+    timer(fn,ms){if(T.owner==null)return null;const id=env.setTimer(()=>{const i=T.timers.indexOf(id);if(i>=0)T.timers.splice(i,1);fn()},ms);T.timers.push(id);return id},
+    is(owner){return T.owner===owner}
+  };
+  return T;
+}
+/* tr-pure:end */
+const Transport=makeTransport({now:()=>ctx?ctx.currentTime:0,setTimer:(f,ms)=>setTimeout(f,ms),clearTimer:id=>clearTimeout(id),
+  afterCut:ns=>{for(const k in voices)if(ns.some(n=>n.s===voices[k].s))delete voices[k]}});
+window.__tr=Transport;
+addEventListener('keydown',e=>{if(e.key==='Escape'&&Transport.owner!=null)Transport.stop()});
 function pluck(m,when=0,str){
   const c=ac();if(!c)return;
   const t0=c.currentTime+when;
@@ -1869,6 +1900,7 @@ function pluck(m,when=0,str){
     const f=c.createBiquadFilter();f.type='lowpass';f.frequency.value=3200;
     g.gain.value=0.8;s.connect(f);f.connect(g);s.start(t0);
   }
+  const untrack=Transport.track(s,g);if(untrack)s.onended=untrack;
   if(str!=null)voices[str]={s,g,sm:ready?KSAMP.reduce((a,b)=>Math.abs(b.m-m)<Math.abs(a.m-m)?b:a).m:m,m,t0};
 }
 /* slide the note already ringing on a string to a new pitch (no new pluck) */
@@ -2095,7 +2127,10 @@ function renderChordsKeep(){ // re-render selection without recomputing best pro
   [...$('altShapes').children].forEach(b=>b.setAttribute('aria-pressed','false'));
 }
 $('chordInput').addEventListener('input',()=>{selChord=0;selShape=null;$('chordSugg').innerHTML='';renderChords();saveDraft()});
-$('playProg').onclick=()=>{progPicks.forEach((p,i)=>setTimeout(()=>{strum(p.sh.pitches.slice().reverse());selChord=i;renderChordsKeep()},i*900))};
+$('playProg').onclick=()=>{if(Transport.is('chords')){Transport.stop();return}if(!progPicks.length)return;
+  Transport.start('chords',T=>{const b=$('playProg');b.textContent='■ Stop';T.onStop(()=>{b.textContent='Play chords'});
+    progPicks.forEach((p,i)=>T.timer(()=>{strum(p.sh.pitches.slice().reverse());selChord=i;renderChordsKeep()},i*900));
+    T.timer(()=>T.end(),progPicks.length*900)})};
 $('findChordTuning').onclick=()=>{
   const chs=$('chordInput').value.split(/[\s,|]+/).map(parseChord).filter(Boolean);if(!chs.length)return;
   const list=allTunings().map(t=>{const r=bestProgression(chs,t);return {t,score:r.cost+dist(t,tuning)*0.25,raw:r.cost,picks:r.picks}}).filter(x=>x.picks).sort((a,b)=>a.score-b.score);
@@ -2342,11 +2377,14 @@ function updateLineUI(){
   $('prevLine').disabled=player.line<=0;$('nextLine').disabled=player.line>=n-1;
   staffRows.forEach((r,i)=>r.el.classList.toggle('sel',practice&&i===player.line));
 }
-function stopPlay(){player.timers.forEach(clearTimeout);player.timers=[];player.on=false;player.row=null;$('playTab').textContent='▶ Play';
+/* Tabs playback runs on the Transport as owner 'tabs': stopPlay() silences it, tabsEnd() closes a run that finished (last note rings) */
+function stopPlay(){if(Transport.is('tabs'))Transport.stop();else tabsReset()}
+function tabsEnd(){if(Transport.is('tabs'))Transport.end();else tabsReset();renderTabs()}
+function tabsReset(){player.on=false;player.row=null;$('playTab').textContent='▶ Play';
   staffRows.forEach(r=>{r.el.classList.remove('active');r.el.querySelector('.rp').textContent='▶'});updateLineUI()}
 function playRange(from,to,row,after){
-  player.timers.forEach(clearTimeout);player.timers=[];
   const c=ac();if(!c||!staffNotes.length)return;
+  if(!Transport.is('tabs'))Transport.start('tabs',T=>T.onStop(tabsReset));
   player.on=true;player.row=row;$('playTab').textContent='■ Stop';
   staffRows.forEach((r,i)=>r.el.querySelector('.rp').textContent=(row===i?'■':'▶'));
   updateLineUI();
@@ -2355,8 +2393,8 @@ function playRange(from,to,row,after){
   for(let i=from;i<=to;i++){const n=staffNotes[i],p=staffNotes[i-1],t=tOf(pos[i]);
     if(i>from&&p&&p.sl&&p.s===n.s)glide(n.m,t,n.s,Math.min(0.12,p.d*spb*0.5));else pluck(n.m,t,n.s);
     (n.ex||[]).forEach(x=>pluck(x.m,t,x.s));
-    player.timers.push(setTimeout(()=>markNow(i),t*1000))}
-  player.timers.push(setTimeout(after,tOf(pos[to]+staffNotes[to].d)*1000+120));
+    Transport.timer(()=>markNow(i),t*1000)}
+  Transport.timer(after,tOf(pos[to]+staffNotes[to].d)*1000+120);
 }
 function playLine(ri){
   const r=staffRows[ri];if(!r)return stopPlay();
@@ -2364,19 +2402,19 @@ function playLine(ri){
   playRange(r.from,r.to,ri,()=>{
     if(player.mode==='loop'){playLine(ri)}
     else if(player.mode==='section'){const sc=secOf(ri);playLine(sc&&ri<sc.to?ri+1:(sc?sc.from:ri))}
-    else if(player.mode==='step'){player.count++;if(player.count<player.reps)playLine(ri);else if(ri+1<staffRows.length){player.count=0;playLine(ri+1)}else{stopPlay();renderTabs()}}
-    else{stopPlay();renderTabs()}
+    else if(player.mode==='step'){player.count++;if(player.count<player.reps)playLine(ri);else if(ri+1<staffRows.length){player.count=0;playLine(ri+1)}else tabsEnd()}
+    else tabsEnd()
   });
 }
 function startPlay(){
   stopPlay();player.count=0;
-  if(player.mode==='whole')playRange(0,staffNotes.length-1,null,()=>{stopPlay();renderTabs()});
+  if(player.mode==='whole')playRange(0,staffNotes.length-1,null,tabsEnd);
   else playLine(player.line);
 }
 function rowClicked(ri){
   if(player.on&&player.row===ri){stopPlay();renderTabs();return}
   player.line=ri;player.count=0;stopPlay();
-  if(player.mode==='whole'){const r=staffRows[ri];playRange(r.from,staffNotes.length-1,null,()=>{stopPlay();renderTabs()})}
+  if(player.mode==='whole'){const r=staffRows[ri];playRange(r.from,staffNotes.length-1,null,tabsEnd)}
   else playLine(ri);
 }
 $('playTab').onclick=()=>{if(player.on){stopPlay();renderTabs();return}startPlay()};
@@ -2384,7 +2422,7 @@ $('tempo').addEventListener('input',()=>{$('tempoVal').textContent=$('tempo').va
 $('swingBtn').onclick=()=>setSwing(!player.swing);
 $('modeRow').querySelectorAll('[data-mode]').forEach(b=>b.onclick=()=>{player.mode=b.dataset.mode;$('modeRow').querySelectorAll('[data-mode]').forEach(x=>x.setAttribute('aria-pressed',x===b));const was=player.on;stopPlay();if(was)startPlay();updateLineUI()});
 $('repRow').querySelectorAll('[data-rep]').forEach(b=>b.onclick=()=>{player.reps=Number(b.dataset.rep);$('repRow').querySelectorAll('[data-rep]').forEach(x=>x.setAttribute('aria-pressed',x===b));updateLineUI()});
-function moveLine(d){const n=player.line+d;if(n<0||n>=staffRows.length)return;player.line=n;player.count=0;if(player.on)playLine(n);else updateLineUI();
+function moveLine(d){const n=player.line+d;if(n<0||n>=staffRows.length)return;player.line=n;player.count=0;if(player.on){Transport.cut();playLine(n)}else updateLineUI();
   try{staffRows[n].el.scrollIntoView({block:'nearest',behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth'})}catch(e){}}
 $('prevLine').onclick=()=>moveLine(-1);$('nextLine').onclick=()=>moveLine(1);
 
@@ -2662,10 +2700,11 @@ function drawWave(){
     g.fillStyle=x>=a&&x<=b?cssv('--accent'):cssv('--muted');g.globalAlpha=x>=a&&x<=b?1:.45;const bh=Math.max(1,mx*h*.95);g.fillRect(x,(h-bh)/2,1,bh)}
   g.globalAlpha=1;
 }
-function stopAn(){if(an.src){try{an.src.stop()}catch(e){}an.src=null}}
+function stopAn(){if(Transport.is('analyze'))Transport.stop();if(an.src){try{an.src.stop()}catch(e){}an.src=null}}
 $('anPlayClip').onclick=()=>{const c=ac();if(!c||!an.buf)return;if(an.src){stopAn();$('anPlayClip').textContent='▶ Hear this part';return}
   const s=c.createBufferSource();s.buffer=an.buf;s.connect(c.destination);const a=Number($('anFrom').value),b=Number($('anTo').value);
-  s.start(0,a,b-a);an.src=s;$('anPlayClip').textContent='■ Stop';s.onended=()=>{an.src=null;$('anPlayClip').textContent='▶ Hear this part'}};
+  Transport.start('analyze',T=>{T.track(s,null);T.onStop(()=>{if(an.src===s)an.src=null;$('anPlayClip').textContent='▶ Hear this part'})});
+  s.start(0,a,b-a);an.src=s;$('anPlayClip').textContent='■ Stop';s.onended=()=>{if(an.src!==s)return;an.src=null;if(Transport.is('analyze'))Transport.end();$('anPlayClip').textContent='▶ Hear this part'}};
 
 function detectMelody(buf,t0,t1){
   if(!monoCache||monoCache.buf!==buf)monoCache={buf,d:monoData(buf)};
@@ -3301,7 +3340,7 @@ function pFrame(tm){pRAF=0;if(!pOpen)return;
 function pSetMode(m){P.mode=m;savePlay();document.querySelectorAll('[data-pm]').forEach(b=>b.setAttribute('aria-selected',b.dataset.pm===m));pPtrs.clear();[1,2,3].forEach(s_=>{pHolds[s_].clear();pLast[s_]=0});pLayout();pChordText();pKick()}
 document.querySelectorAll('[data-pm]').forEach(b=>b.onclick=()=>pSetMode(b.dataset.pm));
 function openPlayMode(){
-  if(pOpen)return;pOpen=true;$('play').hidden=false;document.documentElement.style.overflow='hidden';
+  if(pOpen)return;pOpen=true;Transport.stop();$('play').hidden=false;document.documentElement.style.overflow='hidden';
   loadSamples();
   $('pSp').value=P.sp||60;$('pN').value=P.N;$('pReal').checked=P.real;$('pSnap').checked=P.snap;$('pNames').checked=P.names;$('pFlip').checked=P.flip;
   document.querySelectorAll('[data-pm]').forEach(b=>b.setAttribute('aria-selected',b.dataset.pm===P.mode));
@@ -3402,7 +3441,7 @@ function shelfFrame(now){
   if(Math.abs(SH.T-SH.s)<1e-4)SH.s=SH.T;
   const L=SH.n*4;if(SH.s>SH.n*8||SH.s<-SH.n*4){const sh=SH.s>0?-L:L;SH.s+=sh;SH.T+=sh;if(SH.drag)SH.drag.T0+=sh}
   const act=((Math.round(SH.s)%SH.n)+SH.n)%SH.n;
-  if(act!==SH.active){const dir=Math.sign(SH.T-SH.s)||1;SH.active=act;shelfCaption(dir)}
+  if(act!==SH.active){const dir=Math.sign(SH.T-SH.s)||1;SH.active=act;shelfCaption(dir);if(Transport.is('shelf')&&$('detail').hidden)Transport.stop()}
   // tilt
   const arc=$('shArc'),ar=arc.getBoundingClientRect(),W=ar.width,cy=ar.height/2;
   const settled=Math.abs(SH.T-SH.s)<.3&&$('detail').hidden;
@@ -3486,20 +3525,32 @@ function shelfRulerFrame(dt){const b=SH.bar;if(b.tl==null)return false;const e=1
     const d=SH.drag;if(d&&d.id===e.pointerId){const dx=e.clientX-d.x;if(!d.moved&&Math.abs(dx)>5&&Math.abs(dx)>Math.abs(e.clientY-d.y)){d.moved=true;try{arc.setPointerCapture(e.pointerId)}catch(_){}}
       if(d.moved)SH.T=d.T0-dx/(SH.ws+SH.gap)}shelfKick()});
   const up=e=>{const d=SH.drag;if(!d||d.id!==e.pointerId)return;SH.drag=null;
-    if(d.moved){SH.T=Math.round(SH.T)}else if(e.type==='pointerup'){const v=tapeAt(e.clientX,e.clientY);if(v!=null){const r=relV(v);if(Math.abs(r)<.5&&Math.abs(SH.T-SH.s)<.3)openDetail();else SH.T=Math.round(SH.T+r)}}
+    if(d.moved){SH.T=Math.round(SH.T)}else if(e.type==='pointerup'){const v=tapeAt(e.clientX,e.clientY);if(v!=null){const r=relV(v);if(Math.abs(r)<.5&&Math.abs(SH.T-SH.s)<.3)openItem();else SH.T=Math.round(SH.T+r)}}
     shelfKick()};
   arc.addEventListener('pointerup',up);arc.addEventListener('pointercancel',up);
   arc.addEventListener('pointerleave',()=>{SH.mx=-1;SH.hover=-1;shelfKick()});
   arc.addEventListener('wheel',e=>{if(!$('detail').hidden||Math.abs(e.deltaX)<=Math.abs(e.deltaY))return;e.preventDefault();SH.T+=e.deltaX/(SH.ws+SH.gap)*.5;clearTimeout(SH.wheelT);SH.wheelT=setTimeout(()=>{SH.T=Math.round(SH.T);shelfKick()},160);shelfKick()},{passive:false});
-  arc.addEventListener('keydown',e=>{if(e.key==='ArrowLeft'){e.preventDefault();SH.T=Math.round(SH.T)-1;shelfKick()}else if(e.key==='ArrowRight'){e.preventDefault();SH.T=Math.round(SH.T)+1;shelfKick()}else if(e.key==='Enter'){e.preventDefault();openDetail()}});
+  arc.addEventListener('keydown',e=>{if(e.key==='ArrowLeft'){e.preventDefault();SH.T=Math.round(SH.T)-1;shelfKick()}else if(e.key==='ArrowRight'){e.preventDefault();SH.T=Math.round(SH.T)+1;shelfKick()}else if(e.key==='Enter'){e.preventDefault();openItem()}else if((e.key==='i'||e.key==='I')&&!e.ctrlKey&&!e.metaKey&&!e.altKey){e.preventDefault();openDetail()}});
   $('shPrev').onclick=()=>{SH.T=Math.round(SH.T)-1;shelfKick()};$('shNext').onclick=()=>{SH.T=Math.round(SH.T)+1;shelfKick()};
-  $('shRing').onclick=()=>hearItem(SH.items[SH.active]);
+  $('shRing').onclick=()=>{if(Transport.is('shelf'))Transport.stop();else hearItem(SH.items[SH.active])};
+  $('shInfo').onclick=()=>openDetail();
   $('navShelf').onclick=()=>$('shelf').scrollIntoView({behavior:RM.matches?'auto':'smooth'});
   $('navLab').onclick=()=>$('lab').scrollIntoView({behavior:RM.matches?'auto':'smooth'});
   try{new IntersectionObserver(es=>{SH.visible=es[0].isIntersecting;if(SH.visible)shelfKick()}).observe($('shelf'))}catch(_){}
   addEventListener('resize',()=>{shelfMeasure();shelfKick()});
 })();
-function hearItem(it){if(!it||!it.n)return;const f=itemFit(it);const sh=f.ok?f.lo-Math.min(...it.n.map(x=>x[0])):0;const spb=60/Number((it.src&&it.src.tempo)||$('tempo').value||90);const sw=!!(it.src&&it.src.swing);let b=0;it.n.slice(0,48).forEach(([p,d])=>{pluck(p+sh,0.05+(sw?swT(b):b)*spb,'sh');b+=d})}
+/* shelf hear: the first 48 notes, as Transport owner 'shelf' (the ring and the detail sheet's Hear button turn into stop) */
+const RING_PLAY='<svg viewBox="0 0 12 12" width="12" height="12"><path d="M2 1l9 5-9 5z" fill="currentColor"/></svg>',RING_STOP='<svg viewBox="0 0 12 12" width="12" height="12"><rect x="2" y="2" width="8" height="8" fill="currentColor"/></svg>';
+function hearUI(on){const r=$('shRing');r.innerHTML=on?RING_STOP:RING_PLAY;r.setAttribute('aria-label',on?'Stop':'Hear this song');r.setAttribute('aria-pressed',on);$('dtHear').textContent=on?'■ Stop':'Hear it / угуу'}
+function hearItem(it){if(!it||!it.n)return;const f=itemFit(it);const sh=f.ok?f.lo-Math.min(...it.n.map(x=>x[0])):0;const spb=60/Number((it.src&&it.src.tempo)||$('tempo').value||90);const sw=!!(it.src&&it.src.swing);
+  Transport.start('shelf',T=>{T.onStop(()=>hearUI(false));hearUI(true);
+    let b=0;it.n.slice(0,48).forEach(([p,d])=>{pluck(p+sh,0.05+(sw?swT(b):b)*spb,'sh');b+=d});
+    T.timer(()=>T.end(),(0.05+(sw?swT(b):b)*spb)*1000+150)})}
+/* one tap on the centred book: open the song and show it in Tabs */
+function openItem(it){it=it||SH.items[SH.active];if(!it||!it.src)return;SH.T=Math.round(SH.T);Transport.stop();
+  if(it.kind==='lib')openLib(it.src);else openSaved(it.src);
+  if(it.kind==='lib'||it.src.tab||(it.src.mel&&it.src.mel.length))setView('tabs');
+  $('lab').scrollIntoView({behavior:RM.matches?'auto':'smooth'});shelfKick()}
 /* detail sheet: grows out of the cover */
 const BLOTS=[[150,330,0],[340,600,120],[250,120,220],[90,760,300],[400,250,360],[260,860,420],[230,470,180]];
 let dtItem=null,dtRaf=0;
@@ -3531,8 +3582,8 @@ function closeDetail(after){
 }
 $('dtClose').onclick=()=>closeDetail();
 addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('detail').hidden){e.preventDefault();closeDetail()}});
-$('dtHear').onclick=()=>hearItem(dtItem);
-$('dtOpen').onclick=()=>{const it=dtItem;closeDetail(()=>{if(!it)return;if(it.kind==='lib')openLib(it.src);else openSaved(it.src);$('lab').scrollIntoView({behavior:RM.matches?'auto':'smooth'})})};
+$('dtHear').onclick=()=>{if(Transport.is('shelf'))Transport.stop();else hearItem(dtItem)};
+$('dtOpen').onclick=()=>{const it=dtItem;closeDetail(()=>{if(it)openItem(it)})};
 
 /* ---------- Write view (sheet editor) ---------- */
 /* The score (KScore model) is drawn with VexFlow, loaded the first time Write opens. wr.lay maps the drawing for
@@ -4671,9 +4722,10 @@ function wrPlayMark(at,scroll){
     return;
   }
 }
-function wrPlayStop(){
+function wrPlayStop(){if(Transport.is('write'))Transport.stop();else wrPlayReset()}
+function wrPlayReset(){
   const p=wr.playing;if(!p)return;
-  p.timers.forEach(clearTimeout);wr.playing=null;
+  wr.playing=null;
   wrPlayMark(null);
   const b=$('wrPlay');if(b){b.textContent='▶';b.setAttribute('aria-label','Play');b.title='Play (Space)'}
 }
@@ -4683,22 +4735,23 @@ function wrPlay(){
   let sched=wrSchedule(wr.score,wrPlayStart(wr.score,wr.cur));
   if(!sched.length)sched=wrSchedule(wr.score,0); // only rests from there on: play it all
   if(!sched.length){wrSay('Nothing to play from here.');return}
-  const c=ac(),LEAD=0.08,AHEAD=150,p={timers:[],cur:null};
+  const c=ac(),LEAD=0.08,AHEAD=150,p={cur:null};
   const a0=c?c.currentTime+LEAD:0,p0=performance.now()+LEAD*1000;
+  Transport.start('write',T=>T.onStop(wrPlayReset));
   wr.playing=p;wr.playLog=[];
   const b=$('wrPlay');b.textContent='■';b.setAttribute('aria-label','Stop');b.title='Stop (Space)';
   sched.forEach(it=>{
     const fire=p0+it.t*1000;
     // the sound is queued a moment ahead on the audio clock, so timer jitter does not reach the ear
-    p.timers.push(setTimeout(()=>{if(wr.playing!==p||!c)return;const w=Math.max(0,a0+it.t-c.currentTime);it.ps.forEach(m=>pluck(m,w))},Math.max(0,fire-AHEAD-performance.now())));
-    p.timers.push(setTimeout(()=>{
+    Transport.timer(()=>{if(wr.playing!==p||!c)return;const w=Math.max(0,a0+it.t-c.currentTime);it.ps.forEach(m=>pluck(m,w))},Math.max(0,fire-AHEAD-performance.now()));
+    Transport.timer(()=>{
       if(wr.playing!==p)return;
       p.cur={bar:it.bar,ev:it.ev};wr.playLog.push({bar:it.bar,ev:it.ev,at:performance.now()});
       wrPlayMark(p.cur,true);
-    },Math.max(0,fire-performance.now())));
+    },Math.max(0,fire-performance.now()));
   });
   const end=sched[sched.length-1];
-  p.timers.push(setTimeout(()=>{if(wr.playing===p)wrPlayStop()},Math.max(0,p0+(end.t+end.dur)*1000-performance.now())));
+  Transport.timer(()=>{if(wr.playing===p&&Transport.is('write'))Transport.end()},Math.max(0,p0+(end.t+end.dur)*1000-performance.now()));
 }
 const wrPlayToggle=()=>{if(wr.playing)wrPlayStop();else wrPlay()};
 $('wrPlay').onclick=wrPlayToggle;
@@ -4709,7 +4762,7 @@ window.__wr={get state(){return wr},play:wrPlay,stop:wrPlayStop,schedule:wrSched
 
 /* ---------- draft & views ---------- */
 function saveDraft(){lsSet('komuz-draft',{tuning,tabTuning,chords:$('chordInput').value,chordPins,tab:$('tabInput').value,mel:songMel,oct:songOct,chordMode})}
-function setView(v){if(v!==view){const el=$('v-'+v);if(el){el.classList.remove('reveal');void el.offsetWidth;el.classList.add('reveal')}}view=v;['chords','tabs','write','analyze','tuner','songs'].forEach(k=>{$('v-'+k).hidden=k!==v;$('t-'+k).setAttribute('aria-selected',k===v)});if(v!=='tuner'){stopTone();if(typeof stopMic==='function')stopMic()}if(v!=='tabs')stopPlay();if(v!=='write')wrPlayStop();wrPtrReset();if(v!=='analyze'&&typeof stopAn==='function'){stopAn();$('anPlayClip').textContent='▶ Hear this part'}refreshView()}
+function setView(v){if(Transport.owner!=null&&Transport.owner!==v)Transport.stop();if(v!==view){const el=$('v-'+v);if(el){el.classList.remove('reveal');void el.offsetWidth;el.classList.add('reveal')}}view=v;['chords','tabs','write','analyze','tuner','songs'].forEach(k=>{$('v-'+k).hidden=k!==v;$('t-'+k).setAttribute('aria-selected',k===v)});if(v!=='tuner'){stopTone();if(typeof stopMic==='function')stopMic()}if(v!=='tabs')stopPlay();if(v!=='write')wrPlayStop();wrPtrReset();if(v!=='analyze'&&typeof stopAn==='function'){stopAn();$('anPlayClip').textContent='▶ Hear this part'}refreshView()}
 ['chords','tabs','write','analyze','tuner','songs'].forEach(k=>$('t-'+k).onclick=()=>setView(k));
 function refreshView(){
   if(view==='chords')renderChords();
