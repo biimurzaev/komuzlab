@@ -3438,6 +3438,12 @@ const SPM=['<circle cx="10" cy="10" r="7.5" fill="none" stroke="currentColor" st
   '<circle cx="10" cy="7" r="4" fill="currentColor"/><path d="M2 14q4-3 8 0t8 0M2 17q4-3 8 0t8 0" fill="none" stroke="currentColor" stroke-width="1.4"/>'];
 const SH={items:[],n:0,s:0,T:0,tapes:[],H:0,ws:0,d:0,gap:0,U:0,P:1400,XS:[],last:0,drag:null,tiltX:0,tiltY:0,mx:-1,my:-1,active:-1,hover:-1,raf:0,wheelT:0,visible:true,fit:{},bar:{l:0,r:0}};
 const RM=matchMedia('(prefers-reduced-motion: reduce)');
+/* shelf-pure:start */
+/* which item a shelf position shows: positions run over three copies of the list and wrap both ways */
+function shelfIdx(s,n){return n>0?((Math.round(s)%n)+n)%n:-1}
+/* shelf-pure:end */
+/* the centred item, also before the first animation frame has run (a background tab runs none) */
+function shelfCur(){return SH.items[SH.active>=0?SH.active:shelfIdx(SH.T,SH.n)]}
 function shelfItems(){
   // your saved songs first (newest first), then the built-in melodies
   const a=[],lib=LIB.map((x,i)=>({kind:'lib',key:'lib'+i,title:x.title,by:x.by,desc:x.desc,n:x.n,src:x}));
@@ -3464,7 +3470,7 @@ function shelfBuild(){
   // when your saved songs first arrive, open the shelf on the newest one
   if(!hadSaved&&items[0]&&items[0].kind==='saved')start=0;
   if(SH.pendingKey){const pi=items.findIndex(x=>x.key===SH.pendingKey);if(pi>=0){start=pi;SH.pendingKey=null}}
-  SH.s=SH.T=SH.n+start;SH.active=-1;shelfMeasure();shelfKick();
+  SH.s=SH.T=SH.n+start;SH.active=shelfIdx(SH.s,SH.n);shelfCaption(1);shelfMeasure();shelfKick();
 }
 let shelfSyncT=0;function shelfSync(){clearTimeout(shelfSyncT);shelfSyncT=setTimeout(()=>{const k=shelfItems().map(x=>x.key).join('|');if(k!==SH.items.map(x=>x.key).join('|'))shelfBuild()},60)}
 function relV(v){const N3=SH.n*3;let r=((v-SH.s)%N3+N3)%N3;if(r>=N3/2)r-=N3;return r}
@@ -3480,7 +3486,7 @@ function shelfFrame(now){
   if(RM.matches)SH.s=SH.T;else SH.s+=(SH.T-SH.s)*(1-Math.exp(-kk*dt));
   if(Math.abs(SH.T-SH.s)<1e-4)SH.s=SH.T;
   const L=SH.n*4;if(SH.s>SH.n*8||SH.s<-SH.n*4){const sh=SH.s>0?-L:L;SH.s+=sh;SH.T+=sh;if(SH.drag)SH.drag.T0+=sh}
-  const act=((Math.round(SH.s)%SH.n)+SH.n)%SH.n;
+  const act=shelfIdx(SH.s,SH.n);
   if(act!==SH.active){const dir=Math.sign(SH.T-SH.s)||1;SH.active=act;shelfCaption(dir);if(Transport.is('shelf')&&$('detail').hidden)Transport.stop()}
   // tilt
   const arc=$('shArc'),ar=arc.getBoundingClientRect(),W=ar.width,cy=ar.height/2;
@@ -3572,7 +3578,7 @@ function shelfRulerFrame(dt){const b=SH.bar;if(b.tl==null)return false;const e=1
   arc.addEventListener('wheel',e=>{if(!$('detail').hidden||Math.abs(e.deltaX)<=Math.abs(e.deltaY))return;e.preventDefault();SH.T+=e.deltaX/(SH.ws+SH.gap)*.5;clearTimeout(SH.wheelT);SH.wheelT=setTimeout(()=>{SH.T=Math.round(SH.T);shelfKick()},160);shelfKick()},{passive:false});
   arc.addEventListener('keydown',e=>{if(e.key==='ArrowLeft'){e.preventDefault();SH.T=Math.round(SH.T)-1;shelfKick()}else if(e.key==='ArrowRight'){e.preventDefault();SH.T=Math.round(SH.T)+1;shelfKick()}else if(e.key==='Enter'){e.preventDefault();openItem()}else if((e.key==='i'||e.key==='I')&&!e.ctrlKey&&!e.metaKey&&!e.altKey){e.preventDefault();openDetail()}});
   $('shPrev').onclick=()=>{SH.T=Math.round(SH.T)-1;shelfKick()};$('shNext').onclick=()=>{SH.T=Math.round(SH.T)+1;shelfKick()};
-  $('shRing').onclick=()=>{if(Transport.is('shelf'))Transport.stop();else hearItem(SH.items[SH.active])};
+  $('shRing').onclick=()=>{if(Transport.is('shelf'))Transport.stop();else hearItem(shelfCur())};
   $('shInfo').onclick=()=>openDetail();
   try{new IntersectionObserver(es=>{SH.visible=es[0].isIntersecting;if(SH.visible)shelfKick()}).observe($('shelf'))}catch(_){}
   addEventListener('resize',()=>{shelfMeasure();shelfKick()});
@@ -3585,7 +3591,7 @@ function hearItem(it){if(!it||!it.n)return;const f=itemFit(it);const sh=f.ok?f.l
     let b=0;it.n.slice(0,48).forEach(([p,d])=>{pluck(p+sh,0.05+(sw?swT(b):b)*spb,'sh');b+=d});
     T.timer(()=>T.end(),(0.05+(sw?swT(b):b)*spb)*1000+150)})}
 /* one tap on the centred book: open the song on the Play screen (#/play); a saved song with only chords opens in Chords */
-function openItem(it){it=it||SH.items[SH.active];if(!it||!it.src)return;SH.T=Math.round(SH.T);Transport.stop();
+function openItem(it){it=it||shelfCur();if(!it||!it.src)return;SH.T=Math.round(SH.T);Transport.stop();
   if(it.kind==='lib')openLib(it.src);else openSaved(it.src);
   if(it.kind==='lib'||it.src.tab||(it.src.mel&&it.src.mel.length))setView('tabs');
   shelfKick()}
@@ -3595,7 +3601,7 @@ let dtItem=null,dtRaf=0;
 function coverRect(){const t=SH.tapes.find(t=>Math.abs(relV(t.v))<.5&&t.el.style.display!=='none');return t?t.cv.getBoundingClientRect():null}
 function insetOf(r){const W=innerWidth,H=innerHeight;return `inset(${Math.max(0,r.top)}px ${Math.max(0,W-r.right)}px ${Math.max(0,H-r.bottom)}px ${Math.max(0,r.left)}px round 3px)`}
 function openDetail(){
-  const it=SH.items[SH.active];if(!it||!$('detail').hidden)return;dtItem=it;SH.T=Math.round(SH.T);
+  const it=shelfCur();if(!it||!$('detail').hidden)return;dtItem=it;SH.T=Math.round(SH.T);
   const f=itemFit(it);
   $('dtSub').textContent=(it.by||'')+(it.kind==='saved'?' / ыр':' / күү');$('dtTitle').textContent=it.title;
   const secs=[...new Set((it.n||[]).map(x=>x[2]).filter(Boolean))];
