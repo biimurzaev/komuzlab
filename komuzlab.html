@@ -505,7 +505,7 @@ body.on-launch .topbar,body.on-launch .skip{display:none}
   .kl-launch .kl-h1{font-size:48px}
   .kl-launch .kl-row,.kl-launch .kl-models{justify-content:center}
 }
-@media (max-height:560px){.kl-launch .kl-skip{margin-top:8px}.kl-launch .kl-h1{font-size:30px}.kl-launch .kl-copy{padding-bottom:16px}.kl-launch .kl-row{margin-top:16px}.kl-launch .kl-models{margin-bottom:8px}}
+@media (max-height:700px){.kl-launch .kl-head{padding-top:16px;padding-bottom:16px}.kl-launch .kl-skip{margin-top:8px}.kl-launch .kl-h1{font-size:30px}.kl-launch .kl-copy{padding-bottom:16px}.kl-launch .kl-row{margin-top:16px}.kl-launch .kl-models{margin-bottom:8px}}
 @media (prefers-reduced-motion:reduce){
   .kl-launch .kl-copy,.kl-launch .kl-gl,.kl-launch .kl-still,.kl-launch .kl-btn,.kl-launch .kl-lang button,.kl-launch .kl-chip,.kl-launch .kl-skip{transition-duration:1ms;transition-delay:0ms}
   .kl-launch .kl-copy{transform:none}
@@ -2367,7 +2367,7 @@ function mount(root,opts={}){
       <h1 class="kl-h1"></h1>
       <p class="kl-sub"></p>
       <div class="kl-row"><button class="kl-btn" type="button"></button><span class="kl-hint"></span></div>
-      <label class="kl-skip"><input type="checkbox"${opts.skip?' checked':''}><span></span></label>
+      ${typeof opts.onSkip==='function'?`<label class="kl-skip"><input type="checkbox"${opts.skip?' checked':''}><span></span></label>`:''}
     </div>
   </div>`;
   const q=s=>root.querySelector(s), qa=s=>[...root.querySelectorAll(s)];
@@ -2381,16 +2381,28 @@ function mount(root,opts={}){
 
   function setText(){
     const T=I18N[lang];
-    q('.kl-h1').innerHTML=T.h1;q('.kl-sub').textContent=T.sub;q('.kl-btn').textContent=T.open;q('.kl-hint').textContent=T.hint;q('.kl-skip span').textContent=T.skip;
+    q('.kl-h1').innerHTML=T.h1;q('.kl-sub').textContent=T.sub;q('.kl-btn').textContent=T.open;q('.kl-hint').textContent=T.hint;const sk=q('.kl-skip span');if(sk)sk.textContent=T.skip;
     q('.kl-models').setAttribute('aria-label',T.models);q('.kl-lang').setAttribute('aria-label',T.lang);
-    qa('.kl-chip').forEach((b,i)=>{b.textContent=MODELS[i].name[lang];b.setAttribute('aria-checked',i===cur)});
+    qa('.kl-chip').forEach((b,i)=>{b.textContent=MODELS[i].name[lang];b.setAttribute('aria-checked',i===cur);b.tabIndex=i===cur?0:-1});
     qa('.kl-lang button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.lang===lang));
   }
   setText();
 
   function layout(){
     const W=root.clientWidth||innerWidth,H=root.clientHeight||innerHeight,land=W>H;
-    return{W,H,land,cy:land?.36:.34,R:Math.min(W,H)*(land?.25:.29),tilt:lerp(-.32,-1.15,ss(.7,1.6,W/H)),fill:land?.62:.56};
+    let cy=land?.36:.34,fill=land?.62:.56,Rr=Math.min(W,H)*(land?.25:.29);
+    /* the instrument spans cy±fill/2 of the height: keep all of it between the top bar and the copy, 16 px clear of the
+       model chips (plus 2% for the idle bob); a short screen makes the komuz smaller rather than overlap the text */
+    const cp=root.querySelector('.kl-copy'),hd=root.querySelector('.kl-head');
+    if(cp&&H){
+      const top=hd?hd.offsetTop+hd.offsetHeight:0, lim=cp.offsetTop-16-H*.02, avail=lim-top;
+      if(cy*H+fill*H/2>lim){
+        if(avail>=fill*H)cy=(lim-fill*H/2)/H;
+        else{fill=Math.max(.2,avail/H);cy=(top+Math.max(avail,0)/2)/H}
+      }
+      Rr=Math.min(Rr,Math.max(avail,H*.2)*.55);
+    }
+    return{W,H,land,cy,R:Rr,tilt:lerp(-.32,-1.15,ss(.7,1.6,W/H)),fill};
   }
 
   /* ───────── painted backdrop ───────── */
@@ -2625,12 +2637,12 @@ function mount(root,opts={}){
     if(e.gamma==null||matchMedia('(pointer:fine)').matches)return;
     S.tpx=clamp(e.gamma/28,-1,1);S.tpy=clamp((e.beta-45)/28,-1,1);
   },sig);
-  qa('.kl-lang button').forEach(b=>b.addEventListener('click',()=>{lang=b.dataset.lang;setText()},sig));
-  q('.kl-skip input').addEventListener('change',e=>{if(typeof opts.onSkip==='function')opts.onSkip(e.target.checked)},sig);
+  qa('.kl-lang button').forEach(b=>b.addEventListener('click',()=>{lang=b.dataset.lang;setText();if(I.relayout)I.relayout()},sig));
+  q('.kl-skip input')?.addEventListener('change',e=>{if(typeof opts.onSkip==='function')opts.onSkip(e.target.checked)},sig);
   const chips=qa('.kl-chip');
   function setModel(i){
     i=(i+MODELS.length)%MODELS.length;if(i===cur)return;
-    cur=i;chips.forEach((b,k)=>b.setAttribute('aria-checked',k===i));
+    cur=i;chips.forEach((b,k)=>{b.setAttribute('aria-checked',k===i);b.tabIndex=k===i?0:-1});
     if(lpF)lpF.frequency.value=MODELS[i].tone;
     showModel(i);
   }
@@ -2638,7 +2650,14 @@ function mount(root,opts={}){
     b.addEventListener('click',()=>setModel(i),sig);
     b.addEventListener('keydown',e=>{const d=e.key==='ArrowRight'?1:e.key==='ArrowLeft'?-1:0;if(d){e.preventDefault();setModel(cur+d);chips[cur].focus()}},sig);
   });
-  q('.kl-btn').addEventListener('click',()=>{initAudio();pluckAll();openCbs.forEach(cb=>{try{cb()}catch(e){console.error(e)}})},sig);
+  /* Open the lab: the strum starts, then the open callbacks run 450 ms later (a tracked timer, so unmount clears it), long
+     enough for all three strings to sound; the app lets them ring out. With reduced motion it opens at once. */
+  const fireOpen=()=>openCbs.forEach(cb=>{try{cb()}catch(e){console.error(e)}});
+  q('.kl-btn').addEventListener('click',e=>{
+    if(I.opening)return;I.opening=true;e.currentTarget.setAttribute('aria-disabled','true');
+    initAudio();pluckAll();
+    if(reduced)fireOpen();else I.timers.push(setTimeout(()=>{if(I.alive)fireOpen()},450));
+  },sig);
 
   /* ───────── fallback: a still painted komuz ───────── */
   function drawStill(){
@@ -2674,7 +2693,11 @@ function mount(root,opts={}){
     if(!I.alive)return false;
     let renderer;
     try{renderer=new THREE.WebGLRenderer({canvas:glc,alpha:true,antialias:true,powerPreference:'high-performance'})}catch(e){return false}
-    if(!renderer.getContext())return false;
+    if(!renderer.getContext()){try{renderer.dispose()}catch(e){}return false}
+    /* a throw while building the scene must not leave a live WebGL context behind */
+    try{return build3D(THREE,renderer)}catch(e){console.warn('KomuzLab launch: 3D scene failed',e);try{renderer.dispose();renderer.forceContextLoss()}catch(_){}return false}
+  }
+  function build3D(THREE,renderer){
     renderer.setClearColor(0x000000,0);
     const scene=new THREE.Scene(), camera=new THREE.PerspectiveCamera(32,1,.1,60);
     const rig=new THREE.Group(), tiltG=new THREE.Group();rig.add(tiltG);scene.add(rig);
@@ -2684,25 +2707,29 @@ function mount(root,opts={}){
 
     const toonVS=`varying vec2 vUv;varying vec3 vN;varying vec3 vV;varying vec3 vP;
       void main(){vUv=uv;vP=position;vec4 mv=modelViewMatrix*vec4(position,1.);vN=normalMatrix*normal;vV=-mv.xyz;gl_Position=projectionMatrix*mv;}`;
-    const toonFS=`uniform sampler2D map;uniform sampler2D brush;varying vec2 vUv;varying vec3 vN;varying vec3 vV;varying vec3 vP;
+    /* lift (the body material only) marks the soundboard, the right half of its planar UVs: there the shadow band stays
+       light and soft and the brush noise is finer and weaker, so a board turned away from the light reads as pale wood
+       with painted shading, never as big dark islands */
+    const toonFS=`uniform sampler2D map;uniform sampler2D brush;uniform float lift;varying vec2 vUv;varying vec3 vN;varying vec3 vV;varying vec3 vP;
       void main(){
         vec3 n=normalize(vN);if(!gl_FrontFacing)n=-n;
         vec3 v=normalize(vV);
         vec3 alb=texture2D(map,vUv).rgb;
-        float bn=texture2D(brush,vP.xy*vec2(1.9,1.1)+vP.z*.7).r-.5;
+        float top=lift*step(.5,vUv.x);
+        float bn=(texture2D(brush,vP.xy*mix(vec2(1.9,1.1),vec2(6.,3.6),top)+vP.z*.7).r-.5)*mix(1.,.45,top);
         float ndl=dot(n,normalize(vec3(-.42,.55,.72)))+bn*.42;
-        float band=smoothstep(-.16,-.02,ndl)*.45+smoothstep(.36,.47,ndl)*.55;
-        vec3 col=alb*mix(vec3(.3,.2,.21),vec3(1.08,1.01,.9),band);
+        float band=smoothstep(mix(-.16,-.5,top),mix(-.02,.12,top),ndl)*.45+smoothstep(.36,.47,ndl)*.55;
+        vec3 col=alb*mix(mix(vec3(.3,.2,.21),vec3(.68,.6,.54),top),vec3(1.08,1.01,.9),band);
         float fr=1.-max(dot(n,v),0.);
         float rim=smoothstep(.58,.72,fr+.3*n.y+bn*.22-.08);
         col+=rim*vec3(1.,.84,.62)*.42;
-        col*=mix(1.,.42,smoothstep(.62,.92,fr+bn*.15)*(1.-rim));
+        col*=mix(1.,mix(.42,.8,top),smoothstep(.62,.92,fr+bn*.15)*(1.-rim));
         float l=dot(col,vec3(.3,.59,.11));
         col=mix(col,l*vec3(1.07,.96,.84),.16);
         gl_FragColor=vec4(col,1.);
       }`;
     const mats=[];
-    const toon=map=>{const m=new THREE.ShaderMaterial({uniforms:{map:{value:map},brush:{value:brushTex}},vertexShader:toonVS,fragmentShader:toonFS});mats.push(m);return m};
+    const toon=(map,lift=0)=>{const m=new THREE.ShaderMaterial({uniforms:{map:{value:map},brush:{value:brushTex},lift:{value:lift}},vertexShader:toonVS,fragmentShader:toonFS});mats.push(m);return m};
     const ink=th=>{const m=new THREE.ShaderMaterial({side:THREE.BackSide,uniforms:{th:{value:th}},
       vertexShader:`uniform float th;void main(){gl_Position=projectionMatrix*modelViewMatrix*vec4(position+normal*th,1.);}`,
       fragmentShader:`void main(){gl_FragColor=vec4(.075,.045,.036,1.);}`});mats.push(m);return m};
@@ -2737,7 +2764,7 @@ function mount(root,opts={}){
     function buildModel(m){
       const g=new THREE.Group();g.visible=false;tiltG.add(g);
       const add=(geo,mat,parent=g,inkM=inkSmall)=>{const me=new THREE.Mesh(geo,mat);parent.add(me);me.add(new THREE.Mesh(geo,inkM));return me};
-      const bodyMat=toon(tex(paintBodyTex(m))), neckMat=toon(tex(paintNeckTex(m)));
+      const bodyMat=toon(tex(paintBodyTex(m)),1), neckMat=toon(tex(paintNeckTex(m)));
       const pegMat=toon(tex(paintWood(m.peg,m.seed+1),true)), brMat=toon(tex(paintWood(m.bridge,m.seed+2),true));
       const body=add(loft(96,56,tt=>bodyRing(m,Math.pow(tt,1.6)),true,false,true),bodyMat,g,inkBig);
       const neck=add(loft(72,28,tt=>neckRing(m,lerp(NY0,NY1,1-Math.pow(1-tt,1.5))),false,true,true),neckMat,g,inkBig);
@@ -2849,7 +2876,8 @@ function mount(root,opts={}){
       S.px+=(S.tpx-S.px)*(1-Math.exp(-dt*3));S.py+=(S.tpy-S.py)*(1-Math.exp(-dt*3));
       // idle: a wide slow sway around the front, so the strings always face the viewer
       const sway=reduced?.25:.12+Math.sin(t*.3)*.72, swayX=reduced?0:Math.sin(t*.23)*.08;
-      if(!S.drag){
+      if(I.fixed){S.ry=I.fixed[0];S.rx=I.fixed[1];S.vy=0}
+      else if(!S.drag){
         S.ry+=S.vy*dt;S.vy*=Math.exp(-3*dt);
         const k=ss(.35,2.2,now-S.relT)*1.5, e=1-Math.exp(-k*dt), target=sway+TAU*Math.round((S.ry-sway)/TAU);
         S.ry+=(target-S.ry)*e;S.rx+=(swayX-S.rx)*e;
@@ -2890,7 +2918,7 @@ function mount(root,opts={}){
       (function loop(){if(!I.alive)return;const now=performance.now()/1000,dt=Math.min(.05,now-last);last=now;t+=dt;drawFx(t,dt,0,0);I.raf=requestAnimationFrame(loop)})();
     }
     let rz;
-    const onResize=()=>{clearTimeout(rz);rz=setTimeout(()=>{if(!I.alive)return;paintBackdrop();sizeFx();gl3?gl3.resize():drawStill()},150);I.timers.push(rz)};
+    const onResize=I.relayout=()=>{clearTimeout(rz);rz=setTimeout(()=>{if(!I.alive)return;paintBackdrop();sizeFx();gl3?gl3.resize():drawStill()},150);I.timers.push(rz)};
     window.addEventListener('resize',onResize,sig);
     if(window.ResizeObserver){const ro=new ResizeObserver(onResize);ro.observe(root);I.dispose.push(()=>ro.disconnect())}
   });
@@ -2900,11 +2928,14 @@ function unmount(){
   const I=inst;if(!I)return;inst=null;
   I.alive=false;I.abort.abort();cancelAnimationFrame(I.raf);I.timers.forEach(clearTimeout);
   I.dispose.forEach(f=>{try{f()}catch(e){}});
-  if(I.ac){try{I.ownAc?I.ac.close():I.out&&I.out.disconnect()}catch(e){}}
+  /* a borrowed context stays open: our chain fades (a strum from Open the lab rings out over about a second) and is
+     disconnected; anything the app's Transport still held was already cut by its own stop() */
+  if(I.ac){try{if(I.ownAc)I.ac.close();else if(I.out){const o=I.out,t=I.ac.currentTime;o.gain.cancelScheduledValues(t);o.gain.setValueAtTime(o.gain.value,t);o.gain.setTargetAtTime(0,t+.5,.3);setTimeout(()=>{try{o.disconnect()}catch(e){}},2600)}}catch(e){}}
   I.root.classList.remove('kl-ready');I.root.innerHTML='';
 }
 function onOpen(cb){if(typeof cb==='function')openCbs.push(cb)}
-window.KLLaunch={mount,unmount,onOpen,get mounted(){return !!inst}};
+/* _setAngle(ry,rx): debug, holds the komuz at a fixed turn (null releases it) */
+window.KLLaunch={mount,unmount,onOpen,get mounted(){return !!inst},_setAngle(ry,rx){if(inst)inst.fixed=ry==null?null:[ry,rx||0]}};
 })();
 </script>
 <script>
@@ -6003,7 +6034,8 @@ function launchMount(){const L=window.KLLaunch,el=$('klLaunch');if(!L||!el)retur
   L.mount(el,{model:0,skip:skipIntro(),onSkip:setSkipIntro,ac,
     track:(s,g)=>{if(curScreen!=='launch')return;if(!Transport.is('launch'))Transport.start('launch');const un=Transport.track(s,g);if(un)s.onended=un}})}
 function launchUnmount(){const L=window.KLLaunch;if(L&&L.mounted)L.unmount()}
-if(window.KLLaunch)KLLaunch.onOpen(()=>{if(curScreen==='launch')setView('songs')});
+/* Open the lab: the strum is let go (end, not stop) so it rings out under the songs; any other way off the launch cuts it */
+if(window.KLLaunch)KLLaunch.onOpen(()=>{if(curScreen!=='launch')return;if(Transport.is('launch'))Transport.end();setView('songs')});
 const SCREEN_TITLE={songs:'Songs',play:'Play',write:'Write',chords:'Chords',tune:'Tune',import:'Import'};
 /* the page stops scrolling while any overlay is open: phone menu, song detail sheet, Play mode */
 function lockScroll(){const n=$('knav');document.documentElement.style.overflow=(curScreen==='launch'||pOpen||!$('detail').hidden||(n&&n.classList.contains('open')))?'hidden':''}

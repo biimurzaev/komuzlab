@@ -3,3 +3,6 @@ node_modules/
 *.jpg
 *.png
 !core/**
+
+# launch screen reference renders (large); launch/launch.html is the tracked source
+launch/*.png
