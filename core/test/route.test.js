@@ -6,7 +6,7 @@ const path = require('path');
 
 const html = fs.readFileSync(path.join(__dirname, '..', '..', 'komuzlab.html'), 'utf8');
 const a = html.indexOf('/* route-pure:start'), b = html.indexOf('/* route-pure:end */');
-const R = new Function(html.slice(a, b) + '\nreturn {parseRoute, routeToView, viewToRoute, shouldShowLaunch};')();
+const R = new Function(html.slice(a, b) + '\nreturn {parseRoute, routeToView, viewToRoute, shouldShowLaunch, openView};')();
 
 test('every screen route parses to itself', () => {
   for (const r of ['songs', 'play', 'write', 'chords', 'tune', 'import']) {
@@ -38,4 +38,13 @@ test('launch shows on a cold open unless skipped, and always on a later visit to
   }
   for (const h of ['#/songs', '#/play', '#/play-mode', '#play', '#/nope'])
     for (const skip of [false, true]) assert.strictEqual(R.shouldShowLaunch(h, skip, true), false);
+});
+test('one tap on a book picks one screen: Play for a library song or anything with a tab or melody, else Chords', () => {
+  assert.strictEqual(R.openView('lib', { n: [] }), 'tabs');
+  assert.strictEqual(R.openView('saved', { tab: '0 2 4', chords: '' }), 'tabs');
+  assert.strictEqual(R.openView('saved', { tab: '0 2 4', chords: 'Am G' }), 'tabs');
+  assert.strictEqual(R.openView('saved', { chords: 'Am G', mel: [[[1], 1]] }), 'tabs');
+  assert.strictEqual(R.openView('saved', { chords: 'Am G', mel: [] }), 'chords');
+  assert.strictEqual(R.openView('saved', { chords: 'Am G' }), 'chords');
+  assert.strictEqual(R.openView('saved', {}), 'chords');
 });

@@ -8,7 +8,6 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&display=swap" rel="stylesheet">
-<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js"}}</script>
 <style>
 .kl-launch{z-index:60;--kl-ease:cubic-bezier(0.22,1,0.36,1);position:fixed;inset:0;overflow:hidden;background:#15100C;color:#fff;font-family:'Geist',system-ui,-apple-system,'Segoe UI',sans-serif;font-style:normal;-webkit-font-smoothing:antialiased;-webkit-tap-highlight-color:transparent}
 .kl-launch *{box-sizing:border-box;margin:0;padding:0}
@@ -66,7 +65,7 @@
 
 <script type="module">
 /* KomuzLab launch screen (route #/). Exposes window.KLLaunch = { mount(el,opts), unmount(), onOpen(cb) }.
-   A classic script: three.js comes in by a dynamic import('three') (import map in <head>) only when mount() runs,
+   A classic script: three.js comes in by a dynamic import of its full CDN URL (no import map) only when mount() runs,
    so no other screen fetches it. opts: model (0..2), ac() the app's AudioContext, track(src,gain) hands each pluck
    to the app's Transport, skip (bool) and onSkip(bool) for "Skip intro next time". */
 (function(){
@@ -580,7 +579,7 @@ function mount(root,opts={}){
   /* ───────── three.js scene ───────── */
   async function start3D(){
     let THREE;
-    try{THREE=await import('three')}catch(e){return false}
+    try{THREE=await import('https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js')}catch(e){return false}
     if(!I.alive)return false;
     let renderer;
     try{renderer=new THREE.WebGLRenderer({canvas:glc,alpha:true,antialias:true,powerPreference:'high-performance'})}catch(e){return false}
