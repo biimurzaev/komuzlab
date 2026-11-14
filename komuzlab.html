@@ -2818,7 +2818,7 @@ function mount(root,opts={}){
 
   /* ───────── interaction ───────── */
   const S={ry:.25,rx:0,vy:0,drag:null,relT:-10,px:0,py:0,tpx:0,tpy:0};
-  let onTap=()=>{}, onHover=()=>false, showModel=()=>{}, pluckAll=()=>{[2,0,1].forEach((i,k)=>I.timers.push(setTimeout(()=>I.alive&&playString(i,true),k*90)));const L=layout();puff(L.W/2,L.H*L.cy,16)};
+  let onTap=()=>{}, onHover=()=>false, showModel=()=>{}, pluckAll=()=>{[2,0,1].forEach((i,k)=>I.timers.push(setTimeout(()=>I.alive&&playString(i,true),k*160)));const L=layout();puff(L.W/2,L.H*L.cy,16)};
   const local=e=>{const r=root.getBoundingClientRect();return[e.clientX-r.left,e.clientY-r.top]};
   stage.addEventListener('pointerdown',e=>{
     try{stage.setPointerCapture(e.pointerId)}catch(_){}
@@ -3060,7 +3060,7 @@ function mount(root,opts={}){
     }
     onTap=(x,y,type)=>{const n=probe(x,y,type==='mouse'?16:28);if(n)pluck(n.i,n.x,n.y)};
     onHover=(x,y)=>!!probe(x,y,14);
-    pluckAll=()=>[2,0,1].forEach((i,k)=>I.timers.push(setTimeout(()=>I.alive&&pluck(i,null,null,true),k*90)));
+    pluckAll=()=>[2,0,1].forEach((i,k)=>I.timers.push(setTimeout(()=>I.alive&&pluck(i,null,null,true),k*160)));
 
     let Hw=6,baseY=0;
     function resize(){
@@ -3241,7 +3241,7 @@ function makeTransport(env){
 const Transport=makeTransport({now:()=>ctx?ctx.currentTime:0,setTimer:(f,ms)=>setTimeout(f,ms),clearTimer:id=>clearTimeout(id),
   afterCut:ns=>{for(const k in voices)if(ns.some(n=>n.s===voices[k].s))delete voices[k]}});
 window.__tr=Transport;
-function pluck(m,when=0,str){
+function pluck(m,when=0,str,vel=1){
   const c=ac();if(!c)return;
   const t0=c.currentTime+when;
   if(str!=null&&voices[str]){const v=voices[str];try{v.g.gain.cancelScheduledValues(t0);v.g.gain.setTargetAtTime(0,t0,0.025);v.s.stop(t0+0.2)}catch(e){}}
@@ -3251,13 +3251,13 @@ function pluck(m,when=0,str){
   if(ready){
     const sp=KSAMP.reduce((a,b)=>Math.abs(b.m-m)<Math.abs(a.m-m)?b:a);
     s=c.createBufferSource();s.buffer=sp.buf;s.playbackRate.value=Math.pow(2,(m-sp.m)/12);
-    g.gain.value=1.4;s.connect(g);s.start(t0,sp.off);
+    g.gain.value=1.4*vel;s.connect(g);s.start(t0,sp.off);
   }else{
     if(soundMode==='komuz')loadSamples();
     const b=pluckBuf(Math.round(m*10)/10);if(!b)return;
     s=c.createBufferSource();s.buffer=b;
     const f=c.createBiquadFilter();f.type='lowpass';f.frequency.value=3200;
-    g.gain.value=0.8;s.connect(f);f.connect(g);s.start(t0);
+    g.gain.value=0.8*vel;s.connect(f);f.connect(g);s.start(t0);
   }
   const untrack=Transport.track(s,g);if(untrack)s.onended=untrack;
   if(str!=null)voices[str]={s,g,sm:ready?KSAMP.reduce((a,b)=>Math.abs(b.m-m)<Math.abs(a.m-m)?b:a).m:m,m,t0};
@@ -6444,7 +6444,8 @@ function launchMount(){const L=window.KLLaunch,el=$('klLaunch');if(!L||!el)retur
 const LAUNCH_TUNES=[{"name":"Dracula","ev":[[54],[51],[54],[55],[57],[59],[57],[55],[54],[50],[52],[54],[51],[54],[55],[57],[59],[57],[55],[54],[50],[52],[59,54,50],[60,55,52],[59,54,50],[57,54,50],[60,55,52],[59,54,51],[60,55,52],[63,57,54],[63,57,54],[64,59,55],[47],[52],[52],[52],[55],[57],[57],[54],[54],[52],[52],[52],[54],[52],[47],[52],[52],[52],[55],[57],[57],[54],[54],[52],[52],[52],[54],[52],[47],[52],[52],[52],[55],[57],[57],[54],[54],[52],[52],[52],[54],[52],[62,55],[60],[59],[59],[59],[55],[55],[55],[54],[52],[54],[59]]},{"name":"Attack","ev":[[62],[62],[65],[64],[60],[60],[62],[62],[65],[64],[60],[69],[65],[67],[64],[65],[62],[64],[60],[69],[65],[67],[64],[65],[64],[62],[60]]}];
 let launchPos={t:0,i:0};
 function launchPlay(i,strum){if(curScreen!=='launch')return;if(!Transport.is('launch'))Transport.start('launch');
-  if(strum){[3,2,1].forEach(s=>pluck(tuning[s],0));return}
+  /* strum (Open the lab): this string only, its open note in the current tuning, soft */
+  if(strum){pluck(tuning[i+1],0,null,.45);return}
   const tune=LAUNCH_TUNES[launchPos.t];const ev=tune.ev[launchPos.i];ev.forEach(p=>pluck(p,0));
   if(++launchPos.i>=tune.ev.length){launchPos.i=0;launchPos.t=(launchPos.t+1)%LAUNCH_TUNES.length}}
 function launchUnmount(){const L=window.KLLaunch;if(L&&L.mounted)L.unmount()}

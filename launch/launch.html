@@ -504,7 +504,7 @@ function mount(root,opts={}){
 
   /* ───────── interaction ───────── */
   const S={ry:.25,rx:0,vy:0,drag:null,relT:-10,px:0,py:0,tpx:0,tpy:0};
-  let onTap=()=>{}, onHover=()=>false, showModel=()=>{}, pluckAll=()=>{[2,0,1].forEach((i,k)=>I.timers.push(setTimeout(()=>I.alive&&playString(i,true),k*90)));const L=layout();puff(L.W/2,L.H*L.cy,16)};
+  let onTap=()=>{}, onHover=()=>false, showModel=()=>{}, pluckAll=()=>{[2,0,1].forEach((i,k)=>I.timers.push(setTimeout(()=>I.alive&&playString(i,true),k*160)));const L=layout();puff(L.W/2,L.H*L.cy,16)};
   const local=e=>{const r=root.getBoundingClientRect();return[e.clientX-r.left,e.clientY-r.top]};
   stage.addEventListener('pointerdown',e=>{
     try{stage.setPointerCapture(e.pointerId)}catch(_){}
@@ -746,7 +746,7 @@ function mount(root,opts={}){
     }
     onTap=(x,y,type)=>{const n=probe(x,y,type==='mouse'?16:28);if(n)pluck(n.i,n.x,n.y)};
     onHover=(x,y)=>!!probe(x,y,14);
-    pluckAll=()=>[2,0,1].forEach((i,k)=>I.timers.push(setTimeout(()=>I.alive&&pluck(i,null,null,true),k*90)));
+    pluckAll=()=>[2,0,1].forEach((i,k)=>I.timers.push(setTimeout(()=>I.alive&&pluck(i,null,null,true),k*160)));
 
     let Hw=6,baseY=0;
     function resize(){
