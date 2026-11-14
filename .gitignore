@@ -6,3 +6,7 @@ node_modules/
 
 # launch screen reference renders (large); launch/launch.html is the tracked source
 launch/*.png
+
+# PWA icons are part of the site; site/ is the built GitHub Pages folder (node tools/build-site.js)
+!icons/*.png
+site/
