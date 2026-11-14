@@ -3863,24 +3863,27 @@ $('sndKomuz').onclick=()=>setSound('komuz');$('sndSimple').onclick=()=>setSound(
 $('strumOpen').onclick=()=>strum([tuning[3],tuning[2],tuning[1]]);
 
 /* ---------- neck ---------- */
+/* neck columns: the open column is narrower (nothing is pressed there) */
+const neckX=o=>o===0?34:34+22+(o-1)*26, neckW=o=>o===0?22:26, neckC=o=>neckX(o)+neckW(o)/2;
 function renderNeck(){
-  const svg=$('neck'),L=34,CW=26,top=18,gap=34;
+  const svg=$('neck'),L=34,CW=26,top=18,gap=34,END=neckX(NECK_OFF)+CW;
   const rowY=s=>top+(s-1)*gap+12; // string 1 on top
-  let h=`<rect x="${L}" y="${top}" width="${CW*(NECK_OFF+1)}" height="${gap*2+24}" rx="8" fill="var(--wood)" opacity=".35"/>`;
-  if(neckWindow!=null){h+=`<rect x="${L+neckWindow*CW}" y="${top-4}" width="${CW*4}" height="${gap*2+32}" rx="8" fill="var(--accent)" opacity=".14" stroke="var(--accent)" stroke-opacity=".5"/>`;
-    h+=`<text x="${L+neckWindow*CW+CW*2}" y="${top-6}" text-anchor="middle" font-size="9" fill="var(--accent)">${posName(neckWindow)}</text>`}
+  let h=`<rect x="${L}" y="${top}" width="${END-L}" height="${gap*2+24}" rx="8" fill="var(--wood)" opacity=".35"/>`;
+  // the komuz's painted marks: those fret columns are lighter, so they read at a glance
+  NECK_DOTS.forEach(o=>{h+=`<rect class="nk-mark" x="${neckX(o)}" y="${top}" width="${CW}" height="${gap*2+24}" fill="#fff" opacity=".85" pointer-events="none"/>`});
+  if(neckWindow!=null){h+=`<rect x="${neckX(neckWindow)}" y="${top-4}" width="${CW*4}" height="${gap*2+32}" rx="8" fill="var(--accent)" opacity=".14" stroke="var(--accent)" stroke-opacity=".5"/>`;
+    h+=`<text x="${neckX(neckWindow)+CW*2}" y="${top-6}" text-anchor="middle" font-size="9" fill="var(--accent)">${posName(neckWindow)}</text>`}
   // painted dots on the fingerboard, like a real komuz: centred between strings 1-2 and 2-3, same offsets for every string
-  NECK_DOTS.forEach(o=>{const cx=L+o*CW+CW/2;[top+gap/2+12,top+gap*1.5+12].forEach(cy=>{h+=`<circle class="nk-dot" cx="${cx}" cy="${cy}" r="3.2" fill="var(--wood-deep)" opacity=".38" pointer-events="none"/>`})});
   for(let o=0;o<=NECK_OFF;o++){
-    h+=`<text x="${L+o*CW+CW/2}" y="${top+gap*2+38}" text-anchor="middle" font-size="9" fill="var(--muted)">${o===0?'open':'+'+o}</text>`;
-    if(o>0)h+=`<line x1="${L+o*CW}" y1="${top+2}" x2="${L+o*CW}" y2="${top+gap*2+22}" stroke="var(--wood-deep)" stroke-opacity=".18" stroke-dasharray="2 3"/>`;
+    h+=`<text x="${neckC(o)}" y="${top+gap*2+38}" text-anchor="middle" font-size="9" fill="var(--muted)">${o===0?'open':'+'+o}</text>`;
+    if(o>0)h+=`<line x1="${neckX(o)}" y1="${top+2}" x2="${neckX(o)}" y2="${top+gap*2+22}" stroke="var(--wood-deep)" stroke-opacity=".18" stroke-dasharray="2 3"/>`;
   }
   for(let s=1;s<=3;s++){
     const y=rowY(s);
     h+=`<text x="4" y="${y+4}" font-size="10" fill="var(--muted)">S${s}</text>`;
-    h+=`<line x1="${L}" y1="${y}" x2="${L+CW*(NECK_OFF+1)}" y2="${y}" stroke="var(--wood-deep)" stroke-width="${s===2?2:1.4}" opacity=".7"/>`;
+    h+=`<line x1="${L}" y1="${y}" x2="${END}" y2="${y}" stroke="var(--wood-deep)" stroke-width="${s===2?2:1.4}" opacity=".7"/>`;
     for(let o=0;o<=NECK_OFF;o++){
-      const m=tuning[s]+o,cx=L+o*CW+CW/2;
+      const m=tuning[s]+o,cx=neckC(o);
       const mk=neckMarks.find(k=>k.s===s&&k.off===o);
       if(mk){h+=`<circle cx="${cx}" cy="${y}" r="11" fill="var(--dot)"/><text x="${cx}" y="${y+4}" text-anchor="middle" font-size="11" font-weight="600" fill="var(--dot-fg)">${mk.f}</text>`;
         h+=`<text x="${cx}" y="${y-14}" text-anchor="middle" font-size="8.5" fill="var(--fg)">${nm(m)}</text>`}
@@ -3892,10 +3895,10 @@ function renderNeck(){
 
 }
 /* neck: tap to pluck, drag along a string to slide */
-const NECK={L:34,CW:26,top:18,gap:34};
+const NECK={L:34,CW:26,OW:22,top:18,gap:34};
 let neckDrag=null;
 function neckCell(ev){const svg=$('neck');const pt=svg.createSVGPoint();pt.x=ev.clientX;pt.y=ev.clientY;const ctm=svg.getScreenCTM();if(!ctm)return null;const p=pt.matrixTransform(ctm.inverse());
-  const o=Math.floor((p.x-NECK.L)/NECK.CW);const s=Math.round((p.y-NECK.top-12)/NECK.gap)+1;return {o:Math.max(0,Math.min(NECK_OFF,o)),s,y:p.y,inside:o>=0&&o<=NECK_OFF&&s>=1&&s<=3&&Math.abs(p.y-(NECK.top+(s-1)*NECK.gap+12))<17}}
+  const o=p.x<NECK.L+NECK.OW?(p.x<NECK.L?-1:0):1+Math.floor((p.x-NECK.L-NECK.OW)/NECK.CW);const s=Math.round((p.y-NECK.top-12)/NECK.gap)+1;return {o:Math.max(0,Math.min(NECK_OFF,o)),s,y:p.y,inside:o>=0&&o<=NECK_OFF&&s>=1&&s<=3&&Math.abs(p.y-(NECK.top+(s-1)*NECK.gap+12))<17}}
 (function(){const svg=$('neck');
   svg.addEventListener('pointerdown',ev=>{const c=neckCell(ev);if(!c||!c.inside)return;neckDrag={s:c.s,o:c.o,id:ev.pointerId};try{svg.setPointerCapture(ev.pointerId)}catch(e){}pluck(tuning[c.s]+c.o,0,c.s);neckFlash(c.s,c.o)});
   svg.addEventListener('pointermove',ev=>{if(!neckDrag||ev.pointerId!==neckDrag.id)return;const c=neckCell(ev);if(!c||c.o===neckDrag.o)return;neckDrag.o=c.o;glide(tuning[neckDrag.s]+c.o,0,neckDrag.s,0.05);neckFlash(neckDrag.s,c.o)});
@@ -3904,7 +3907,7 @@ function neckCell(ev){const svg=$('neck');const pt=svg.createSVGPoint();pt.x=ev.
 })();
 function neckFlash(s,o){const svg=$('neck');let d=svg.querySelector('#neckDot');if(s==null){if(d)d.remove();return}
   if(!d){d=document.createElementNS('http://www.w3.org/2000/svg','circle');d.id='neckDot';d.setAttribute('r','9');d.setAttribute('fill','var(--accent)');d.setAttribute('opacity','.55');d.setAttribute('pointer-events','none');svg.appendChild(d)}
-  d.setAttribute('cx',NECK.L+o*NECK.CW+NECK.CW/2);d.setAttribute('cy',NECK.top+(s-1)*NECK.gap+12)}
+  d.setAttribute('cx',neckC(o));d.setAttribute('cy',NECK.top+(s-1)*NECK.gap+12)}
 function showOnNeck(marks,w,label){neckMarks=marks;neckWindow=w;$('neckLabel').textContent=label||'Neck';renderNeck()}
 
 /* ---------- notation ---------- */
