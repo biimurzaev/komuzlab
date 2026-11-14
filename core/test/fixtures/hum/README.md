@@ -6,7 +6,6 @@ Real humming takes by the user, used by `core/test/hum.test.js`.
 |---|---|---|
 | take1 | 12.9 s | slower; Eb3–Bb3 at first, down to B2/C3 after ~9.4 s |
 | take2 | 10.0 s | faster, scoops |
-| take3 | 13.6 s | faster, scoops; opens with a long held G3 |
 
 - `*.m4a`: the original recordings.
 - `*.pcm16`: the same audio as 16 kHz mono signed 16-bit little-endian PCM (no header).

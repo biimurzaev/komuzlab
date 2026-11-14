@@ -24,6 +24,12 @@
    chooseOctave(mel, tuning) -> semitone shift (multiple of 12) that best fits the playable range
                                         (lowest open string .. string 2 + 12): 0 when the take already fits; else least beats*semitones outside, then the
                                         mean pitch nearest a point 40 % up the range, then the smallest shift.
+   grid(segs, opts) -> {mel, startBeat} what quantize does, plus the grid beat of the first note. Cheap: the preview
+                                        re-quantises a take's cached segs with it (Simpler rhythm, Snap to key).
+   downsample(pcm, sr, to) -> {pcm, sr} windowed-sinc low-pass and resample to `to` Hz (16000); sample n stays at
+                                        time n / to. A take already at or below `to` is returned as it is.
+   framesRange(pcm, sr, k0, k1, o) -> the frames k0 .. k1-1 of pitchFrames(pcm, sr, o), computed from that slice only
+                                        (for analysing a long take in pieces without blocking); frameCount(n, sr, o).
    analyze(pcm, sr, opts) -> {mel, bpm, startBeat, octave, segs}
                                         all of the above; startBeat = grid beat of the first note (negative = pickup);
                                         the octave shift is applied only when opts.tuning is given. */
@@ -81,6 +87,36 @@ function pitchFrames(pcm, sr, o) {
     out.push({ t, f: clarity < 0.6 && best > tMin && best < tMax ? sr / tau : null, clarity, rms });
   }
   return out;
+}
+
+const frameGeo = (sr, o) => { o = o || {}; return { hop: Math.max(1, Math.round((o.hop || 0.01) * sr)), W: Math.round((o.win || 0.04) * sr) }; };
+function frameCount(n, sr, o) { const g = frameGeo(sr, o); return n < g.W ? 0 : Math.floor((n - g.W) / g.hop) + 1; }
+function framesRange(pcm, sr, k0, k1, o) {
+  const g = frameGeo(sr, o), total = frameCount(pcm.length, sr, o);
+  k0 = Math.max(0, k0); k1 = Math.min(total, k1);
+  if (k1 <= k0) return [];
+  const a = k0 * g.hop, out = pitchFrames(pcm.subarray(a, (k1 - 1) * g.hop + g.W), sr, o);
+  // frame centres are whole samples: the same t as in one pass over the whole take
+  for (let i = 0; i < out.length; i++) out[i].t = (a + i * g.hop + (g.W >> 1)) / sr;
+  return out;
+}
+
+function downsample(pcm, sr, to) {
+  to = to || 16000;
+  if (!(sr > to)) return { pcm, sr };
+  const r = sr / to, n = Math.floor(pcm.length / r), out = new Float32Array(n);
+  const H = Math.ceil(8 * r), fc = 0.92 / r; // cut-off a little under the new Nyquist, in cycles per input sample * 2
+  for (let i = 0; i < n; i++) {
+    const c = i * r, j0 = Math.max(0, Math.ceil(c - H)), j1 = Math.min(pcm.length - 1, Math.floor(c + H));
+    let acc = 0, wsum = 0;
+    for (let j = j0; j <= j1; j++) {
+      const x = j - c, px = Math.PI * x * fc;
+      const w = (Math.abs(px) < 1e-9 ? 1 : Math.sin(px) / px) * (0.5 + 0.5 * Math.cos(Math.PI * x / (H + 1)));
+      acc += pcm[j] * w; wsum += w;
+    }
+    out[i] = wsum ? acc / wsum : 0;
+  }
+  return { pcm: out, sr: to };
 }
 
 const median = a => { if (!a.length) return NaN; const s = a.slice().sort((x, y) => x - y), n = s.length; return n % 2 ? s[n >> 1] : (s[n / 2 - 1] + s[n / 2]) / 2; };
@@ -296,6 +332,6 @@ function analyze(pcm, sr, o) {
   return { mel, bpm: o.bpm || 120, startBeat: g.startBeat, octave, segs };
 }
 
-const KHum = { tapTempo, pitchFrames, segment, quantize, chooseOctave, analyze };
+const KHum = { tapTempo, pitchFrames, framesRange, frameCount, downsample, segment, quantize, grid, chooseOctave, analyze };
 if (typeof module !== 'undefined' && module.exports) module.exports = KHum; else root.KHum = KHum;
 })(typeof self !== 'undefined' ? self : this);

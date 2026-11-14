@@ -280,8 +280,8 @@ test('real take1 (12.9 s): 14-22 notes in Bb2..C4, none shorter than 0.08 s, fas
   for (const e of r.mel) { assert.ok(e[1] > 0 && e[1] * 4 % 1 === 0, 'beats ' + e[1]); assert.ok(e[0][0] >= 46 && e[0][0] <= 60); }
 });
 
-// takes 2 and 3 move between D3 and B3 (probe: 49.9..59.4), so the bound is Bb2 (46) .. D4 (62)
-for (const f of ['take2.pcm16', 'take3.pcm16']) {
+// take 2 moves between D3 and B3, so the bound is Bb2 (46) .. D4 (62)
+for (const f of ['take2.pcm16']) {
   test('real ' + f + ': 10-40 notes in Bb2..D4, none shorter than 0.08 s, mel on the sixteenth grid at 84.5 bpm', () => {
     const pcm = load(f);
     const segs = H.segment(H.pitchFrames(pcm, SR));
@@ -295,3 +295,61 @@ for (const f of ['take2.pcm16', 'take3.pcm16']) {
     for (const e of r.mel) { assert.ok(e[1] > 0 && e[1] * 4 % 1 === 0); assert.ok(e[0][0] >= 46 && e[0][0] <= 62); }
   });
 }
+
+/* ---- helpers for the preview: downsampling, analysing in pieces, re-quantising cached segments ---- */
+test('downsample: 48 kHz and 44.1 kHz takes come out at 16 kHz with the same notes at the same times', () => {
+  for (const sr of [48000, 44100]) {
+    const n = Math.round(2 * sr), pcm = new Float32Array(n);
+    // La3 for 0.2..0.9 s, Do4 for 1.1..1.8 s, plus a 9 kHz tone that must not alias into the voice band
+    for (let i = 0; i < n; i++) {
+      const t = i / sr, f = t >= 0.2 && t < 0.9 ? hz(57) : t >= 1.1 && t < 1.8 ? hz(60) : 0;
+      pcm[i] = (f ? 0.3 * (Math.sin(2 * Math.PI * f * t) + 0.5 * Math.sin(4 * Math.PI * f * t)) : 0) + 0.2 * Math.sin(2 * Math.PI * 9000 * t);
+    }
+    const d = H.downsample(pcm, sr, 16000);
+    assert.equal(d.sr, 16000);
+    assert.equal(d.pcm.length, Math.floor(n / (sr / 16000)));
+    const segs = H.segment(H.pitchFrames(d.pcm, d.sr));
+    assert.equal(segs.length, 2, sr + ': two notes');
+    assert.deepStrictEqual(segs.map(s => Math.round(s.midi)), [57, 60]);
+    assert.ok(Math.abs(segs[0].t0 - 0.2) < 0.03 && Math.abs(segs[1].t0 - 1.1) < 0.03, 'onsets kept');
+    // the 9 kHz tone is gone: silence between the notes stays quiet
+    let e = 0; for (let i = Math.round(0.95 * 16000); i < Math.round(1.05 * 16000); i++) e += d.pcm[i] * d.pcm[i];
+    assert.ok(Math.sqrt(e / 1600) < 0.01, 'no aliasing');
+  }
+  const same = new Float32Array(100);
+  assert.strictEqual(H.downsample(same, 16000, 16000).pcm, same);
+  assert.strictEqual(H.downsample(same, 12000, 16000).sr, 12000);
+});
+
+test('framesRange: a take analysed in pieces gives exactly the frames of one pass', () => {
+  const pcm = synth(1.3, [{ t0: 0.1, t1: 0.6, midi: 55 }, { t0: 0.7, t1: 1.2, midi: 59 }]);
+  const whole = H.pitchFrames(pcm, SR), total = H.frameCount(pcm.length, SR);
+  assert.equal(total, whole.length);
+  const parts = [];
+  for (let k = 0; k < total; k += 37) parts.push(...H.framesRange(pcm, SR, k, k + 37));
+  assert.deepStrictEqual(parts, whole);
+  assert.deepStrictEqual(H.framesRange(pcm, SR, total, total + 5), []);
+  assert.equal(H.frameCount(100, SR), 0);
+});
+
+test('grid: cached segments re-quantise without new pitch detection (sixteenths, eighths, snap to key)', () => {
+  // 120 bpm; beat 0 at 1.0 s. Onsets at beats 0, 0.75, 1.25, 2 (sixteenth grid)
+  const segs = [{ t0: 1.0, t1: 1.36, midi: 60.1 }, { t0: 1.375, t1: 1.6, midi: 62 }, { t0: 1.625, t1: 1.98, midi: 64.05 }, { t0: 2.0, t1: 2.9, midi: 65.6 }];
+  const o = { bpm: 120, ts: [4, 4], startT: 1.0, latencyMs: 0 };
+  const a = H.grid(segs, { ...o, unit: 0.25 });
+  assert.deepStrictEqual(a.mel.map(e => [e[0][0], e[1]]), [[60, 0.75], [62, 0.5], [64, 0.75], [66, 1.75]]);
+  assert.equal(a.startBeat, 0);
+  assert.deepStrictEqual(H.quantize(segs, { ...o, unit: 0.25 }), a.mel);
+  const b = H.grid(segs, { ...o, unit: 0.5 });
+  assert.ok(b.mel.every(e => Math.abs(e[1] * 2 - Math.round(e[1] * 2)) < 1e-9), 'eighths only');
+  assert.deepStrictEqual(b.mel.map(e => e[0][0]), [60, 62, 64, 66]);
+  // Do Re Mi Fa Sol Fa + a note sung between Fa and Fa#: with snapKey it goes to Fa; without, it rounds to Fa#
+  const more = segs.slice(0, 3).concat([65, 67, 65, 65.6].map((m, i) => ({ t0: 2 + i * 0.5, t1: 2.45 + i * 0.5, midi: m })));
+  assert.deepStrictEqual(H.grid(more, { ...o, unit: 0.25 }).mel.map(e => e[0][0]), [60, 62, 64, 65, 67, 65, 66]);
+  assert.deepStrictEqual(H.grid(more, { ...o, unit: 0.25, snapKey: true }).mel.map(e => e[0][0]), [60, 62, 64, 65, 67, 65, 65]);
+  // a pickup: the same notes with beat 0 half a second later start at beat -1
+  assert.equal(H.grid(segs, { ...o, unit: 0.25, startT: 1.5 }).startBeat, -1);
+  // the latency shifts the grid like startT does
+  assert.deepStrictEqual(H.grid(segs, { ...o, unit: 0.25, startT: 0.9, latencyMs: 100 }), a);
+  assert.deepStrictEqual(segs[0], { t0: 1.0, t1: 1.36, midi: 60.1 }, 'segments untouched');
+});

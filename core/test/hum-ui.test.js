@@ -8,7 +8,7 @@ const path = require('path');
 const html = fs.readFileSync(path.join(__dirname, '..', '..', 'komuzlab.html'), 'utf8');
 const a = html.indexOf('/* hum-pure:start'), b = html.indexOf('/* hum-pure:end */');
 assert.ok(a > 0 && b > a, 'hum-pure block present');
-const H = new Function(html.slice(a, b) + '\nreturn {humMeter,humBeatSec,humDue,humBlinkEvery,humBlinkOn,humBlink,humCountAt,humTapOffset,humTapBpm,humRange,humJoin,humToBeat};')();
+const H = new Function(html.slice(a, b) + '\nreturn {humMeter,humBeatSec,humDue,humBlinkEvery,humBlinkOn,humBlink,humCountAt,humTapOffset,humTapBpm,humRange,humJoin,humToBeat,humPickup,humShift,humLen,humOns,humSong,humClip};')();
 const near = (x, y, e = 1e-9) => assert.ok(Math.abs(x - y) <= e, `${x} ≈ ${y}`);
 const M = (ts, e) => H.humMeter(ts, e);
 
@@ -125,4 +125,84 @@ test('humJoin: chunks become one Float32Array', () => {
   assert.ok(j instanceof Float32Array);
   assert.deepStrictEqual(Array.from(j), [1, 2, 3]);
   assert.equal(H.humJoin([]).length, 0);
+});
+
+/* ---- after Stop: notes -> a new song, or a clipboard for the sheet ---- */
+const K = require('../score');
+const N = (m, b) => [[m], b, null, false];
+const beatsOf = evs => evs.reduce((t, e) => t + K.evBeats(e), 0);
+
+test('humPickup: beats in the first bar so the later bar lines stay on the metronome grid', () => {
+  assert.equal(H.humPickup(0, 4), 0);
+  assert.equal(H.humPickup(4, 4), 0);
+  assert.equal(H.humPickup(-0.75, 4), 0.75); // sung in the count-in: a pickup
+  assert.equal(H.humPickup(-1, 3), 1);
+  assert.equal(H.humPickup(2.25, 4), 1.75); // first note on beat 3¼ of bar 1
+  assert.equal(H.humPickup(9.5, 4), 2.5);
+  assert.equal(H.humPickup(1.5, 3), 1.5); // 6/8
+});
+
+test('humLen and humShift', () => {
+  assert.deepStrictEqual([0.25, 0.5, 0.75, 1, 1.25, 1.5, 2, 3.75, 4].map(H.humLen), ['¼', '½', '¾', '1', '1¼', '1½', '2', '3¾', '4']);
+  const mel = [N(55, 1), N(57, 0.5)];
+  assert.strictEqual(H.humShift(mel, 0), mel);
+  assert.deepStrictEqual(H.humShift(mel, -12), [N(43, 1), N(45, 0.5)]);
+  assert.deepStrictEqual(mel, [N(55, 1), N(57, 0.5)], 'input untouched');
+});
+
+test('humOns: where each note starts and in which bar of the metronome grid', () => {
+  const ons = H.humOns([N(60, 0.75), N(62, 1), N(64, 2.25), N(65, 1)], -0.75, 4);
+  assert.deepStrictEqual(ons.map(o => o.on), [-0.75, 0, 1, 3.25]);
+  assert.deepStrictEqual(ons.map(o => o.bar), [-1, 0, 0, 0]);
+  assert.deepStrictEqual(H.humOns([N(60, 3), N(62, 1), N(64, 1)], 0, 4).map(o => o.bar), [0, 0, 1]);
+});
+
+test('humSong: bars of the take, guessed key, tempo, pickup from the count-in, last bar filled with rests', () => {
+  const mel = [N(62, 0.75), N(60, 1), N(62, 1), N(64, 2), N(65, 1.5), N(67, 0.5)]; // starts 0.75 before beat 0
+  const s = H.humSong(K, mel, { ts: [4, 4], tempo: 84, startBeat: -0.75 });
+  assert.equal(s.tempo, 84);
+  assert.equal(s.pickup, 0.75);
+  assert.deepStrictEqual(K.ctx(s, 0).ts, [4, 4]);
+  assert.equal(K.ctx(s, 0).key, K.guessKey([62, 60, 62, 64, 65, 67]));
+  assert.equal(beatsOf(s.bars[0].ev), 0.75);
+  for (let i = 1; i < s.bars.length; i++) assert.equal(K.barStatus(s, i).used, 4, 'bar ' + i + ' full');
+  const last = s.bars[s.bars.length - 1].ev;
+  assert.ok(last[last.length - 1].rest, 'padded with rests');
+  // the notes are all there, in order, with their lengths
+  assert.deepStrictEqual(K.toMel(s).map(e => [e[0][0], e[1]]).slice(0, 5), mel.slice(0, 5).map(e => [e[0][0], e[1]]));
+  // on the bar line: no pickup; a full last bar gets no rests
+  const t = H.humSong(K, [N(60, 2), N(62, 2)], { ts: [4, 4], tempo: 100, startBeat: 0 });
+  assert.equal(t.pickup, 0);
+  assert.equal(t.bars.length, 1);
+  assert.ok(t.bars[0].ev.every(e => !e.rest));
+  // 3/4, first note on beat 2 of the first bar
+  const u = H.humSong(K, [N(60, 1), N(62, 1), N(64, 3)], { ts: [3, 4], tempo: 90, startBeat: 1 });
+  assert.equal(u.pickup, 2);
+  assert.deepStrictEqual(u.bars.map((b, i) => K.barStatus(u, i).used), [2, 3]);
+});
+
+test('humClip: notes -> clipboard; pasteAt overwrites forward from the cursor, the rest of the sheet stays', () => {
+  const mel = [N(57, 0.5), N(59, 0.5), N(60, 1.25), N(62, 0.75), N(64, 2.5)]; // 5.5 beats
+  const clip = H.humClip(K, mel, 0);
+  assert.equal(clip.beats, 5.5);
+  assert.equal(clip.key, 0);
+  assert.ok(clip.events.every(e => !e.rest), 'no padding: the clip ends where the last note ends');
+  assert.ok(!clip.events[clip.events.length - 1].tie);
+  assert.equal(H.humClip(K, [], 0), null);
+  // a sheet of two 4/4 bars of quarter notes on La, Hum here with the cursor after the first note
+  const sheet = K.fromMel(Array.from({ length: 8 }, () => N(69, 1)), { ts: [4, 4], key: 0, tempo: 60 });
+  const res = K.pasteAt(sheet, { bar: 0, ev: 1 }, clip);
+  assert.equal(res.score.tempo, 60);
+  assert.deepStrictEqual(K.ctx(res.score, 0).ts, [4, 4]);
+  assert.equal(res.score.bars.length, 2);
+  res.score.bars.forEach((b, i) => assert.equal(K.barStatus(res.score, i).state, 'ok'));
+  const out = K.toMel(res.score).map(e => [e[0][0], e[1]]);
+  // the quarter cut by the end of the paste keeps no new attack: what is left of it is a rest (toMel adds a rest to the note before)
+  assert.deepStrictEqual(out, [[69, 1], [57, 0.5], [59, 0.5], [60, 1.25], [62, 0.75], [64, 3], [69, 1]]);
+  assert.deepStrictEqual(res.range.a, { bar: 0, ev: 1 });
+  assert.ok(res.range.b.bar === 1);
+  assert.deepStrictEqual(K.toMel(sheet).map(e => e[1]), [1, 1, 1, 1, 1, 1, 1, 1], 'the sheet passed in is untouched');
+  // spelt in the key at the cursor: Si♭ in Fa major is a flat, not La♯
+  const flat = H.humClip(K, [N(70, 1)], -1).events[0].ps[0];
+  assert.deepStrictEqual(flat, K.spellIn(70, -1));
 });
