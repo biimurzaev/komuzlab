@@ -3728,7 +3728,7 @@ let MELW=6;
 
 const HOVER=matchMedia('(hover: hover) and (pointer: fine)').matches;
 const KLAB={1:'QWERTYUIOP[]'.split(''),2:"ASDFGHJKL;'".split(''),3:['\\','Z','X','C','V','B','N','M',',','.','/']};
-const LO=44,HI=60; // A♭2 (≈104 Hz) to C4 (≈262 Hz): the middle string can be tuned up to Do (the user does)
+const LO=44,HI=59; // A♭2 (≈104 Hz) to B3 (≈247 Hz): Si is the safe maximum (a string snapped at Do)
 let tuning={1:52,2:57,3:50};
 function normT(t){if(!t)return t;t={...t};while(Math.max(t[1],t[2],t[3])>HI&&Math.min(t[1],t[2],t[3])-12>=LO-2){t[1]-=12;t[2]-=12;t[3]-=12}return t}
 let tabTuning=null;
