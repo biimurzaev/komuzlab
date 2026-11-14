@@ -321,6 +321,19 @@ test('downsample: 48 kHz and 44.1 kHz takes come out at 16 kHz with the same not
   assert.strictEqual(H.downsample(same, 12000, 16000).sr, 12000);
 });
 
+test('downsampleRange: a take resampled in slices gives exactly the samples of one pass', () => {
+  for (const sr of [48000, 44100]) {
+    const n = Math.round(0.7 * sr), pcm = new Float32Array(n);
+    for (let i = 0; i < n; i++) pcm[i] = 0.3 * Math.sin(2 * Math.PI * hz(57) * i / sr) + 0.1 * Math.sin(2 * Math.PI * 9000 * i / sr);
+    const whole = H.downsample(pcm, sr, 16000).pcm, len = H.downsampleLen(n, sr, 16000);
+    assert.equal(len, whole.length);
+    const out = new Float32Array(len);
+    for (let i = 0; i < len; i += 777) H.downsampleRange(pcm, sr, 16000, out, i, i + 777);
+    assert.deepStrictEqual(Array.from(out), Array.from(whole), sr + ': same samples');
+  }
+  assert.equal(H.downsampleLen(1000, 16000, 16000), 1000);
+});
+
 test('framesRange: a take analysed in pieces gives exactly the frames of one pass', () => {
   const pcm = synth(1.3, [{ t0: 0.1, t1: 0.6, midi: 55 }, { t0: 0.7, t1: 1.2, midi: 59 }]);
   const whole = H.pitchFrames(pcm, SR), total = H.frameCount(pcm.length, SR);

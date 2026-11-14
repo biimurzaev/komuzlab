@@ -28,6 +28,7 @@
                                         re-quantises a take's cached segs with it (Simpler rhythm, Snap to key).
    downsample(pcm, sr, to) -> {pcm, sr} windowed-sinc low-pass and resample to `to` Hz (16000); sample n stays at
                                         time n / to. A take already at or below `to` is returned as it is.
+   downsampleLen(n, sr, to), downsampleRange(pcm, sr, to, out, i0, i1) -> the same in slices: fills out[i0 .. i1-1].
    framesRange(pcm, sr, k0, k1, o) -> the frames k0 .. k1-1 of pitchFrames(pcm, sr, o), computed from that slice only
                                         (for analysing a long take in pieces without blocking); frameCount(n, sr, o).
    analyze(pcm, sr, opts) -> {mel, bpm, startBeat, octave, segs}
@@ -101,12 +102,20 @@ function framesRange(pcm, sr, k0, k1, o) {
   return out;
 }
 
+function downsampleLen(n, sr, to) { to = to || 16000; return sr > to ? Math.floor(n / (sr / to)) : n; }
 function downsample(pcm, sr, to) {
   to = to || 16000;
   if (!(sr > to)) return { pcm, sr };
-  const r = sr / to, n = Math.floor(pcm.length / r), out = new Float32Array(n);
-  const H = Math.ceil(8 * r), fc = 0.92 / r; // cut-off a little under the new Nyquist, in cycles per input sample * 2
-  for (let i = 0; i < n; i++) {
+  const out = new Float32Array(downsampleLen(pcm.length, sr, to));
+  return { pcm: downsampleRange(pcm, sr, to, out, 0, out.length), sr: to };
+}
+/* output samples i0 .. i1-1 of downsample(pcm, sr, to), written into out (length downsampleLen): the same numbers as
+   one pass, so a long take can be resampled in short slices without blocking */
+function downsampleRange(pcm, sr, to, out, i0, i1) {
+  to = to || 16000;
+  const r = sr / to, H = Math.ceil(8 * r), fc = 0.92 / r; // cut-off a little under the new Nyquist, in cycles per input sample * 2
+  i0 = Math.max(0, i0); i1 = Math.min(out.length, i1);
+  for (let i = i0; i < i1; i++) {
     const c = i * r, j0 = Math.max(0, Math.ceil(c - H)), j1 = Math.min(pcm.length - 1, Math.floor(c + H));
     let acc = 0, wsum = 0;
     for (let j = j0; j <= j1; j++) {
@@ -116,7 +125,7 @@ function downsample(pcm, sr, to) {
     }
     out[i] = wsum ? acc / wsum : 0;
   }
-  return { pcm: out, sr: to };
+  return out;
 }
 
 const median = a => { if (!a.length) return NaN; const s = a.slice().sort((x, y) => x - y), n = s.length; return n % 2 ? s[n >> 1] : (s[n / 2 - 1] + s[n / 2]) / 2; };
@@ -332,6 +341,6 @@ function analyze(pcm, sr, o) {
   return { mel, bpm: o.bpm || 120, startBeat: g.startBeat, octave, segs };
 }
 
-const KHum = { tapTempo, pitchFrames, framesRange, frameCount, downsample, segment, quantize, grid, chooseOctave, analyze };
+const KHum = { tapTempo, pitchFrames, framesRange, frameCount, downsample, downsampleLen, downsampleRange, segment, quantize, grid, chooseOctave, analyze };
 if (typeof module !== 'undefined' && module.exports) module.exports = KHum; else root.KHum = KHum;
 })(typeof self !== 'undefined' ? self : this);

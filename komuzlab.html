@@ -1164,10 +1164,15 @@ body.on-launch .topbar,body.on-launch .skip{display:none}
       <button class="btn ghost small" id="humUpload"><svg class="ic" aria-hidden="true"><use href="#i-tray-arrow-down"/></svg><span>Upload a recording instead</span></button>
     </div>
     <div class="hum-pv" id="humPv" hidden>
-      <div class="hum-strip" id="humStrip" role="list" aria-label="Notes from your take"></div>
+      <div class="hum-strip" id="humStrip" role="list" tabindex="0" aria-label="Notes from your take, scrollable"></div>
       <div class="hum-none" id="humNone" hidden>
-        <p class="body-4">No notes found in that take.</p>
-        <p class="sub">Hum a little louder or closer to the microphone, on "la" or "da", and try again.</p>
+        <p class="body-4" id="humNoneT">No notes found in that take.</p>
+        <p class="sub" id="humNoneS">Hum a little louder or closer to the microphone, on "la" or "da", and try again.</p>
+      </div>
+      <div class="hum-none" id="humAsk" hidden role="group" aria-labelledby="humAskT">
+        <p class="body-4" id="humAskT">The sheet in Write has changes that are not saved.</p>
+        <p class="sub">Open your hummed melody there instead? The sheet you have now will be replaced.</p>
+        <div class="hum-pvc"><button class="btn" id="humAskYes">Open my hummed melody</button><button class="btn ghost" id="humAskNo">Keep my sheet</button></div>
       </div>
       <div class="hum-pvc" id="humPvC">
         <button class="btn ghost" id="humPlay"><svg class="ic" aria-hidden="true"><use href="#i-play"/></svg><span>Play</span></button>
@@ -2611,6 +2616,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = KTabLayout
                                         re-quantises a take's cached segs with it (Simpler rhythm, Snap to key).
    downsample(pcm, sr, to) -> {pcm, sr} windowed-sinc low-pass and resample to `to` Hz (16000); sample n stays at
                                         time n / to. A take already at or below `to` is returned as it is.
+   downsampleLen(n, sr, to), downsampleRange(pcm, sr, to, out, i0, i1) -> the same in slices: fills out[i0 .. i1-1].
    framesRange(pcm, sr, k0, k1, o) -> the frames k0 .. k1-1 of pitchFrames(pcm, sr, o), computed from that slice only
                                         (for analysing a long take in pieces without blocking); frameCount(n, sr, o).
    analyze(pcm, sr, opts) -> {mel, bpm, startBeat, octave, segs}
@@ -2684,12 +2690,20 @@ function framesRange(pcm, sr, k0, k1, o) {
   return out;
 }
 
+function downsampleLen(n, sr, to) { to = to || 16000; return sr > to ? Math.floor(n / (sr / to)) : n; }
 function downsample(pcm, sr, to) {
   to = to || 16000;
   if (!(sr > to)) return { pcm, sr };
-  const r = sr / to, n = Math.floor(pcm.length / r), out = new Float32Array(n);
-  const H = Math.ceil(8 * r), fc = 0.92 / r; // cut-off a little under the new Nyquist, in cycles per input sample * 2
-  for (let i = 0; i < n; i++) {
+  const out = new Float32Array(downsampleLen(pcm.length, sr, to));
+  return { pcm: downsampleRange(pcm, sr, to, out, 0, out.length), sr: to };
+}
+/* output samples i0 .. i1-1 of downsample(pcm, sr, to), written into out (length downsampleLen): the same numbers as
+   one pass, so a long take can be resampled in short slices without blocking */
+function downsampleRange(pcm, sr, to, out, i0, i1) {
+  to = to || 16000;
+  const r = sr / to, H = Math.ceil(8 * r), fc = 0.92 / r; // cut-off a little under the new Nyquist, in cycles per input sample * 2
+  i0 = Math.max(0, i0); i1 = Math.min(out.length, i1);
+  for (let i = i0; i < i1; i++) {
     const c = i * r, j0 = Math.max(0, Math.ceil(c - H)), j1 = Math.min(pcm.length - 1, Math.floor(c + H));
     let acc = 0, wsum = 0;
     for (let j = j0; j <= j1; j++) {
@@ -2699,7 +2713,7 @@ function downsample(pcm, sr, to) {
     }
     out[i] = wsum ? acc / wsum : 0;
   }
-  return { pcm: out, sr: to };
+  return out;
 }
 
 const median = a => { if (!a.length) return NaN; const s = a.slice().sort((x, y) => x - y), n = s.length; return n % 2 ? s[n >> 1] : (s[n / 2 - 1] + s[n / 2]) / 2; };
@@ -2915,7 +2929,7 @@ function analyze(pcm, sr, o) {
   return { mel, bpm: o.bpm || 120, startBeat: g.startBeat, octave, segs };
 }
 
-const KHum = { tapTempo, pitchFrames, framesRange, frameCount, downsample, segment, quantize, grid, chooseOctave, analyze };
+const KHum = { tapTempo, pitchFrames, framesRange, frameCount, downsample, downsampleLen, downsampleRange, segment, quantize, grid, chooseOctave, analyze };
 if (typeof module !== 'undefined' && module.exports) module.exports = KHum; else root.KHum = KHum;
 })(typeof self !== 'undefined' ? self : this);
 
@@ -7326,51 +7340,61 @@ async function humStop(){
    Octave / Simpler rhythm / Snap to key only re-quantise them (KHum.grid).
    HUM.pv = {segs, simple, snap, oct (semitones on top of the sung pitch), raw (mel as sung), mel (shown, kept),
              startBeat (grid beat of the first note), play (while ▶ runs)} ---- */
-let humWorker=null;
-function humWorkerStop(){if(humWorker){try{humWorker.terminate()}catch(e){}humWorker=null}}
+let humWorker=null,humWorkerUrl=null;
+function humWorkerStop(){
+  if(humWorker){try{humWorker.terminate()}catch(e){}humWorker=null}
+  if(humWorkerUrl){try{URL.revokeObjectURL(humWorkerUrl)}catch(e){}humWorkerUrl=null}
+}
 const humYield=()=>new Promise(r=>setTimeout(r,0));
+/* no Worker (blocked, failed, too slow): the same work on this thread in slices of ~12 ms, resampling first */
 async function humSegsSliced(take,tok){
+  const step=async(n,by,fn)=>{for(let k=0;k<n;){if(tok!==HUM.job)return false;const t=performance.now();
+    while(k<n&&performance.now()-t<12){fn(k,Math.min(n,k+by));k+=by}await humYield()}return tok===HUM.job};
   await humYield();
-  const d=KHum.downsample(take.pcm,take.sr,16000);
-  await humYield();
-  const total=KHum.frameCount(d.pcm.length,d.sr),frames=[];
-  for(let k=0;k<total;){
-    if(tok!==HUM.job)return null;
-    const t=performance.now();
-    while(k<total&&performance.now()-t<12){const f=KHum.framesRange(d.pcm,d.sr,k,k+8);for(const x of f)frames.push(x);k+=8}
-    await humYield();
-  }
+  let pcm=take.pcm,sr=take.sr;
+  if(sr>16000){const out=new Float32Array(KHum.downsampleLen(pcm.length,sr,16000)),src=pcm,r=sr;
+    if(!await step(out.length,256,(a,b)=>KHum.downsampleRange(src,r,16000,out,a,b)))return null;pcm=out;sr=16000}
+  const total=KHum.frameCount(pcm.length,sr),frames=[];
+  if(!await step(total,4,(a,b)=>{for(const x of KHum.framesRange(pcm,sr,a,b))frames.push(x)}))return null;
   return tok===HUM.job?KHum.segment(frames):null;
 }
+const HUM_WORKER_MS=20000; // a Worker that has not answered by then is dropped for the sliced path
 function humSegs(take,tok){
   return new Promise((res,rej)=>{
-    let w=null,url=null,done=false;
-    const clean=()=>{if(url){URL.revokeObjectURL(url);url=null}if(w&&humWorker===w)humWorkerStop()};
-    const slow=()=>{if(done)return;done=true;clean();humSegsSliced(take,tok).then(res,rej)};
+    let w=null,done=false,dog=0;
+    const clean=()=>{clearTimeout(dog);if(w&&humWorker===w)humWorkerStop()};
+    const slow=why=>{if(done)return;done=true;clean();if(why)console.warn('Hum: worker '+why+', analysing on the page');humSegsSliced(take,tok).then(res,rej)};
     if(!window.Worker||window.__humNoWorker){slow();return}
     try{
       const src=$('khum').textContent+'\nself.onmessage=function(e){var d=KHum.downsample(e.data.pcm,e.data.sr,16000);self.postMessage({segs:KHum.segment(KHum.pitchFrames(d.pcm,d.sr))})};';
-      url=URL.createObjectURL(new Blob([src],{type:'text/javascript'}));
-      humWorkerStop();w=humWorker=new Worker(url);
+      humWorkerStop();
+      humWorkerUrl=URL.createObjectURL(new Blob([src],{type:'text/javascript'}));
+      w=humWorker=new Worker(humWorkerUrl);
       w.onmessage=e=>{if(done)return;done=true;clean();res(e.data&&e.data.segs||[])};
-      w.onerror=e=>{if(e&&e.preventDefault)e.preventDefault();slow()};
+      w.onmessageerror=()=>slow('message error');
+      w.onerror=e=>{if(e&&e.preventDefault)e.preventDefault();slow('error'+(e&&e.message?': '+e.message:''))};
+      dog=setTimeout(()=>slow('timed out'),window.__humWorkerMs||HUM_WORKER_MS);
       w.postMessage({pcm:take.pcm,sr:take.sr});
-    }catch(e){slow()}
+    }catch(e){slow(String(e))}
   });
 }
 function humAnalyze(){
   const take=HUM.take,tok=++HUM.job;
-  HUM.pv=null;HUM.phase='work';humRender();humStrip();
+  HUM.pv=null;HUM.ask=false;HUM.phase='work';humRender();humStrip();
   humMsg('Finding the notes in your take…');
+  try{$('humCancel').focus({preventScroll:true})}catch(e){}
   try{loadSamples()}catch(e){}
-  const show=segs=>{
+  const show=(segs,failed)=>{
     if(tok!==HUM.job||!HUM.open||HUM.take!==take)return;
-    HUM.pv={segs:segs||[],simple:false,snap:false,oct:0,raw:[],mel:[],startBeat:0,play:null};
-    humQuant(true);HUM.phase='done';
+    try{
+      HUM.pv={segs:segs||[],simple:false,snap:false,oct:0,raw:[],mel:[],startBeat:0,play:null};
+      humQuant(true);
+    }catch(e){console.error('Hum: turning the take into notes failed',e);HUM.pv={segs:[],simple:false,snap:false,oct:0,raw:[],mel:[],startBeat:0,play:null};failed=true}
+    HUM.phase='done';HUM.failed=!!failed;
     humRender();humStrip();humPvMsg();humDraw(HUM.rest);
     try{(HUM.pv.mel.length?$('humKeep'):$('humRedo')).focus({preventScroll:true})}catch(e){}
   };
-  humSegs(take,tok).then(show,()=>show([]));
+  humSegs(take,tok).then(s=>show(s),e=>{console.error('Hum: analysing the take failed',e);show([],true)});
 }
 function humQuant(first){
   const pv=HUM.pv,t=HUM.take;
@@ -7382,7 +7406,7 @@ function humQuant(first){
   pv.mel=humShift(g.mel,pv.oct);
 }
 function humPvMsg(){const n=HUM.pv?HUM.pv.mel.length:0;
-  humMsg(!n?'':`${n} ${n===1?'note':'notes'} found. Play them back, then keep them or try again.`)}
+  humMsg(HUM.failed?'Something went wrong while finding the notes.':!n?'':`${n} ${n===1?'note':'notes'} found. Play them back, then keep them or try again.`)}
 function humStrip(){
   const el=$('humStrip'),pv=HUM.pv;
   if(HUM.phase==='work'||!pv){el.setAttribute('aria-busy','true');el.innerHTML=Array(10).fill('<span class="skel hum-sk"></span>').join('');return}
@@ -7441,13 +7465,13 @@ function humToggle(k){
 function humRedo(){
   if(!humPv())return;
   HUM.job++;humWorkerStop();humPvStop();
-  HUM.pv=null;HUM.take=null;HUM.frames=[];HUM.rest=null;HUM.phase='idle';
+  HUM.pv=null;HUM.ask=false;HUM.take=null;HUM.frames=[];HUM.rest=null;HUM.phase='idle';
   humMsg('Ready for another take. Press Record.');humRender();humDraw();
   try{$('humRec').focus({preventScroll:true})}catch(e){}
 }
 /* Keep. From Import: a new song on the sheet (unsaved draft). From Write: over the sheet from the cursor, like a
    paste: one undo step, the sheet's tempo and time signature stay, the new notes end up selected */
-function humKeep(){
+function humKeep(force){
   const pv=HUM.pv,t=HUM.take;if(HUM.phase!=='done'||!pv||!pv.mel.length||!t)return;
   const mel=pv.mel,n=mel.length,cant=()=>humMsg("These notes can't be written on the sheet as they are. Turn on Simpler rhythm, or try again.");
   if(HUM.from==='write'&&wr.score){
@@ -7461,12 +7485,12 @@ function humKeep(){
     return;
   }
   let s;try{s=humSong(KScore,mel,{ts:t.ts,tempo:t.bpm,startBeat:pv.startBeat})}catch(e){cant();return}
-  humClose();setView('write');
-  const go=()=>{wrLoad(s,{title:'Hummed melody',dirty:true});wrKeyHint(s.bars[0].key)};
-  if(wr.dirty&&wr.score&&!wrIsEmpty(wr.score))
-    wrAsk('The sheet has changes that are not saved. Open your hummed melody instead?',null,[{t:'Open it',fn:go},{t:'Keep my sheet',ghost:true}]);
-  else go();
+  // unsaved work on the sheet: ask here first, with the take still open; nothing closes until the user says so
+  if(force!==true&&wr.dirty&&wr.score&&!wrIsEmpty(wr.score)){humPvStop();HUM.ask=true;humRender();try{$('humAskYes').focus({preventScroll:true})}catch(e){}return}
+  HUM.ask=false;humClose();setView('write');
+  wrLoad(s,{title:'Hummed melody',dirty:true});wrKeyHint(s.bars[0].key);
 }
+function humAskNo(){HUM.ask=false;humRender();try{$('humKeep').focus({preventScroll:true})}catch(e){}}
 /* ---- Practice: the count-in and the beat, no microphone, until Stop ---- */
 function humPractice(){
   if(HUM.phase==='practice'){humHalt();humMsg('');return}
@@ -7598,7 +7622,9 @@ function humRender(){
   const pvOn=humPv(),pv=HUM.pv,has=p==='done'&&!!pv&&pv.mel.length>0,none=p==='done'&&!has;
   $('humPv').hidden=!pvOn;
   if(pvOn){
-    $('humStrip').hidden=none;$('humNone').hidden=!none;$('humPvC').hidden=none;
+    $('humStrip').hidden=none;$('humNone').hidden=!none;
+    $('humNoneT').textContent=HUM.failed?'Those notes could not be worked out.':'No notes found in that take.';
+    $('humNoneS').textContent=HUM.failed?'Press Redo and hum it again. If it keeps happening, upload a recording instead.':'Hum a little louder or closer to the microphone, on "la" or "da", and try again.';$('humPvC').hidden=none;
     ['humPlay','humOctDn','humOctUp','humSimple','humSnap'].forEach(id=>$(id).disabled=!has);
     const playing=!!(pv&&pv.play);icoText($('humPlay'),playing?'stop':'play',playing?'Stop':'Play');
     if(has){const ps=pv.raw.map(e=>e[0][0]),k=pv.oct/12;
@@ -7606,7 +7632,8 @@ function humRender(){
       $('humOctV').textContent=k===0?'as sung':(k>0?'+':'−')+Math.abs(k)+(Math.abs(k)===1?' octave':' octaves')}
     else $('humOctV').textContent='';
     $('humSimple').setAttribute('aria-pressed',String(!!(pv&&pv.simple)));$('humSnap').setAttribute('aria-pressed',String(!!(pv&&pv.snap)));
-    const k=$('humKeep');k.hidden=none;k.disabled=!has;k.textContent=HUM.from==='write'?'Keep: add to the sheet':'Keep: open in Write';
+    $('humAsk').hidden=!(has&&HUM.ask);if(HUM.ask&&has)$('humPvC').hidden=true;
+    const k=$('humKeep');k.hidden=none||!!HUM.ask;k.disabled=!has;k.textContent=HUM.from==='write'?'Keep: add to the sheet':'Keep: open in Write';
     $('humRedo').classList.toggle('ghost',!none);
     $('humCv').setAttribute('aria-label',has?'Your pitch line with the notes found under it':'Live pitch line over the beat grid');
   }
@@ -7618,7 +7645,7 @@ function humOpen(o={}){
   HUM.open=true;HUM.from=o.from==='write'?'write':'import';
   if(o.ts&&o.ts.length===2)HUM.ts=[o.ts[0],o.ts[1]];HUM.tsLocked=o.tsLocked!=null?!!o.tsLocked:HUM.from==='write';
   if(o.bpm)HUM.bpm=Math.max(30,Math.min(240,Math.round(o.bpm)));
-  HUM.job++;HUM.phase='idle';HUM.frames=[];HUM.take=null;HUM.pv=null;HUM.rest=null;HUM.tapTimes=[];if(o.range)HUM.range=o.range;
+  HUM.job++;HUM.phase='idle';HUM.frames=[];HUM.take=null;HUM.pv=null;HUM.ask=false;HUM.rest=null;HUM.tapTimes=[];if(o.range)HUM.range=o.range;
   HUM.ret=document.activeElement;
   $('humTtl').textContent=HUM.from==='write'?'Hum here':'Hum a song';
   $('humSub').textContent=HUM.from==='write'?'Hum a phrase and it goes into the sheet at the cursor. Press Record, wait for the count-in, and hum along with the beat.':'Set the tempo, press Record, wait for the count-in and hum along with the beat.';
@@ -7642,7 +7669,7 @@ $('humRec').onclick=()=>{const p=HUM.phase;if(p==='count'||p==='rec')humStop();e
 $('humPrac').onclick=humPractice;
 $('humPlay').onclick=humPlay;$('humOctDn').onclick=()=>humOctave(-12);$('humOctUp').onclick=()=>humOctave(12);
 $('humSimple').onclick=()=>humToggle('simple');$('humSnap').onclick=()=>humToggle('snap');
-$('humKeep').onclick=humKeep;$('humRedo').onclick=humRedo;$('humCancel').onclick=humClose;
+$('humKeep').onclick=()=>humKeep();$('humAskYes').onclick=()=>humKeep(true);$('humAskNo').onclick=humAskNo;$('humRedo').onclick=humRedo;$('humCancel').onclick=humClose;
 $('humUpload').onclick=humUpload;
 $('humWin').addEventListener('pointerdown',()=>{if(ctx)humWake(ctx)},true);
 $('humSlower').onclick=()=>humSetBpm(HUM.bpm-1);$('humFaster').onclick=()=>humSetBpm(HUM.bpm+1);
