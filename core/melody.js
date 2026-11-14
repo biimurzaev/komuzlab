@@ -5,7 +5,7 @@
 // strings 1..3: 1 = farthest from face, 3 = nearest. Window w = semitone under the index finger (frets w..w+3).
 const POSNAME={1:'0.5',2:'1',3:'1.5',4:'2',5:'3',7:'4',9:'5'};
 const NAMEPOS={'0.5':1,'1':2,'1.5':3,'2':4,'3':5,'4':7,'5':9};
-const MAXW=9;          // position 5: never higher ("above that it's a bird chirp, not music")
+const MAXW=11;         // window 11 = frets 11–14 above the open string: the user reaches 8–9 steps past the first-position pinky (13, 14 squeezed); above position 5 costs more
 const S3_COST=4;     // string 3 is the hardest to play: worth a position change to avoid
 const SUP={1:'¹',2:'²',3:'³'};
 const posTag=w=>POSNAME[w]||('+'+w);
@@ -55,7 +55,7 @@ function finger(events,t,opts){
   const mel=events.map(e=>Math.max(...e.ps));
   const opt=mel.map(m=>{const o=[];for(let s=1;s<=3;s++){const off=m-t[s];if(off===0)o.push({s,off:0});else if(off>=1&&off<=maxW+3)o.push({s,off})}return o});
   if(opt.some(o=>!o.length))return {cost:INF,toks:null};
-  const high=w=>(w>5?0.8:0)+(w>7?1.5:0);
+  const high=w=>(w>5?0.8:0)+(w>7?1.5:0)+(w>9?3:0)+(w>10?3:0); // windows 10–11 only when nothing lower fits
   let prev=W.map(w=>({c:Math.abs(w-2)*0.15+(POSNAME[w]?0:0.4),bk:null}));const trail=[];
   for(let i=0;i<n;i++){
     const cur=W.map(()=>({c:INF,bk:null,op:null}));

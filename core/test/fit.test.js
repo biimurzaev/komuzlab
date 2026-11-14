@@ -7,7 +7,7 @@ test('a tune only reachable an octave down moves as a whole',()=>{const m=mel([7
 test('user octave that does not fit: no tab, reason octave',()=>{const r=K.fitMelody(mel([74,76,86]),DAD,{oct:1});assert.equal(r.toks,null);assert.equal(r.reason,'octave')});
 test('30 half-steps fits nowhere: reason range',()=>{const r=K.fitMelody(mel([50,80]),DAD,{});assert.equal(r.toks,null);assert.equal(r.reason,'range')});
 test('a low tune stays in low positions (window <= 5)',()=>{const r=K.fitMelody(mel([50,52,54,55,57,59,61,62]),DAD,{});assert.ok(r.toks.filter(k=>k.pos!=null).every(k=>k.pos<=5))});
-test('never above position 5 (window 9)',()=>{const r=K.fitMelody(mel([57,60,64,66,69]),DAD,{});assert.ok(r.toks.filter(k=>K.isNote(k)).every(k=>k.w<=9))});
+test('stays at position 5 or below when the melody fits there',()=>{const r=K.fitMelody(mel([57,60,64,66,69]),DAD,{});assert.ok(r.toks.filter(k=>K.isNote(k)).every(k=>k.w<=9))});
 test('chords together: top note kept, no string twice',()=>{const r=K.fitMelody([[[62,66,69],1,null,false]],DAD,{chordMode:'together',oct:-1});const n=r.toks.find(K.isNote);
   const all=[n,...(n.extra||[])];assert.ok(all.length>=2,'got '+all.length);assert.equal(new Set(all.map(x=>x.s)).size,all.length);assert.equal(Math.max(...all.map(x=>K.pitchOf(DAD,x,n.w))),57)});
 test('melody only: chords reduced to the top note',()=>{const r=K.fitMelody([[[62,66,69],1,null,false]],DAD,{chordMode:'melody',oct:-1});assert.equal(r.toks.find(K.isNote).extra,undefined)});
@@ -17,3 +17,8 @@ test('string 3 avoided when strings 1 and 2 can play it',()=>{const r=K.fitMelod
 test('re-tuning keeps every pitch or moves the whole tune by octaves',()=>{const m=mel([64,66,67,69,71,72]);const a=K.fitMelody(m,DAD,{}),b=K.fitMelody(m,EAE,{});assert.ok(a.toks&&b.toks);
   const sa=sounding(a,DAD),sb=sounding(b,EAE);const d=sb.map((p,i)=>p-sa[i]);assert.ok(d.every(x=>x===d[0]&&x%12===0),JSON.stringify(d))});
 test('melFromTab keeps sounding pitches',()=>{assert.deepEqual(K.melFromTab('[0.5] 1¹ 0²',DAD),[[[51],1,null,false],[[57],1,null,false]])});
+
+test('reaches 13 and 14 frets above the open string when needed, never more',()=>{const t={1:50,2:57,3:50};
+  const r13=K.fitMelody(mel([57,62,66,70]),t,{oct:0});assert.ok(r13.toks);assert.ok(Math.max(...r13.toks.filter(K.isNote).map(k=>k.w))<=11);
+  const r14=K.fitMelody(mel([57,62,66,71]),t,{oct:0});assert.ok(r14.toks);
+  const r15=K.fitMelody(mel([57,62,66,72]),t,{oct:0});assert.equal(r15.toks,null)});
