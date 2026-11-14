@@ -3985,6 +3985,8 @@ function bestProgression(chs,t,pins){
   const picks=[];let k=bi;for(let i=cand.length-1;i>=0;i--){picks.unshift(cand[i][k]);k=trail[i][k].bk}
   return {cost:prev[bi].c,picks};
 }
+/* the outer strings can go up to Do too, but it is not recommended: suggestions avoid it unless nothing else works */
+const outerHigh=t=>(Math.max(t[1],t[3])>58?8*(Math.max(t[1],t[3])-58):0);
 let _allT=null;function allTunings(){if(_allT)return _allT;const out=[];for(let m=LO;m<=HI;m++)for(let a=LO;a<=m;a++)for(let c=LO;c<=m;c++)out.push({1:a,2:m,3:c});return _allT=out}
 function dist(a,b){return Math.abs(a[1]-b[1])+Math.abs(a[2]-b[2])+Math.abs(a[3]-b[3])}
 function renderSuggestions(el,list,onPick){
@@ -4451,7 +4453,7 @@ function fitSong(sg,t,opts={}){
 }
 function recommendFor(sg,opts={}){
   const s2=sg.n.length>120?{...sg,n:sg.n.slice(0,120)}:sg;
-  const pass=(filter)=>{const out=[];allTunings().filter(filter).forEach(t=>{const f=fitSong(s2,t,opts);if(!f)return;out.push({sc:f.sc+dist(t,tuning)*0.25,t,f})});return out.sort((x,y)=>x.sc-y.sc)};
+  const pass=(filter)=>{const out=[];allTunings().filter(filter).forEach(t=>{const f=fitSong(s2,t,opts);if(!f)return;out.push({sc:f.sc+dist(t,tuning)*0.25+outerHigh(t),t,f})});return out.sort((x,y)=>x.sc-y.sc)};
   let list=pass(t=>dist(t,tuning)<=(sg.n.length>120?5:7));
   if(!list.length)list=pass(t=>dist(t,tuning)<=12);
   let high=false;
