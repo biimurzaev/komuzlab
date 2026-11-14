@@ -756,7 +756,7 @@ body.on-launch .topbar,body.on-launch .skip{display:none}
         <div class="seg" id="vwSize"><button data-v="s" aria-label="Small">S</button><button data-v="m" aria-label="Medium">M</button><button data-v="l" aria-label="Large">L</button></div>
         <label class="opt"><input type="checkbox" id="vwNames"><span>Note names under the tab</span></label>
         <label class="opt"><input type="checkbox" id="vwSheet"><span>Sheet music above the tab</span></label>
-        <label class="opt"><input type="checkbox" id="vwDots" checked><span>Show neck dots</span></label>
+        
       </div>
     </div>
     <div id="sheetView" hidden style="display:flex;flex-direction:column;gap:12px">
@@ -770,7 +770,7 @@ body.on-launch .topbar,body.on-launch .skip{display:none}
       <p class="msg" id="dlMsg"></p>
     </div>
     <div class="legend" id="tabLegend" aria-hidden="true">
-      <span><i style="background:var(--f1)">1</i>index</span><span><i style="background:var(--f2)">2</i>middle</span><span><i style="background:var(--f3)">3</i>ring</span><span><i style="background:var(--f4)">4</i>pinkie</span><span><i class="open">0</i>open</span><span class="lg-dot"><i class="dot"></i>on a dot</span>
+      <span><i style="background:var(--f1)">1</i>index</span><span><i style="background:var(--f2)">2</i>middle</span><span><i style="background:var(--f3)">3</i>ring</span><span><i style="background:var(--f4)">4</i>pinkie</span><span><i class="open">0</i>open</span>
     </div>
     <div id="staff" class="staff"></div>
     <p class="msg">Tap the play button beside a line to start from that line. Loop line repeats one line; Line by line plays each line a few times, then moves on by itself.</p>
@@ -3734,6 +3734,8 @@ let MELW=6;
 
 const HOVER=matchMedia('(hover: hover) and (pointer: fine)').matches;
 const KLAB={1:'QWERTYUIOP[]'.split(''),2:"ASDFGHJKL;'".split(''),3:['\\','Z','X','C','V','B','N','M',',','.','/']};
+/* numpad labels on the neck for +11..+13 (string 1 keeps ] at +11) */
+KLAB[1][12]='n8';KLAB[1][13]='n9';KLAB[2][11]='n4';KLAB[2][12]='n5';KLAB[2][13]='n6';KLAB[3][11]='n1';KLAB[3][12]='n2';KLAB[3][13]='n3';
 const LO=44,HI=59; // A♭2 (≈104 Hz) to B3 (≈247 Hz): Si is the safe maximum (a string snapped at Do)
 let tuning={1:52,2:57,3:50};
 function normT(t){if(!t)return t;t={...t};while(Math.max(t[1],t[2],t[3])>HI&&Math.min(t[1],t[2],t[3])-12>=LO-2){t[1]-=12;t[2]-=12;t[3]-=12}return t}
@@ -4248,7 +4250,7 @@ function setViewOpt(p){viewOpt={...viewOpt,...p};lsSet('komuz-view',viewOpt);syn
 function syncViewPop(){
   $('vwPer').querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.v===String(viewOpt.per))));
   $('vwSize').querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.v===viewOpt.size)));
-  $('vwNames').checked=!!viewOpt.names;$('vwSheet').checked=!!viewOpt.sheet;$('vwDots').checked=viewOpt.dots!==false;
+  $('vwNames').checked=!!viewOpt.names;$('vwSheet').checked=!!viewOpt.sheet;
 }
 function viewPopOpen(on){$('viewPop').hidden=!on;$('viewBtn').setAttribute('aria-expanded',String(on));if(on)syncViewPop()}
 $('viewBtn').onclick=e=>{e.stopPropagation();viewPopOpen($('viewPop').hidden)};
@@ -4256,7 +4258,7 @@ $('vwPer').querySelectorAll('button').forEach(b=>b.onclick=()=>setViewOpt({per:b
 $('vwSize').querySelectorAll('button').forEach(b=>b.onclick=()=>setViewOpt({size:b.dataset.v}));
 $('vwNames').onchange=()=>setViewOpt({names:$('vwNames').checked});
 $('vwSheet').onchange=()=>setViewOpt({sheet:$('vwSheet').checked});
-$('vwDots').onchange=()=>setViewOpt({dots:$('vwDots').checked});
+
 document.addEventListener('click',e=>{if(!$('viewPop').hidden&&!e.target.closest('#viewPop,#viewBtn'))viewPopOpen(false)});
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('viewPop').hidden){e.preventDefault();viewPopOpen(false);$('viewBtn').focus()}});
 /* the tab box's width: re-lay the bars when it changes (debounced) */
@@ -4314,7 +4316,6 @@ function renderStaff(){
         if(ex.length){const ys=all.map(a=>lineY(a.s));h+=`<line x1="${x}" y1="${Math.min(...ys)}" x2="${x}" y2="${Math.max(...ys)}" stroke="var(--muted)" stroke-width="2.5" stroke-linecap="round"/>`}
         ex.forEach(a=>{const yy=lineY(a.s),cc=a.f?`var(--f${a.f})`:'var(--surface)';h+=`<circle cx="${x}" cy="${yy}" r="${R}" fill="${cc}" ${a.f?'':'stroke="var(--muted)" stroke-width="1.5"'}/><text x="${x}" y="${yy+FS/3}" text-anchor="middle" font-size="${FS}" font-weight="600" fill="${a.f?'var(--fx)':'var(--fg)'}" pointer-events="none">${a.f}</text>`});
         h+=`<g class="nt" data-i="${e.ni}" style="cursor:pointer"><circle class="c" cx="${x}" cy="${y}" r="${R}" fill="${col}" ${n.f?'':'stroke="var(--muted)" stroke-width="1.5"'}/><text x="${x}" y="${y+FS/3}" text-anchor="middle" font-size="${FS}" font-weight="600" fill="${n.f?'var(--fx)':'var(--fg)'}" pointer-events="none">${n.f}</text></g>`;
-        if(dots&&n.w!=null)all.forEach(a=>{if(a.f&&onDot(n.w+a.f-1))h+=`<circle class="ndot" cx="${x}" cy="${lineY(a.s)+R+3.2}" r="1.9" fill="var(--muted)" pointer-events="none"/>`});
         if(names)h+=`<text class="nn" x="${x}" y="${lineY(3)+28}" text-anchor="middle" font-size="9.5">${so(n.m)}${oct(n.m)}</text>`;
       }
       if(sheet){ // noteheads on the same grid: written an octave up, flats, no beams
@@ -4784,6 +4785,8 @@ const KROWS={1:['KeyQ','KeyW','KeyE','KeyR','KeyT','KeyY','KeyU','KeyI','KeyO','
  2:['KeyA','KeyS','KeyD','KeyF','KeyG','KeyH','KeyJ','KeyK','KeyL','Semicolon','Quote'],
  3:['IntlBackslash','KeyZ','KeyX','KeyC','KeyV','KeyB','KeyN','KeyM','Comma','Period','Slash']};
 const KMAP={};Object.entries(KROWS).forEach(([st,arr])=>arr.forEach((c,o)=>KMAP[c]={s:Number(st),o}));
+/* numpad reaches the top of the neck: 7 8 9 = string 1, 4 5 6 = string 2, 1 2 3 = string 3, each at +11 +12 +13 */
+[[1,[7,8,9]],[2,[4,5,6]],[3,[1,2,3]]].forEach(([st,ks])=>ks.forEach((d,i)=>{KMAP['Numpad'+d]={s:st,o:11+i}}));
 KMAP.Backslash={s:3,o:0}; // keyboards without the extra key next to Z
 const kb={on:false,offs:{1:0,2:0,3:0},note:''};
 const CQ=[['',[0,4,7]],['m',[0,3,7]],['7',[0,4,7,10]],['m7',[0,3,7,10]],['maj7',[0,4,7,11]],['sus4',[0,5,7]],['sus2',[0,2,7]],['dim',[0,3,6]],['aug',[0,4,8]],['6',[0,4,7,9]],['m6',[0,3,7,9]],['add9',[0,2,4,7]],['5',[0,7]]];
@@ -4800,7 +4803,7 @@ function kbWindow(){const p=[1,2,3].map(st=>kb.offs[st]).filter(o=>o>0);if(!p.le
   for(let w=lo;w>=Math.max(1,hi-3);w--)if(POSNAME[w])return w;return lo}
 function renderKb(){
   const bar=$('kbBar');if(!HOVER&&!kb.on){bar.hidden=true;return}bar.hidden=false;
-  if(!kb.on){bar.innerHTML=`<span class="msg">Play from your keyboard: <kbd>Q</kbd> row = string 1, <kbd>A</kbd> row = string 2, <kbd>\\</kbd> row = string 3. Each key to the right is one half step higher. Keys stay held, so you can build a chord string by string. Hold a key and press another on the same row to slide.</span>`;return}
+  if(!kb.on){bar.innerHTML=`<span class="msg">Play from your keyboard: <kbd>Q</kbd> row = string 1, <kbd>A</kbd> row = string 2, <kbd>\\</kbd> row = string 3. Each key to the right is one half step higher. Keys stay held, so you can build a chord string by string. Hold a key and press another on the same row to slide. The numpad reaches +11 to +13: 7 8 9 for string 1, 4 5 6 for string 2, 1 2 3 for string 3.</span>`;return}
   const ms=[3,2,1].map(st=>tuning[st]+kb.offs[st]),name=chordName(ms),w=kbWindow();
   const fing=st=>kb.offs[st]===0?0:(w>0?kb.offs[st]-w+1:null);
   const tab=(w>0?`<span class="pos">[${posTag(w)}]</span>`:w===-1?'<span class="pos">too wide</span>':'<span class="pos">open</span>')+' '+[3,2,1].map(st=>(fing(st)??'•')+'<sup>'+st+'</sup>').join(' ');
