@@ -6,6 +6,8 @@
 const POSNAME={1:'0.5',2:'1',3:'1.5',4:'2',5:'3',7:'4',9:'5'};
 const NAMEPOS={'0.5':1,'1':2,'1.5':3,'2':4,'3':5,'4':7,'5':9};
 const MAXW=11;         // window 11 = frets 11–14 above the open string: the user reaches 8–9 steps past the first-position pinky (13, 14 squeezed); above position 5 costs more
+const NECK_DOTS=[2,4,5,7,9,13]; // painted dots on the fingerboard, semitones above the open string (same on all three strings)
+const onDot=off=>NECK_DOTS.includes(off);
 const S3_COST=4;     // string 3 is the hardest to play: worth a position change to avoid
 const SUP={1:'¹',2:'²',3:'³'};
 const posTag=w=>POSNAME[w]||('+'+w);
@@ -125,6 +127,6 @@ function melFromTab(tab,t){
     out.push([ps,k.d,sec,!!k.sl]);sec=null}
   return out;
 }
-const KCore={POSNAME,NAMEPOS,MAXW,S3_COST,posTag,isNote,durSuf,sufDur,parseTab,tokText,pitchOf,finger,fitMelody,melFromTab};
+const KCore={POSNAME,NAMEPOS,MAXW,NECK_DOTS,onDot,S3_COST,posTag,isNote,durSuf,sufDur,parseTab,tokText,pitchOf,finger,fitMelody,melFromTab};
 if(typeof module!=='undefined'&&module.exports)module.exports=KCore;else root.KCore=KCore;
 })(typeof self!=='undefined'?self:this);

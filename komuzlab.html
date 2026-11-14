@@ -258,6 +258,8 @@ kbd{font-family:var(--mono);border:1px solid var(--line-strong);border-radius:va
 .legend{display:flex;flex-wrap:wrap;gap:var(--space-75) var(--space-100);color:var(--muted)}
 .legend span{display:flex;align-items:center;gap:var(--space-50)}
 .legend i{font-style:normal;width:20px;height:20px;border-radius:var(--radius-full);display:inline-grid;place-items:center;color:var(--fx)}
+.legend i.dot{background:none;position:relative}.legend i.dot::after{content:'';position:absolute;left:50%;top:50%;width:5px;height:5px;margin:-2.5px 0 0 -2.5px;border-radius:var(--radius-full);background:var(--muted)}
+.legend span[hidden]{display:none}
 .legend i.open{background:var(--surface);color:var(--ink);box-shadow:inset 0 0 0 1.5px var(--muted)}
 .staff{display:flex;flex-direction:column;gap:var(--space-50)}
 .staff-row{display:flex;align-items:center;gap:var(--space-75);border-radius:var(--radius-lg);padding:var(--space-25) 0;transition:background-color var(--t-color) var(--ease)}
@@ -754,6 +756,7 @@ body.on-launch .topbar,body.on-launch .skip{display:none}
         <div class="seg" id="vwSize"><button data-v="s" aria-label="Small">S</button><button data-v="m" aria-label="Medium">M</button><button data-v="l" aria-label="Large">L</button></div>
         <label class="opt"><input type="checkbox" id="vwNames"><span>Note names under the tab</span></label>
         <label class="opt"><input type="checkbox" id="vwSheet"><span>Sheet music above the tab</span></label>
+        <label class="opt"><input type="checkbox" id="vwDots" checked><span>Show neck dots</span></label>
       </div>
     </div>
     <div id="sheetView" hidden style="display:flex;flex-direction:column;gap:12px">
@@ -767,7 +770,7 @@ body.on-launch .topbar,body.on-launch .skip{display:none}
       <p class="msg" id="dlMsg"></p>
     </div>
     <div class="legend" id="tabLegend" aria-hidden="true">
-      <span><i style="background:var(--f1)">1</i>index</span><span><i style="background:var(--f2)">2</i>middle</span><span><i style="background:var(--f3)">3</i>ring</span><span><i style="background:var(--f4)">4</i>pinkie</span><span><i class="open">0</i>open</span>
+      <span><i style="background:var(--f1)">1</i>index</span><span><i style="background:var(--f2)">2</i>middle</span><span><i style="background:var(--f3)">3</i>ring</span><span><i style="background:var(--f4)">4</i>pinkie</span><span><i class="open">0</i>open</span><span class="lg-dot"><i class="dot"></i>on a dot</span>
     </div>
     <div id="staff" class="staff"></div>
     <p class="msg">Tap the play button beside a line to start from that line. Loop line repeats one line; Line by line plays each line a few times, then moves on by itself.</p>
@@ -949,7 +952,7 @@ body.on-launch .topbar,body.on-launch .skip{display:none}
       <span class="lbl" id="neckLabel">Neck</span>
       <span class="msg" id="neckHint">Tap a note to hear it, drag along a string to slide</span>
     </div>
-    <div class="neck-wrap"><svg class="neck" id="neck" viewBox="0 0 372 132" role="img" aria-label="Komuz neck diagram"></svg></div>
+    <div class="neck-wrap"><svg class="neck" id="neck" viewBox="0 0 424 132" role="img" aria-label="Komuz neck diagram"></svg></div>
     <div id="kbBar" class="kbbar" hidden></div>
   </section>
   </div>
@@ -1580,6 +1583,8 @@ if(typeof module!=='undefined'&&module.exports)module.exports=OMR;else root.OMR=
 const POSNAME={1:'0.5',2:'1',3:'1.5',4:'2',5:'3',7:'4',9:'5'};
 const NAMEPOS={'0.5':1,'1':2,'1.5':3,'2':4,'3':5,'4':7,'5':9};
 const MAXW=11;         // window 11 = frets 11–14 above the open string: the user reaches 8–9 steps past the first-position pinky (13, 14 squeezed); above position 5 costs more
+const NECK_DOTS=[2,4,5,7,9,13]; // painted dots on the fingerboard, semitones above the open string (same on all three strings)
+const onDot=off=>NECK_DOTS.includes(off);
 const S3_COST=4;     // string 3 is the hardest to play: worth a position change to avoid
 const SUP={1:'¹',2:'²',3:'³'};
 const posTag=w=>POSNAME[w]||('+'+w);
@@ -1699,7 +1704,7 @@ function melFromTab(tab,t){
     out.push([ps,k.d,sec,!!k.sl]);sec=null}
   return out;
 }
-const KCore={POSNAME,NAMEPOS,MAXW,S3_COST,posTag,isNote,durSuf,sufDur,parseTab,tokText,pitchOf,finger,fitMelody,melFromTab};
+const KCore={POSNAME,NAMEPOS,MAXW,NECK_DOTS,onDot,S3_COST,posTag,isNote,durSuf,sufDur,parseTab,tokText,pitchOf,finger,fitMelody,melFromTab};
 if(typeof module!=='undefined'&&module.exports)module.exports=KCore;else root.KCore=KCore;
 })(typeof self!=='undefined'?self:this);
 
@@ -3720,7 +3725,8 @@ const PRESETS=[
 ];
 const middleHighest=t=>t[2]>=t[1]&&t[2]>=t[3];
 const S3_COST=1.2; // string 3 is the hardest to play: tabs use it only when strings 1 and 2 can't do it cheaply
-const POSNAME=KCore.POSNAME,NAMEPOS=KCore.NAMEPOS; // 0.5,1,1.5,2,3,4,5 = 1,2,3,4,5,7,9 half-steps
+const POSNAME=KCore.POSNAME,NAMEPOS=KCore.NAMEPOS,NECK_DOTS=KCore.NECK_DOTS,onDot=KCore.onDot,NECK_OFF=14; // neck drawn to +14 (reach of window 11)
+ // 0.5,1,1.5,2,3,4,5 = 1,2,3,4,5,7,9 half-steps
 const posName=w=>POSNAME[w]?({'0.5':'0.5','1':'1st','1.5':'1.5','2':'2nd','3':'3rd','4':'4th','5':'5th'}[POSNAME[w]])+' pos':'window +'+w;
 const posTag=w=>POSNAME[w]||('+'+w);
 const MAXOFF=12, MAXW=9;
@@ -3860,18 +3866,20 @@ $('strumOpen').onclick=()=>strum([tuning[3],tuning[2],tuning[1]]);
 function renderNeck(){
   const svg=$('neck'),L=34,CW=26,top=18,gap=34;
   const rowY=s=>top+(s-1)*gap+12; // string 1 on top
-  let h=`<rect x="${L}" y="${top}" width="${CW*(MAXOFF+1)}" height="${gap*2+24}" rx="8" fill="var(--wood)" opacity=".35"/>`;
+  let h=`<rect x="${L}" y="${top}" width="${CW*(NECK_OFF+1)}" height="${gap*2+24}" rx="8" fill="var(--wood)" opacity=".35"/>`;
   if(neckWindow!=null){h+=`<rect x="${L+neckWindow*CW}" y="${top-4}" width="${CW*4}" height="${gap*2+32}" rx="8" fill="var(--accent)" opacity=".14" stroke="var(--accent)" stroke-opacity=".5"/>`;
     h+=`<text x="${L+neckWindow*CW+CW*2}" y="${top-6}" text-anchor="middle" font-size="9" fill="var(--accent)">${posName(neckWindow)}</text>`}
-  for(let o=0;o<=MAXOFF;o++){
+  // painted dots on the fingerboard, like a real komuz: centred between strings 1-2 and 2-3, same offsets for every string
+  NECK_DOTS.forEach(o=>{const cx=L+o*CW+CW/2;[top+gap/2+12,top+gap*1.5+12].forEach(cy=>{h+=`<circle class="nk-dot" cx="${cx}" cy="${cy}" r="3.2" fill="var(--wood-deep)" opacity=".38" pointer-events="none"/>`})});
+  for(let o=0;o<=NECK_OFF;o++){
     h+=`<text x="${L+o*CW+CW/2}" y="${top+gap*2+38}" text-anchor="middle" font-size="9" fill="var(--muted)">${o===0?'open':'+'+o}</text>`;
     if(o>0)h+=`<line x1="${L+o*CW}" y1="${top+2}" x2="${L+o*CW}" y2="${top+gap*2+22}" stroke="var(--wood-deep)" stroke-opacity=".18" stroke-dasharray="2 3"/>`;
   }
   for(let s=1;s<=3;s++){
     const y=rowY(s);
     h+=`<text x="4" y="${y+4}" font-size="10" fill="var(--muted)">S${s}</text>`;
-    h+=`<line x1="${L}" y1="${y}" x2="${L+CW*(MAXOFF+1)}" y2="${y}" stroke="var(--wood-deep)" stroke-width="${s===2?2:1.4}" opacity=".7"/>`;
-    for(let o=0;o<=MAXOFF;o++){
+    h+=`<line x1="${L}" y1="${y}" x2="${L+CW*(NECK_OFF+1)}" y2="${y}" stroke="var(--wood-deep)" stroke-width="${s===2?2:1.4}" opacity=".7"/>`;
+    for(let o=0;o<=NECK_OFF;o++){
       const m=tuning[s]+o,cx=L+o*CW+CW/2;
       const mk=neckMarks.find(k=>k.s===s&&k.off===o);
       if(mk){h+=`<circle cx="${cx}" cy="${y}" r="11" fill="var(--dot)"/><text x="${cx}" y="${y+4}" text-anchor="middle" font-size="11" font-weight="600" fill="var(--dot-fg)">${mk.f}</text>`;
@@ -3887,7 +3895,7 @@ function renderNeck(){
 const NECK={L:34,CW:26,top:18,gap:34};
 let neckDrag=null;
 function neckCell(ev){const svg=$('neck');const pt=svg.createSVGPoint();pt.x=ev.clientX;pt.y=ev.clientY;const ctm=svg.getScreenCTM();if(!ctm)return null;const p=pt.matrixTransform(ctm.inverse());
-  const o=Math.floor((p.x-NECK.L)/NECK.CW);const s=Math.round((p.y-NECK.top-12)/NECK.gap)+1;return {o:Math.max(0,Math.min(MAXOFF,o)),s,y:p.y,inside:o>=0&&o<=MAXOFF&&s>=1&&s<=3&&Math.abs(p.y-(NECK.top+(s-1)*NECK.gap+12))<17}}
+  const o=Math.floor((p.x-NECK.L)/NECK.CW);const s=Math.round((p.y-NECK.top-12)/NECK.gap)+1;return {o:Math.max(0,Math.min(NECK_OFF,o)),s,y:p.y,inside:o>=0&&o<=NECK_OFF&&s>=1&&s<=3&&Math.abs(p.y-(NECK.top+(s-1)*NECK.gap+12))<17}}
 (function(){const svg=$('neck');
   svg.addEventListener('pointerdown',ev=>{const c=neckCell(ev);if(!c||!c.inside)return;neckDrag={s:c.s,o:c.o,id:ev.pointerId};try{svg.setPointerCapture(ev.pointerId)}catch(e){}pluck(tuning[c.s]+c.o,0,c.s);neckFlash(c.s,c.o)});
   svg.addEventListener('pointermove',ev=>{if(!neckDrag||ev.pointerId!==neckDrag.id)return;const c=neckCell(ev);if(!c||c.o===neckDrag.o)return;neckDrag.o=c.o;glide(tuning[neckDrag.s]+c.o,0,neckDrag.s,0.05);neckFlash(neckDrag.s,c.o)});
@@ -4231,13 +4239,13 @@ function buildStaffNotes(userToks,useUser){
 /* the song's sheet (Write) and time signature, for laying the tab out in bars */
 let songScore=null,songTs=null,songPickup=0,staffToks=null;
 /* View options for the tab (Play screen), per device */
-const VIEW_DEF={per:'auto',size:'m',names:false,sheet:false},VIEW_SCALE={s:.85,m:1,l:1.2};
+const VIEW_DEF={per:'auto',size:'m',names:false,sheet:false,dots:true},VIEW_SCALE={s:.85,m:1,l:1.2};
 let viewOpt=(()=>{const v=lsGet('komuz-view');return {...VIEW_DEF,...(v&&typeof v==='object'?v:{})}})();
 function setViewOpt(p){viewOpt={...viewOpt,...p};lsSet('komuz-view',viewOpt);syncViewPop();renderStaff()}
 function syncViewPop(){
   $('vwPer').querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.v===String(viewOpt.per))));
   $('vwSize').querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.v===viewOpt.size)));
-  $('vwNames').checked=!!viewOpt.names;$('vwSheet').checked=!!viewOpt.sheet;
+  $('vwNames').checked=!!viewOpt.names;$('vwSheet').checked=!!viewOpt.sheet;$('vwDots').checked=viewOpt.dots!==false;
 }
 function viewPopOpen(on){$('viewPop').hidden=!on;$('viewBtn').setAttribute('aria-expanded',String(on));if(on)syncViewPop()}
 $('viewBtn').onclick=e=>{e.stopPropagation();viewPopOpen($('viewPop').hidden)};
@@ -4245,6 +4253,7 @@ $('vwPer').querySelectorAll('button').forEach(b=>b.onclick=()=>setViewOpt({per:b
 $('vwSize').querySelectorAll('button').forEach(b=>b.onclick=()=>setViewOpt({size:b.dataset.v}));
 $('vwNames').onchange=()=>setViewOpt({names:$('vwNames').checked});
 $('vwSheet').onchange=()=>setViewOpt({sheet:$('vwSheet').checked});
+$('vwDots').onchange=()=>setViewOpt({dots:$('vwDots').checked});
 document.addEventListener('click',e=>{if(!$('viewPop').hidden&&!e.target.closest('#viewPop,#viewBtn'))viewPopOpen(false)});
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('viewPop').hidden){e.preventDefault();viewPopOpen(false);$('viewBtn').focus()}});
 /* the tab box's width: re-lay the bars when it changes (debounced) */
@@ -4263,7 +4272,7 @@ function renderStaff(){
   let bars;
   try{bars=KTabLayout.barsForSong({score:songMel?songScore:null,toks:staffToks||[],ts:songTs,pickup:songPickup})}catch(e){bars=KTabLayout.barsForSong({toks:staffToks||[]})}
   const lines=KTabLayout.toLines(bars,per);
-  const W=Math.max(200,boxW-36)/sc,L=24,PAD=14,bw=(W-L-3)/per,sheet=!!viewOpt.sheet,names=!!viewOpt.names;
+  const W=Math.max(200,boxW-36)/sc,L=24,PAD=14,bw=(W-L-3)/per,sheet=!!viewOpt.sheet,names=!!viewOpt.names,dots=viewOpt.dots!==false;{const lg=$('tabLegend').querySelector('.lg-dot');if(lg)lg.hidden=!dots}
   const top=16,sTop=top,sBot=sTop+58,tabTop=top+(sheet?84:0),posY=tabTop+11,lineY=s=>tabTop+28+(s-1)*25;
   const H=lineY(3)+16+(names?16:0);
   const ink='var(--fg)',noteX=[];let lastSec=null;
@@ -4302,6 +4311,7 @@ function renderStaff(){
         if(ex.length){const ys=all.map(a=>lineY(a.s));h+=`<line x1="${x}" y1="${Math.min(...ys)}" x2="${x}" y2="${Math.max(...ys)}" stroke="var(--muted)" stroke-width="2.5" stroke-linecap="round"/>`}
         ex.forEach(a=>{const yy=lineY(a.s),cc=a.f?`var(--f${a.f})`:'var(--surface)';h+=`<circle cx="${x}" cy="${yy}" r="${R}" fill="${cc}" ${a.f?'':'stroke="var(--muted)" stroke-width="1.5"'}/><text x="${x}" y="${yy+FS/3}" text-anchor="middle" font-size="${FS}" font-weight="600" fill="${a.f?'var(--fx)':'var(--fg)'}" pointer-events="none">${a.f}</text>`});
         h+=`<g class="nt" data-i="${e.ni}" style="cursor:pointer"><circle class="c" cx="${x}" cy="${y}" r="${R}" fill="${col}" ${n.f?'':'stroke="var(--muted)" stroke-width="1.5"'}/><text x="${x}" y="${y+FS/3}" text-anchor="middle" font-size="${FS}" font-weight="600" fill="${n.f?'var(--fx)':'var(--fg)'}" pointer-events="none">${n.f}</text></g>`;
+        if(dots&&n.w!=null)all.forEach(a=>{if(a.f&&onDot(n.w+a.f-1))h+=`<circle class="ndot" cx="${x}" cy="${lineY(a.s)+R+3.2}" r="1.9" fill="var(--muted)" pointer-events="none"/>`});
         if(names)h+=`<text class="nn" x="${x}" y="${lineY(3)+28}" text-anchor="middle" font-size="9.5">${so(n.m)}${oct(n.m)}</text>`;
       }
       if(sheet){ // noteheads on the same grid: written an octave up, flats, no beams

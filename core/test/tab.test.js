@@ -8,3 +8,4 @@ test('triplet eighths round-trip',()=>{const s='[1] 1¹,t 2¹,t 3¹,t';const {to
   const n=toks.filter(K.isNote);assert.ok(Math.abs(n[0].d-1/3)<1e-9);assert.equal(toks.map(K.tokText).join(' '),s)});
 test('triplet quarter and sixteenth',()=>{assert.equal(K.durSuf(2/3),'t');assert.equal(K.durSuf(1/6),',,t');assert.ok(Math.abs(K.sufDur('t')-2/3)<1e-9)});
 test('plain durations unchanged',()=>{for(const d of [0.25,0.375,0.5,0.75,1,1.5,2,3,4])assert.equal(K.sufDur(K.durSuf(d)),d)});
+test('neck dots',()=>{assert.deepEqual(K.NECK_DOTS,[2,4,5,7,9,13]);for(const o of [2,4,5,7,9,13])assert.equal(K.onDot(o),true);for(const o of [0,3,12])assert.equal(K.onDot(o),false)});
