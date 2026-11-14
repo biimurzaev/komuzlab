@@ -503,7 +503,189 @@ function fromMel(mel, opts) {
   return respell({ v: 1, tempo: opts.tempo || 90, pickup: pickup / U, bars });
 }
 
+/* ---------- ranges: a contiguous run of events in score order, from position a to b (inclusive) ---------- */
+const posCmp = (p, q) => p.bar - q.bar || p.ev - q.ev;
+
+/* [{bar, ev}] of the events from a to b in score order, either order; an end-of-bar position means the bar's last
+   event; empty bars hold nothing */
+function rangeList(score, a, b) {
+  if (!a || !b) return [];
+  const fix = p => {
+    const bar = Math.max(0, Math.min(p.bar, score.bars.length - 1));
+    return { bar, ev: Math.min(p.ev, score.bars[bar].ev.length - 1) };
+  };
+  let lo = fix(a), hi = fix(b);
+  if (posCmp(lo, hi) > 0) [lo, hi] = [hi, lo];
+  const out = [];
+  for (let bi = lo.bar; bi <= hi.bar; bi++) {
+    const n = score.bars[bi].ev.length;
+    const from = bi === lo.bar ? Math.max(0, lo.ev) : 0, to = bi === hi.bar ? hi.ev : n - 1;
+    for (let k = from; k <= to; k++) out.push({ bar: bi, ev: k });
+  }
+  return out;
+}
+
+/* the event sounding just before position p in score order (bar ends included), or null */
+function evBefore(score, p) {
+  let bi = p.bar, k = p.ev - 1;
+  while (bi >= 0) {
+    if (k >= 0 && k < score.bars[bi].ev.length) return score.bars[bi].ev[k];
+    bi--;
+    if (bi >= 0) k = score.bars[bi].ev.length - 1;
+  }
+  return null;
+}
+
+/* clipboard: {events:[Ev clones], beats, key}. Ties inside the range stay, the tie off the last event goes;
+   section markers are not copied. key = the key in effect at the first event (for respelling on paste). */
+function copyRange(score, a, b) {
+  const list = rangeList(score, a, b);
+  const events = list.map(p => {
+    const e = clone(score.bars[p.bar].ev[p.ev]);
+    delete e.sec;
+    return e;
+  });
+  if (events.length) delete events[events.length - 1].tie;
+  return {
+    events, beats: events.reduce((t, e) => t + evBeats(e), 0),
+    key: list.length ? ctx(score, list[0].bar).key : 0,
+  };
+}
+
+const restLike = e => {
+  const r = { base: e.base, dots: e.dots || 0, rest: true, ps: [] };
+  if (e.tup) r.tup = e.tup;
+  if (e.sec != null) r.sec = e.sec;
+  return r;
+};
+
+/* the events from a to b become rests of the same lengths (bars stay full); a tie into the range is dropped */
+function clearRange(score, a, b) {
+  const s = clone(score), list = rangeList(s, a, b);
+  if (!list.length) return { score: s, cur: a ? { bar: a.bar, ev: a.ev } : { bar: 0, ev: 0 } };
+  const prev = evBefore(s, list[0]);
+  if (prev) delete prev.tie;
+  for (const p of list) s.bars[p.bar].ev[p.ev] = restLike(s.bars[p.bar].ev[p.ev]);
+  return { score: respell(s), cur: { bar: list[0].bar, ev: list[0].ev } };
+}
+
+/* pitches of the events from a to b moved by semis, spelt in each bar's key; ties and rests as they were */
+function transposeRange(score, a, b, semis) {
+  const s = clone(score), list = rangeList(s, a, b);
+  for (const p of list) {
+    const ev = s.bars[p.bar].ev[p.ev];
+    if (ev.rest || !ev.ps || !ev.ps.length) continue;
+    const key = ctx(s, p.bar).key;
+    ev.ps = ev.ps.map(q => spellIn(q.m + semis, key));
+    sortPs(ev.ps);
+  }
+  return { score: respell(s), cur: a ? { bar: a.bar, ev: a.ev } : { bar: 0, ev: 0 } };
+}
+
+/* events (tie chain) for `beats` of ev; null when not writable with plain values */
+function pieceEvs(ev, beats, lastTie) {
+  if (Math.abs(beats - evBeats(ev)) < EPS) {
+    const e = clone(ev);
+    if (lastTie) e.tie = true; else delete e.tie;
+    return [e];
+  }
+  const vals = splitBeats(beats);
+  if (!vals) return null;
+  return vals.map((v, k) => {
+    const e = clone(ev);
+    e.base = v.base; e.dots = v.dots; delete e.tup;
+    if (k) delete e.sec;
+    const tie = k < vals.length - 1 ? !e.rest : lastTie;
+    if (tie && !e.rest) e.tie = true; else delete e.tie;
+    return e;
+  });
+}
+
+/* overwrite forward from cur with the clipboard: whatever sounds in [start, start + clip.beats) is replaced (notes
+   and rests cut at the span's ends), clip events crossing a bar line become tie chains like place(), bars are
+   appended past the end. Pitches keep their sound; when the target key differs from the clipboard's they are spelt
+   in the target key. Returns {score, cur after the paste, range:{a, b} of the pasted events}. */
+function pasteAt(score, cur, clip) {
+  const s = clone(score);
+  if (!clip || !clip.events || !clip.events.length) return { score: s, cur: { bar: cur.bar, ev: cur.ev }, range: null };
+  let bi = Math.min(cur.bar, s.bars.length - 1);
+  const first = s.bars[bi];
+  let off = 0;
+  for (let k = 0; k < Math.min(cur.ev, first.ev.length); k++) off += evBeats(first.ev[k]);
+  if (off >= barCap(s, bi) - EPS) { bi++; off = 0; ensureBar(s, bi); }
+  // a tie from the event before the paste start would run into pasted notes (a note cut at the start loses its
+  // tie below)
+  {
+    const evs = s.bars[bi].ev;
+    let t = 0, k = 0;
+    while (k < evs.length && t + EPS < off) t += evBeats(evs[k++]);
+    const before = Math.abs(t - off) < EPS ? evBefore(s, { bar: bi, ev: k }) : null;
+    if (before) delete before.tie;
+  }
+
+  const queue = clip.events.map(e => {
+    const c = clone(e);
+    delete c.sec;
+    return { ev: c, left: evBeats(c) };
+  });
+  let rangeA = null, rangeB = null, endCur = null;
+  while (queue.length) {
+    ensureBar(s, bi);
+    const bar = s.bars[bi], cap = barCap(s, bi), key = ctx(s, bi).key;
+    // pasted pieces for this bar
+    const pasted = [];
+    let room = cap - off;
+    while (queue.length && room > EPS) {
+      const q = queue[0];
+      if (q.left <= room + EPS || q.ev.tup) {
+        const ps = pieceEvs(q.ev, q.left, !!q.ev.tie) || [clone(q.ev)];
+        pasted.push(...ps);
+        room -= q.left;
+        queue.shift();
+      } else {
+        const ps = pieceEvs(q.ev, room, !q.ev.rest);
+        if (!ps) { pasted.push(clone(q.ev)); room -= q.left; queue.shift(); continue; }
+        pasted.push(...ps);
+        q.left -= room;
+        room = 0;
+      }
+    }
+    if (clip.key != null && clip.key !== key) {
+      for (const e of pasted) if (e.ps) { e.ps = e.ps.map(p => spellIn(p.m, key)); sortPs(e.ps); }
+    }
+    const span = pasted.reduce((t, e) => t + evBeats(e), 0), end = off + span;
+    // existing events: keep what lies outside [off, end), cut what straddles its ends
+    const head = [], tail = [], secs = [];
+    let t = 0;
+    for (const e of bar.ev) {
+      const st = t, en = t + evBeats(e);
+      t = en;
+      if (en <= off + EPS) { head.push(e); continue; }
+      if (st >= end - EPS) { tail.push(e); continue; }
+      if (st < off - EPS) head.push(...(pieceEvs(e, off - st, false) || [e]));
+      else if (e.sec != null) secs.push(e.sec);
+      if (en > end + EPS) {
+        const tp = pieceEvs(e, en - end, !!e.tie);
+        if (tp) { tp.forEach(x => delete x.sec); tail.push(...tp); }
+      }
+    }
+    if (secs.length && pasted.length) {
+      if (head.length) pasted[0].sec = secs[0];
+      else if (bar.sec == null) bar.sec = secs[0];
+    }
+    bar.ev = head.concat(pasted, tail);
+    if (pasted.length) {
+      if (!rangeA) rangeA = { bar: bi, ev: head.length };
+      rangeB = { bar: bi, ev: head.length + pasted.length - 1 };
+      endCur = { bar: bi, ev: head.length + pasted.length };
+    }
+    bi++; off = 0;
+  }
+  return { score: respell(s), cur: endCur, range: { a: rangeA, b: rangeB } };
+}
+
 const KScore = {
+  rangeList, copyRange, clearRange, transposeRange, pasteAt, spellIn,
   newScore, evBeats, ctx, barCap, barStatus, diaToMidi, alterAt, tiedOver, splitBeats, respell,
   place, addToChord, remove, setLength, setAlter, octave, toggleTie, toggleSlide, setBar, setLook, setSection,
   playOrder, toMel, melPrint, guessKey, fromMel,

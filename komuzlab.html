@@ -75,7 +75,7 @@ sup,sub{font-size:12px;line-height:0}
 .button-md,.btn{font-size:16px;line-height:24px;font-weight:600}
 .button-sm,.btn.small,.chip,.seg button,.wr-more,.sh-info,.ppos button,.wr-ib.wr-sf,.skip{font-size:14px;line-height:20px;font-weight:600}
 .button-xsm,.pseg button,.wr-ib.wr-tx,.staff-row .rp{font-size:12px;line-height:16px;font-weight:600}
-.caption-1{font-size:14px;line-height:20px;font-weight:500}
+.caption-1,.wr-seln{font-size:14px;line-height:20px;font-weight:500}
 .caption-2{font-size:14px;line-height:20px;font-weight:400}
 .caption-3,.legend i,.tab-out sup,.ptune .pt small,.wr-zl{font-size:12px;line-height:16px;font-weight:600}
 .caption-4,.lbl,.badge,.sh-s,.sh-y,.dt-meta,.dt-brand,.sh-ruler .rcap,.tab-out .sec,.ppos .rng,.pset b,.prow{font-size:12px;line-height:16px;font-weight:500}
@@ -331,6 +331,13 @@ details.edit[open] summary::before{transform:rotate(45deg)}
 .wr-more .ic,.wr-head .ic{width:16px;height:16px;transition:transform var(--t-color) var(--ease)}
 .wr-more[aria-expanded="true"] .ic,.wr-head[aria-expanded="true"] .ic{transform:rotate(180deg)}
 .wr-bubble{position:fixed;z-index:40;pointer-events:none;transform:translate(-50%,-100%);background:var(--ink);color:var(--surface);padding:var(--space-75) var(--space-100);border-radius:var(--radius-lg);white-space:nowrap}
+.wr-foot{display:flex;align-items:center;justify-content:space-between;gap:var(--space-75)}
+.wr-selt[aria-pressed="true"],.wr-selt[aria-pressed="true"]:hover{background:var(--accent);color:var(--on-accent);border-color:var(--accent)}
+.wr-selbar{display:flex;flex-wrap:wrap;align-items:center;gap:var(--space-50);padding-bottom:var(--space-75);border-bottom:1px solid var(--line)}
+.wr-selbar[hidden]{display:none}
+.wr-seln{color:var(--accent);margin-right:var(--space-75)}
+.wr-selgap{width:var(--space-75)}
+.wr-drag{position:fixed;z-index:38;pointer-events:none;background:var(--accent-soft);border:1px solid var(--accent);border-radius:var(--radius-md);opacity:.55}
 .wr-ghost{position:fixed;z-index:39;pointer-events:none;border-radius:50%;background:var(--accent);opacity:.45;transform:rotate(-20deg)}
 #wrRetry{align-self:flex-start}
 .wr-head{display:inline-flex;align-items:center;gap:var(--space-50);margin:var(--space-25) 0 0;padding:var(--space-50) 0;background:none;border:0;color:var(--muted);text-align:left;text-decoration:underline dashed var(--line-strong);text-underline-offset:4px;cursor:pointer;transition:color var(--t-color) var(--ease)}
@@ -756,6 +763,19 @@ body.on-launch .topbar,body.on-launch .skip{display:none}
     <button class="btn ghost small" id="wrRetry" hidden>Try again</button>
     <div class="wr-staff" id="wrStaff"></div>
     <div class="wr-pal" id="wrPal" role="toolbar" aria-label="Notes">
+      <div class="wr-selbar" id="wrSelBar" role="group" aria-label="Selection" hidden>
+        <span class="wr-seln" id="wrSelN" aria-live="polite"></span>
+        <button class="btn ghost small" data-sel="copy" title="Copy (Ctrl+C)">Copy</button>
+        <button class="btn ghost small" data-sel="cut" title="Cut: the notes become rests (Ctrl+X)">Cut</button>
+        <button class="btn ghost small" id="wrSelPaste" data-sel="paste" title="Paste over from the selection start (Ctrl+V)">Paste</button>
+        <span class="wr-selgap" aria-hidden="true"></span>
+        <button class="btn ghost small" data-sel="-2" aria-label="Down a whole tone" title="Down a whole tone (Shift+↓)">−1 tone</button>
+        <button class="btn ghost small" data-sel="-1" aria-label="Down a semitone" title="Down a semitone (↓)">−½</button>
+        <button class="btn ghost small" data-sel="1" aria-label="Up a semitone" title="Up a semitone (↑)">+½</button>
+        <button class="btn ghost small" data-sel="2" aria-label="Up a whole tone" title="Up a whole tone (Shift+↑)">+1 tone</button>
+        <span class="wr-selgap" aria-hidden="true"></span>
+        <button class="btn ghost small" data-sel="clear" title="Clear: the notes become rests (Delete)">Clear</button>
+      </div>
       <div class="wr-row wr-r1">
         <button class="wr-ib wr-mu" data-len="w" aria-label="Whole note" title="Whole note (1)">𝅝</button>
         <button class="wr-ib wr-mu" data-len="h" aria-label="Half note" title="Half note (2)">𝅗𝅥</button>
@@ -774,10 +794,13 @@ body.on-launch .topbar,body.on-launch .skip{display:none}
       </div>
       <div class="wr-row wr-r2">
         <button class="wr-ib wr-sf" data-step="0">Do</button><button class="wr-ib wr-sf" data-step="1">Re</button><button class="wr-ib wr-sf" data-step="2">Mi</button><button class="wr-ib wr-sf" data-step="3">Fa</button><button class="wr-ib wr-sf" data-step="4">Sol</button><button class="wr-ib wr-sf" data-step="5">La</button><button class="wr-ib wr-sf" data-step="6">Si</button>
-        <button class="wr-ib" data-act="up" aria-label="Octave up" title="Octave up (↑)">▲</button>
-        <button class="wr-ib" data-act="down" aria-label="Octave down" title="Octave down (↓)">▼</button>
+        <button class="wr-ib" data-act="up" aria-label="Octave up" title="Octave up (Ctrl+↑; ↑ is a semitone, Shift+↑ a tone)">▲</button>
+        <button class="wr-ib" data-act="down" aria-label="Octave down" title="Octave down (Ctrl+↓; ↓ is a semitone, Shift+↓ a tone)">▼</button>
       </div>
+      <div class="wr-foot">
       <button class="wr-more" id="wrMore" aria-expanded="false" aria-controls="wrSyms"><span>More symbols</span><svg class="ic" aria-hidden="true"><use href="#i-caret-down"/></svg></button>
+        <button class="btn ghost small wr-selt" data-act="selmode" aria-pressed="false" title="Select a range: tap the first note, turn this on, tap the last note (with a mouse: drag across the staff, or Shift+click)">Select</button>
+      </div>
       <div class="wr-syms" id="wrSyms" hidden role="group" aria-label="More symbols">
         <div class="row"><span class="lbl" id="wrSymBar">Bar 1</span>
           <button class="chip wr-ch" data-bar="repStart">𝄆 Repeat start</button><button class="chip wr-ch" data-bar="repEnd">Repeat end 𝄇</button>
@@ -797,6 +820,7 @@ body.on-launch .topbar,body.on-launch .skip{display:none}
   </section>
   <div class="wr-bubble" id="wrBubble" hidden></div>
   <div class="wr-ghost" id="wrGhost" hidden></div>
+  <div class="wr-drag" id="wrDragBand" hidden></div>
 </section>
 
 <section data-screen="chords" class="wrap" aria-label="Chords" hidden>
@@ -2026,7 +2050,189 @@ function fromMel(mel, opts) {
   return respell({ v: 1, tempo: opts.tempo || 90, pickup: pickup / U, bars });
 }
 
+/* ---------- ranges: a contiguous run of events in score order, from position a to b (inclusive) ---------- */
+const posCmp = (p, q) => p.bar - q.bar || p.ev - q.ev;
+
+/* [{bar, ev}] of the events from a to b in score order, either order; an end-of-bar position means the bar's last
+   event; empty bars hold nothing */
+function rangeList(score, a, b) {
+  if (!a || !b) return [];
+  const fix = p => {
+    const bar = Math.max(0, Math.min(p.bar, score.bars.length - 1));
+    return { bar, ev: Math.min(p.ev, score.bars[bar].ev.length - 1) };
+  };
+  let lo = fix(a), hi = fix(b);
+  if (posCmp(lo, hi) > 0) [lo, hi] = [hi, lo];
+  const out = [];
+  for (let bi = lo.bar; bi <= hi.bar; bi++) {
+    const n = score.bars[bi].ev.length;
+    const from = bi === lo.bar ? Math.max(0, lo.ev) : 0, to = bi === hi.bar ? hi.ev : n - 1;
+    for (let k = from; k <= to; k++) out.push({ bar: bi, ev: k });
+  }
+  return out;
+}
+
+/* the event sounding just before position p in score order (bar ends included), or null */
+function evBefore(score, p) {
+  let bi = p.bar, k = p.ev - 1;
+  while (bi >= 0) {
+    if (k >= 0 && k < score.bars[bi].ev.length) return score.bars[bi].ev[k];
+    bi--;
+    if (bi >= 0) k = score.bars[bi].ev.length - 1;
+  }
+  return null;
+}
+
+/* clipboard: {events:[Ev clones], beats, key}. Ties inside the range stay, the tie off the last event goes;
+   section markers are not copied. key = the key in effect at the first event (for respelling on paste). */
+function copyRange(score, a, b) {
+  const list = rangeList(score, a, b);
+  const events = list.map(p => {
+    const e = clone(score.bars[p.bar].ev[p.ev]);
+    delete e.sec;
+    return e;
+  });
+  if (events.length) delete events[events.length - 1].tie;
+  return {
+    events, beats: events.reduce((t, e) => t + evBeats(e), 0),
+    key: list.length ? ctx(score, list[0].bar).key : 0,
+  };
+}
+
+const restLike = e => {
+  const r = { base: e.base, dots: e.dots || 0, rest: true, ps: [] };
+  if (e.tup) r.tup = e.tup;
+  if (e.sec != null) r.sec = e.sec;
+  return r;
+};
+
+/* the events from a to b become rests of the same lengths (bars stay full); a tie into the range is dropped */
+function clearRange(score, a, b) {
+  const s = clone(score), list = rangeList(s, a, b);
+  if (!list.length) return { score: s, cur: a ? { bar: a.bar, ev: a.ev } : { bar: 0, ev: 0 } };
+  const prev = evBefore(s, list[0]);
+  if (prev) delete prev.tie;
+  for (const p of list) s.bars[p.bar].ev[p.ev] = restLike(s.bars[p.bar].ev[p.ev]);
+  return { score: respell(s), cur: { bar: list[0].bar, ev: list[0].ev } };
+}
+
+/* pitches of the events from a to b moved by semis, spelt in each bar's key; ties and rests as they were */
+function transposeRange(score, a, b, semis) {
+  const s = clone(score), list = rangeList(s, a, b);
+  for (const p of list) {
+    const ev = s.bars[p.bar].ev[p.ev];
+    if (ev.rest || !ev.ps || !ev.ps.length) continue;
+    const key = ctx(s, p.bar).key;
+    ev.ps = ev.ps.map(q => spellIn(q.m + semis, key));
+    sortPs(ev.ps);
+  }
+  return { score: respell(s), cur: a ? { bar: a.bar, ev: a.ev } : { bar: 0, ev: 0 } };
+}
+
+/* events (tie chain) for `beats` of ev; null when not writable with plain values */
+function pieceEvs(ev, beats, lastTie) {
+  if (Math.abs(beats - evBeats(ev)) < EPS) {
+    const e = clone(ev);
+    if (lastTie) e.tie = true; else delete e.tie;
+    return [e];
+  }
+  const vals = splitBeats(beats);
+  if (!vals) return null;
+  return vals.map((v, k) => {
+    const e = clone(ev);
+    e.base = v.base; e.dots = v.dots; delete e.tup;
+    if (k) delete e.sec;
+    const tie = k < vals.length - 1 ? !e.rest : lastTie;
+    if (tie && !e.rest) e.tie = true; else delete e.tie;
+    return e;
+  });
+}
+
+/* overwrite forward from cur with the clipboard: whatever sounds in [start, start + clip.beats) is replaced (notes
+   and rests cut at the span's ends), clip events crossing a bar line become tie chains like place(), bars are
+   appended past the end. Pitches keep their sound; when the target key differs from the clipboard's they are spelt
+   in the target key. Returns {score, cur after the paste, range:{a, b} of the pasted events}. */
+function pasteAt(score, cur, clip) {
+  const s = clone(score);
+  if (!clip || !clip.events || !clip.events.length) return { score: s, cur: { bar: cur.bar, ev: cur.ev }, range: null };
+  let bi = Math.min(cur.bar, s.bars.length - 1);
+  const first = s.bars[bi];
+  let off = 0;
+  for (let k = 0; k < Math.min(cur.ev, first.ev.length); k++) off += evBeats(first.ev[k]);
+  if (off >= barCap(s, bi) - EPS) { bi++; off = 0; ensureBar(s, bi); }
+  // a tie from the event before the paste start would run into pasted notes (a note cut at the start loses its
+  // tie below)
+  {
+    const evs = s.bars[bi].ev;
+    let t = 0, k = 0;
+    while (k < evs.length && t + EPS < off) t += evBeats(evs[k++]);
+    const before = Math.abs(t - off) < EPS ? evBefore(s, { bar: bi, ev: k }) : null;
+    if (before) delete before.tie;
+  }
+
+  const queue = clip.events.map(e => {
+    const c = clone(e);
+    delete c.sec;
+    return { ev: c, left: evBeats(c) };
+  });
+  let rangeA = null, rangeB = null, endCur = null;
+  while (queue.length) {
+    ensureBar(s, bi);
+    const bar = s.bars[bi], cap = barCap(s, bi), key = ctx(s, bi).key;
+    // pasted pieces for this bar
+    const pasted = [];
+    let room = cap - off;
+    while (queue.length && room > EPS) {
+      const q = queue[0];
+      if (q.left <= room + EPS || q.ev.tup) {
+        const ps = pieceEvs(q.ev, q.left, !!q.ev.tie) || [clone(q.ev)];
+        pasted.push(...ps);
+        room -= q.left;
+        queue.shift();
+      } else {
+        const ps = pieceEvs(q.ev, room, !q.ev.rest);
+        if (!ps) { pasted.push(clone(q.ev)); room -= q.left; queue.shift(); continue; }
+        pasted.push(...ps);
+        q.left -= room;
+        room = 0;
+      }
+    }
+    if (clip.key != null && clip.key !== key) {
+      for (const e of pasted) if (e.ps) { e.ps = e.ps.map(p => spellIn(p.m, key)); sortPs(e.ps); }
+    }
+    const span = pasted.reduce((t, e) => t + evBeats(e), 0), end = off + span;
+    // existing events: keep what lies outside [off, end), cut what straddles its ends
+    const head = [], tail = [], secs = [];
+    let t = 0;
+    for (const e of bar.ev) {
+      const st = t, en = t + evBeats(e);
+      t = en;
+      if (en <= off + EPS) { head.push(e); continue; }
+      if (st >= end - EPS) { tail.push(e); continue; }
+      if (st < off - EPS) head.push(...(pieceEvs(e, off - st, false) || [e]));
+      else if (e.sec != null) secs.push(e.sec);
+      if (en > end + EPS) {
+        const tp = pieceEvs(e, en - end, !!e.tie);
+        if (tp) { tp.forEach(x => delete x.sec); tail.push(...tp); }
+      }
+    }
+    if (secs.length && pasted.length) {
+      if (head.length) pasted[0].sec = secs[0];
+      else if (bar.sec == null) bar.sec = secs[0];
+    }
+    bar.ev = head.concat(pasted, tail);
+    if (pasted.length) {
+      if (!rangeA) rangeA = { bar: bi, ev: head.length };
+      rangeB = { bar: bi, ev: head.length + pasted.length - 1 };
+      endCur = { bar: bi, ev: head.length + pasted.length };
+    }
+    bi++; off = 0;
+  }
+  return { score: respell(s), cur: endCur, range: { a: rangeA, b: rangeB } };
+}
+
 const KScore = {
+  rangeList, copyRange, clearRange, transposeRange, pasteAt, spellIn,
   newScore, evBeats, ctx, barCap, barStatus, diaToMidi, alterAt, tiedOver, splitBeats, respell,
   place, addToChord, remove, setLength, setAlter, octave, toggleTie, toggleSlide, setBar, setLook, setSection,
   playOrder, toMel, melPrint, guessKey, fromMel,
@@ -4823,9 +5029,9 @@ $('dtOpen').onclick=()=>{const it=dtItem;closeDetail(()=>{if(it)openItem(it)})};
 /* The score (KScore model) is drawn with VexFlow, loaded the first time Write opens. wr.lay maps the drawing for
    hit-testing: every x/y in it is in CSS px from the top-left of the <svg> in #wrStaff (zoom already applied). */
 const VF_URL='https://cdn.jsdelivr.net/npm/vexflow@4.2.5/build/cjs/vexflow.js';
-let wr={score:null,cur:{bar:0,ev:0},sel:null,zoom:1,undo:[],redo:[],songId:null,dirty:false,lay:null,
+let wr={score:null,cur:{bar:0,ev:0},sel:null,range:null,rgap:null,selMode:false,zoom:1,undo:[],redo:[],songId:null,dirty:false,lay:null,
   tool:{base:'q',dots:0,tup:0,rest:false,alter:null,chord:false}}; // tool: what the next tap / Do-Re-Mi / key enters
-let wrVF=null,wrW=0;
+let wrVF=null,wrW=0,wrClip=null; // wrClip: the copied events (KScore.copyRange), kept for the session
 function loadVexFlow(){
   if(window.Vex&&Vex.Flow)return Promise.resolve(Vex.Flow);
   if(wrVF)return wrVF;
@@ -5081,6 +5287,58 @@ function wrFreeTitle(t,titles){
 function wrIsFlick(dx,dy,dt,step){return dt<=150&&Math.hypot(dx,dy)>3*step}
 /* tracked pointers ({t: ms of their last event}) not heard from for over 1 s at now: their up/cancel was lost */
 function wrStalePtrs(ptrs,now){const out=[];for(const [id,p] of ptrs)if(now-p.t>1000)out.push(id);return out}
+/* range selection. A gap is a cursor position counted in events from the start of the score (0 = before the first
+   event); a range is {a, b}: the anchor event and the other end, either order. */
+const wrFlat=bars=>{const out=[];bars.forEach((bar,i)=>bar.ev.forEach((_,k)=>out.push({bar:i,ev:k})));return out};
+function wrGapOf(bars,cur){
+  let g=0;const bi=Math.min(cur.bar,bars.length-1);
+  for(let i=0;i<bi;i++)g+=bars[i].ev.length;
+  return g+(bi<cur.bar?bars[bi].ev.length:Math.min(cur.ev,bars[bi].ev.length));
+}
+/* the cursor position of gap g: after event g-1, in that event's bar */
+function wrGapPos(bars,g){
+  const f=wrFlat(bars);g=Math.max(0,Math.min(g,f.length));
+  if(!g)return {bar:0,ev:0};
+  const p=f[g-1];return {bar:p.bar,ev:p.ev+1};
+}
+/* the events between the anchor gap and the focus gap -> {a (anchor side), b} or null when they meet */
+function wrGapRange(bars,anchor,focus){
+  if(anchor===focus)return null;
+  const f=wrFlat(bars);
+  return anchor<focus?{a:f[anchor],b:f[focus-1]}:{a:f[anchor-1],b:f[focus]};
+}
+const wrCmp=(p,q)=>p.bar-q.bar||p.ev-q.ev;
+function wrInRange(r,bar,ev){
+  if(!r||!r.a||!r.b)return false;
+  const [lo,hi]=wrCmp(r.a,r.b)<=0?[r.a,r.b]:[r.b,r.a],p={bar,ev};
+  return wrCmp(p,lo)>=0&&wrCmp(p,hi)<=0;
+}
+/* the mouse band from p0 to p1 (lay units): every event whose head centre lies between them in reading order (lines
+   by y, as wrHit picks them) -> {a, b} or null */
+function wrBandRange(lay,p0,p1){
+  if(!lay||!lay.lines||!lay.lines.length)return null;
+  const Ls=lay.lines,line=y=>{const i=Ls.findIndex(l=>y>=l.y0&&y<l.y1);return i>=0?i:(y<Ls[0].y0?0:Ls.length-1)};
+  let s={li:line(p0.y),x:p0.x},e={li:line(p1.y),x:p1.x};
+  if(e.li<s.li||(e.li===s.li&&e.x<s.x))[s,e]=[e,s];
+  const hits=[];
+  Ls.forEach((L,li)=>{
+    if(li<s.li||li>e.li)return;
+    const hw=L.lineGap*1.2;
+    for(const B of L.bars)B.evX.forEach((ex,k)=>{
+      const cx=ex+hw/2;
+      if((li>s.li||cx>=s.x)&&(li<e.li||cx<=e.x))hits.push({bar:B.i,ev:k});
+    });
+  });
+  return hits.length?{a:hits[0],b:hits[hits.length-1]}:null;
+}
+/* the clipboard as text for other apps: 'Re5 q · rest 8. · Si♭4+Re4 h' */
+function wrClipText(clip){
+  return clip.events.map(e=>{
+    const len=e.base+(e.dots?'.':'')+(e.tup?'3':'');
+    if(e.rest||!e.ps||!e.ps.length)return 'rest '+len;
+    return e.ps.map(p=>wrNoteName(p.dia,p.m-12*(Math.floor(p.dia/7)+1)-[0,2,4,5,7,9,11][wrMod7(p.dia)])).join('+')+' '+len;
+  }).join(' · ');
+}
 /* wr-pure:end */
 /* x extent of formatted VexFlow notes, from their tick contexts (no stave needed) */
 function wrSpan(notes){
@@ -5151,7 +5409,7 @@ function wrBarNotes(VF,s,i,prevEv){
       });
     }
     if(ev.dots)VF.Dot.buildAndAttach([n],{all:true});
-    if(sel&&sel.bar===i&&sel.ev===k)n.setStyle({fillStyle:col.blue,strokeStyle:col.blue});
+    if((sel&&sel.bar===i&&sel.ev===k)||wrInRange(wr.range,i,k))n.setStyle({fillStyle:col.blue,strokeStyle:col.blue});
     return n;
   });
   const tuplets=wrTupGroups(bar.ev,KScore.evBeats).map(g=>({g,notes:g.map(k=>notes[k])}));
@@ -5385,6 +5643,7 @@ function wrDraw(){
     g.save();g.setStrokeStyle(col.blue);g.setLineWidth(2);g.beginPath();g.moveTo(cx,line.top-8);g.lineTo(cx,line.top+4*SP+8);g.stroke();g.restore();
     lay.cursor={x:cx*z,bar:cb,ev:ce};
   }
+  if(wr.range&&svg)wrDrawBand(svg,lay,z,col);
   wr.lay=lay;
   wrInfo();
   if(wr.playing&&wr.playing.cur)wrPlayMark(wr.playing.cur,false); // a redraw keeps the sounding note lit
@@ -5413,7 +5672,7 @@ function wrSyncPal(){
   $('wrUndo').disabled=!wr.undo.length;$('wrRedo').disabled=!wr.redo.length;
   const z=wr.zoom||1;$('wrZoomLbl').textContent=Math.round(z*100)+'%';
   $('wrZoomOut').disabled=z<=.75+1e-6;$('wrZoomIn').disabled=z>=3-1e-6;
-  wrSyncSyms();if(!$('wrPick').hidden)wrSyncPick();
+  wrSyncSyms();wrSyncSelBar();if(!$('wrPick').hidden)wrSyncPick();
 }
 /* an edit of an existing event: keeps the cursor and the selection */
 const wrEdit=r=>{if(r&&r.score)wrPush({score:r.score})};
@@ -5429,7 +5688,7 @@ function wrEnter(dia,at,chordAt,rest){
   if(t.tup)o.tup=3;
   if(rest)o.rest=true;else{o.dia=dia;if(t.alter!=null)o.alter=t.alter}
   const r=KScore.place(s,at||wr.cur,o);
-  t.alter=null;wr.sel=null;wrPush(r);
+  t.alter=null;wr.sel=null;wrNoRange();wrPush(r);
 }
 /* Do-Re-Mi button / letter key: that step in the octave nearest the previous note (in chord mode: the chord's top) */
 function wrStep(step){
@@ -5450,21 +5709,15 @@ function wrAlter(a){
 }
 function wrOn(op,arg){const tg=wrTarget();if(tg&&wrSounding(wrEvAt(tg)))wrEdit(op(wr.score,tg,arg))}
 const wrOct=dir=>wrOn(KScore.octave,dir);
+const wrOctave=dir=>{if(wrRangeOk())wrTranspose(12*dir);else wrOct(dir)}; // Ctrl+↑/↓, ▲▼
 const wrTie=()=>wrOn(KScore.toggleTie);
 const wrSlide=()=>wrOn(KScore.toggleSlide);
-/* shift+↑/↓: the target's top pitch one semitone, respelt */
-function wrSemi(dir){
-  const tg=wrTarget(),e=wrEvAt(tg);if(!wrSounding(e))return;
-  const p=e.ps[0],n=wrSemitone(p.dia,p.m-KScore.diaToMidi(p.dia,0),dir);
-  const s=structuredClone(wr.score),ev=s.bars[tg.bar].ev[tg.ev];
-  ev.ps[0]={m:KScore.diaToMidi(n.dia,n.alter),dia:n.dia};ev.ps.sort((a,b)=>b.m-a.m);
-  wrPush({score:KScore.respell(s)});
-}
 function wrToggleChord(){wr.tool.chord=!wr.tool.chord;wrSyncPal()}
 function wrToggleRest(){wr.tool.rest=!wr.tool.rest;wrSyncPal()}
 /* ⌫: the selected note; else the note before the cursor; an empty last bar is taken away */
 function wrDelete(){
   const s=wr.score,c=wr.cur;if(!s)return;
+  if(wrRangeOk()){wrClearSel();return}
   if(wr.sel&&wrEvAt(wr.sel)){
     const t=wr.sel,r=KScore.remove(s,t);
     wr.sel=null;wrPush({score:r.score,cur:c.bar===t.bar&&c.ev>t.ev?{bar:c.bar,ev:c.ev-1}:c});return;
@@ -5485,20 +5738,112 @@ function wrMove(dir){
   if(dir<0){if(c.ev>0)n={bar:c.bar,ev:c.ev-1};else if(c.bar>0)n={bar:c.bar-1,ev:s.bars[c.bar-1].ev.length}}
   else if(c.ev<s.bars[c.bar].ev.length)n={bar:c.bar,ev:c.ev+1};
   else if(c.bar+1<s.bars.length)n={bar:c.bar+1,ev:0};
-  wr.sel=null;wr.cur=n;wrSaveDraft();renderWrite();
+  wr.sel=null;wrNoRange();wr.cur=n;wrSaveDraft();renderWrite();
 }
 /* select an event: the cursor goes after it, the tool takes its length */
 function wrSelect(p){
   const e=wrEvAt(p);if(!e)return;
-  wr.sel={bar:p.bar,ev:p.ev};wr.cur={bar:p.bar,ev:p.ev+1};
+  wr.sel={bar:p.bar,ev:p.ev};wr.cur={bar:p.bar,ev:p.ev+1};wrNoRange();
   Object.assign(wr.tool,{base:e.base,dots:e.dots||0,tup:e.tup?3:0,alter:null});
   wrSaveDraft();renderWrite();
+}
+/* ---- range selection, clipboard, transpose. wr.range = {a: anchor event, b: other end}; wr.rgap = {anchor, focus}
+   gaps while Shift+←/→ grow it from the cursor. Every edit is one undo step (wrPush). ---- */
+function wrNoRange(){wr.range=null;wr.rgap=null}
+const wrRangeOk=()=>!!(wr.range&&wrEvAt(wr.range.a)&&wrEvAt(wr.range.b));
+function wrSetRange(a,b,gap){
+  wr.range=a&&b?{a:{bar:a.bar,ev:a.ev},b:{bar:b.bar,ev:b.ev}}:null;wr.rgap=gap||null;wr.sel=null;
+  renderWrite();
+}
+/* what range edits act on: the range, else the selected note / the note before the cursor (one event) */
+function wrActRange(){
+  if(wrRangeOk())return wr.range;
+  const tg=wrTarget();return tg&&wrEvAt(tg)?{a:tg,b:tg}:null;
+}
+const wrRangeCount=()=>wrRangeOk()?KScore.rangeList(wr.score,wr.range.a,wr.range.b).length:0;
+/* Shift+←/→: grow or shrink the range from the cursor (the anchor stays where the range began) */
+function wrExtend(dir){
+  const s=wr.score;if(!s)return;
+  const bars=s.bars,f=wrFlat(bars).length;
+  let g=wr.rgap;
+  if(!g){
+    if(wrRangeOk()){
+      const r=wr.range,ga=wrGapOf(bars,r.a),gb=wrGapOf(bars,r.b);
+      g=gb>=ga?{anchor:ga,focus:gb+1}:{anchor:ga+1,focus:gb};
+    }else{const c=wrGapOf(bars,wr.cur);g={anchor:c,focus:c}}
+  }
+  g={anchor:g.anchor,focus:Math.max(0,Math.min(f,g.focus+dir))};
+  const r=wrGapRange(bars,g.anchor,g.focus);
+  wr.cur=wrGapPos(bars,g.focus);
+  wr.range=r;wr.rgap=g;wr.sel=null;wrSaveDraft();renderWrite();
+}
+function wrSelectAll(){
+  const f=wrFlat(wr.score.bars);if(!f.length)return;
+  wr.cur=wrGapPos(wr.score.bars,f.length);wrSetRange(f[0],f[f.length-1]);
+}
+/* Shift+click / Select mode: from the anchor (range start, selected note, or the note before the cursor) to p */
+function wrExtendTo(p){
+  const an=wrRangeOk()?wr.range.a:(wr.sel&&wrEvAt(wr.sel)?wr.sel:wrTarget());
+  if(!an){wrSelect(p);return}
+  wr.cur={bar:p.bar,ev:p.ev+1};wrSetRange(an,p);
+}
+/* copy / cut / clear act on the range or the selected note only */
+const wrSelRange=()=>wrRangeOk()?wr.range:(wr.sel&&wrEvAt(wr.sel)?{a:wr.sel,b:wr.sel}:null);
+function wrCopy(){
+  const r=wrSelRange();if(!r)return false;
+  wrClip=KScore.copyRange(wr.score,r.a,r.b);
+  const n=wrClip.events.length;
+  try{const t=wrClipText(wrClip);if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(t).catch(()=>{})}catch(e){}
+  wrSay('Copied '+n+(n===1?' note.':' notes.'));wrSyncSelBar();
+  return true;
+}
+function wrClearSel(){
+  const r=wrSelRange();if(!r)return;
+  const res=KScore.clearRange(wr.score,r.a,r.b);wrNoRange();wr.sel=null;wrPush(res);
+}
+function wrCut(){if(wrCopy())wrClearSel()}
+/* paste over from the range start (or the cursor); the cursor ends after the pasted notes */
+function wrPaste(){
+  if(!wrClip||!wr.score)return;
+  let at=wr.cur;
+  if(wrRangeOk()){const r=wr.range;at=wrCmp(r.a,r.b)<=0?r.a:r.b}
+  const res=KScore.pasteAt(wr.score,at,wrClip);
+  wrNoRange();wr.sel=null;wrPush({score:res.score,cur:res.cur||at});
+  wrSay('Pasted '+wrClip.events.length+(wrClip.events.length===1?' note.':' notes.'));
+}
+/* the range (or the target note) up/down by semitones; the range stays selected for the next step */
+function wrTranspose(semis){
+  const r=wrActRange();if(!r||!semis)return;
+  const list=KScore.rangeList(wr.score,r.a,r.b);
+  if(!list.some(p=>wrSounding(wrEvAt(p))))return;
+  wrPush({score:KScore.transposeRange(wr.score,r.a,r.b,semis).score});
+}
+/* the soft band behind the range, one per line (svg user units = lay units / zoom) */
+function wrDrawBand(svg,lay,z,col){
+  const r=wr.range;
+  for(const L of lay.lines){
+    let x0=Infinity,x1=-Infinity;const hw=L.lineGap*1.2;
+    for(const B of L.bars)B.evX.forEach((ex,k)=>{if(wrInRange(r,B.i,k)){x0=Math.min(x0,ex);x1=Math.max(x1,ex+hw)}});
+    if(x0===Infinity)continue;
+    const el=document.createElementNS('http://www.w3.org/2000/svg','rect'),pad=L.lineGap*.6;
+    el.setAttribute('x',(x0-pad)/z);el.setAttribute('width',(x1-x0+2*pad)/z);
+    el.setAttribute('y',(L.staveTopY-L.lineGap*1.6)/z);el.setAttribute('height',(L.lineGap*7.2)/z);
+    el.setAttribute('rx',6);el.setAttribute('fill',wrAlpha(col.blue,.12));el.setAttribute('class','wr-band');
+    svg.insertBefore(el,svg.firstChild);
+  }
+}
+function wrSyncSelBar(){
+  const bar=$('wrSelBar');if(!bar)return;
+  const n=wrRangeCount();bar.hidden=!n;
+  if(n)$('wrSelN').textContent=n+(n===1?' note':' notes');
+  $('wrSelPaste').disabled=!wrClip;
+  const sm=$('wrPal').querySelector('[data-act="selmode"]');if(sm)sm.setAttribute('aria-pressed',wr.selMode?'true':'false');
 }
 function wrUndoRedo(from,to){
   if(!from.length)return;
   wrPlayStop();
   to.push({score:wr.score,cur:wr.cur});
-  const u=from.pop();wr.score=u.score;wr.cur=u.cur;wr.sel=null;wr.dirty=true;
+  const u=from.pop();wr.score=u.score;wr.cur=u.cur;wr.sel=null;wrNoRange();wr.dirty=true;
   wrSaveDraft();renderWrite();
 }
 const wrUndo=()=>wrUndoRedo(wr.undo,wr.redo),wrRedo=()=>wrUndoRedo(wr.redo,wr.undo);
@@ -5549,13 +5894,36 @@ function wrShowGhost(h,cx){
   return y-hh/2;
 }
 function wrShowBubble(text,cx,bottom){const b=$('wrBubble');b.textContent=text;b.style.left=Math.max(40,Math.min((document.documentElement.clientWidth||400)-40,cx))+'px';b.style.top=Math.max(44,bottom)+'px';b.hidden=false}
-function wrHideHints(){$('wrGhost').hidden=true;$('wrBubble').hidden=true}
+function wrHideHints(){$('wrGhost').hidden=true;$('wrBubble').hidden=true;const d=$('wrDragBand');if(d)d.hidden=true}
+/* the mouse selection band (client px) */
+function wrShowDragBand(x0,y0,x1,y1){
+  const d=$('wrDragBand');if(!d)return;
+  d.style.left=Math.min(x0,x1)+'px';d.style.top=Math.min(y0,y1)+'px';
+  d.style.width=Math.abs(x1-x0)+'px';d.style.height=Math.max(4,Math.abs(y1-y0))+'px';d.hidden=false;
+}
+/* dragging a selected head: the range follows by the staff steps moved (spelt as the grabbed note), drawn live */
+function wrShiftMove(g,e){
+  const base=g.base,ev=base&&base.bars[g.h.bar]&&base.bars[g.h.bar].ev[g.h.onEv];
+  const L=wr.lay&&wr.lay.lines[g.h.line];if(!ev||!L||!wrSounding(ev))return;
+  const clef=wrClefAt(g.h.bar),dy=e.clientY-g.y0;
+  let dia;
+  if(g.touch)dia=wrDragDia(g.dia0,dy,Math.max(L.lineGap/2,8),clef);
+  else dia=g.dia0+Math.round(-dy/(L.lineGap/2));
+  const p=ev.ps.reduce((a,b)=>Math.abs(b.dia-g.dia0)<Math.abs(a.dia-g.dia0)?b:a),nd=p.dia+(dia-g.dia0);
+  const semis=KScore.diaToMidi(nd,KScore.alterAt(base,{bar:g.h.bar,ev:g.h.onEv},nd))-p.m;
+  wrShowBubble(semis>0?'+'+semis:semis<0?'−'+(-semis):'0',e.clientX,e.clientY-24);
+  if(semis===g.semis)return;
+  g.semis=semis;
+  wr.score=semis&&wrRangeOk()?KScore.transposeRange(base,wr.range.a,wr.range.b,semis).score:base;
+  renderWrite();
+}
 var wrPtrs=new Map(),wrG=null; // pointers down on the staff ({x, y, t: ms of their last event}); the gesture in progress
 /* forget every tracked pointer and the gesture in progress: an up/cancel that never came (lost capture), leaving the
    view, the page hidden. (var: setView may call this before the line above has run) */
 function wrPtrReset(){
   if(!wrPtrs)return;
   wrPtrs.clear();const g=wrG;wrG=null;
+  if(g&&g.mode==='shift'&&g.base){wr.score=g.base;if(view==='write')renderWrite()}
   if(g&&g.pinch&&g.svg){g.svg.style.transform='';g.svg.style.transformOrigin=''}
   wrHideHints();
 }
@@ -5591,8 +5959,13 @@ function wrPinchEnd(){
     if(wrPtrs.size===2){wrPinchStart();return}
     if(wrPtrs.size>2||(wrG&&wrG.pinch))return;
     const h=hitTest(e.clientX,e.clientY),touch=e.pointerType!=='mouse';
-    if(!h){if(touch)wrG={id:e.pointerId,touch,scroll:true,lx:e.clientX,ly:e.clientY};return} // off the lines: a finger scrolls
-    wrG={id:e.pointerId,touch,h,dia0:h.dia,x0:e.clientX,y0:e.clientY,t0:now,moved:false,mode:h.onEv!=null?'select':'place'};
+    if(!h){ // off the lines: a finger scrolls, the mouse may drag a selection band
+      wrG=touch?{id:e.pointerId,touch,scroll:true,lx:e.clientX,ly:e.clientY}:{id:e.pointerId,touch,x0:e.clientX,y0:e.clientY,p0:wrPoint(e.clientX,e.clientY),moved:false,mode:'band0'};
+      return;
+    }
+    if(!touch&&e.shiftKey&&h.onEv!=null){wrExtendTo({bar:h.bar,ev:h.onEv});return} // Shift+click: extend the range
+    wrG={id:e.pointerId,touch,h,dia0:h.dia,x0:e.clientX,y0:e.clientY,t0:now,moved:false,mode:h.onEv!=null?'select':'place',
+      p0:wrPoint(e.clientX,e.clientY),inRange:h.onEv!=null&&wrRangeOk()&&wrInRange(wr.range,h.bar,h.onEv)};
     if(wrG.mode==='place'){const top=wrShowGhost(h,e.clientX);wrShowBubble(wrHitName(h),e.clientX,touch?e.clientY-56:top-6)}
   });
   st.addEventListener('pointermove',e=>{
@@ -5611,7 +5984,16 @@ function wrPinchEnd(){
           st.scrollLeft-=e.clientX-g.x0;window.scrollBy(0,-dy);wrG.lx=e.clientX;wrG.ly=e.clientY;return;
         }
       }
-      if(!g.moved&&Math.hypot(e.clientX-g.x0,dy)>6){g.moved=true;if(g.mode==='select')g.mode='place'} // a drag from a head enters a note
+      const dx=e.clientX-g.x0;
+      if(!g.moved&&Math.hypot(dx,dy)>6){
+        g.moved=true;
+        if(g.mode==='select')g.mode=g.inRange?'shift':'place'; // a drag from a head enters a note; from a selected one moves the range
+        else if(g.mode==='band0'||(g.mode==='place'&&!g.touch&&Math.abs(dx)>Math.abs(dy)))g.mode='band'; // sideways with the mouse: select
+        if(g.mode==='band')wrHideHints();
+        if(g.mode==='shift'){wrPlayStop();g.base=wr.score;g.semis=0;wrHideHints()}
+      }
+      if(g.mode==='band'){wrShowDragBand(g.x0,g.y0,e.clientX,e.clientY);return}
+      if(g.mode==='shift'){wrShiftMove(g,e);return}
       if(g.mode!=='place')return;
       const L=wr.lay&&wr.lay.lines[g.h.line];if(!L)return;
       const clef=wrClefAt(g.h.bar);
@@ -5636,8 +6018,21 @@ function wrPinchEnd(){
     if(g&&g.pinch){if(wrPtrs.size<2)wrPinchEnd();if(!wrPtrs.size)wrG=null;return}
     if(!g||g.id!==e.pointerId)return;
     wrG=null;wrHideHints();
+    if(g.mode==='shift'){ // the range drag: put the score back, then the move as one undo step
+      const base=g.base;if(base)wr.score=base;
+      if(!cancel&&base&&g.semis&&wrRangeOk())wrPush({score:KScore.transposeRange(base,wr.range.a,wr.range.b,g.semis).score});else renderWrite();
+      return;
+    }
     if(cancel||g.scroll)return;
+    if(g.mode==='band'||g.mode==='band0'){
+      const r=g.mode==='band'&&g.p0?wrBandRange(wr.lay,g.p0,wrPoint(e.clientX,e.clientY)):null;
+      if(r){wr.cur={bar:r.b.bar,ev:r.b.ev+1};wrSetRange(r.a,r.b)}
+      else if(wr.range){wrNoRange();renderWrite()}
+      return;
+    }
+    if(g.mode==='select'&&wr.selMode&&(wrRangeOk()||(wr.sel&&wrEvAt(wr.sel)))){wr.selMode=false;wrExtendTo({bar:g.h.bar,ev:g.h.onEv});return}
     if(g.mode==='select')wrSelect({bar:g.h.bar,ev:g.h.onEv});
+    else if(wr.range&&!g.moved){wrNoRange();wr.sel=null;wr.cur={bar:g.h.bar,ev:g.h.ev};wrSaveDraft();renderWrite()} // a click clears the range
     else if(wr.tool.chord)wrEnter(g.h.dia,null,g.h.near!=null?{bar:g.h.bar,ev:g.h.near}:null,false);
     else wrEnter(g.h.dia,{bar:g.h.bar,ev:g.h.ev},null,wr.tool.rest);
   };
@@ -5650,11 +6045,13 @@ function wrPinchEnd(){
   $('wrPal').addEventListener('click',e=>{
     const b=e.target.closest('button');if(!b||!wr.score)return;
     const d=b.dataset;
+    if(d.sel){({copy:wrCopy,cut:wrCut,paste:wrPaste,clear:wrClearSel}[d.sel]||(()=>wrTranspose(+d.sel)))();return}
     if(d.len)wrLen({base:d.len});
     else if(d.alt!=null)wrAlter(+d.alt);
     else if(d.step!=null)wrStep(+d.step);
     else({dot:()=>wrLen({dots:wr.tool.dots?0:1}),tup:()=>wrLen({tup:wr.tool.tup?0:3}),rest:wrToggleRest,tie:wrTie,
-      chord:wrToggleChord,del:wrDelete,up:()=>wrOct(1),down:()=>wrOct(-1)}[d.act]||(()=>{}))();
+      chord:wrToggleChord,del:wrDelete,up:()=>wrOctave(1),down:()=>wrOctave(-1),
+      selmode:()=>{wr.selMode=!wr.selMode;wrSyncSelBar()}}[d.act]||(()=>{}))();
   });
   $('wrUndo').onclick=wrUndo;$('wrRedo').onclick=wrRedo;
   $('wrZoomIn').onclick=()=>wrSetZoom(wrZoomStep(wr.zoom||1,1));
@@ -5796,7 +6193,7 @@ function wrAskClose(){$('wrAsk').hidden=true;$('wrAskBody').innerHTML='';$('wrAs
 /* put a score on the sheet as a fresh start (no undo history) */
 function wrLoad(score,o){
   wrAskClose();wrOpenPick(false);wrOpenSyms(false);wrSay('');
-  wr.score=score;wr.cur={bar:0,ev:0};wr.sel=null;wr.undo=[];wr.redo=[];
+  wr.score=score;wr.cur={bar:0,ev:0};wr.sel=null;wrNoRange();wr.undo=[];wr.redo=[];
   wr.songId=o.songId||null;wr.dirty=!!o.dirty;$('wrTitle').value=o.title||'';
   wrSaveDraft();wrInfo();renderWrite(); // renderWrite draws nothing until VexFlow is there; openWrite draws it then
 }
@@ -5811,7 +6208,7 @@ function wrRebuild(mel,base,opts,oldScore){
 function wrKeyHint(f){
   const n=$('wrNote');n.hidden=false;n.className='msg';n.innerHTML='';
   const b=document.createElement('button');b.className='chip';b.id='wrKeyHint';b.textContent='Key guessed: '+wrSig(f)+' — tap to change';
-  b.onclick=()=>{wr.cur={bar:0,ev:0};wr.sel=null;wrSay('');renderWrite();wrOpenPick(true);$('wrKey').focus()};
+  b.onclick=()=>{wr.cur={bar:0,ev:0};wr.sel=null;wrNoRange();wrSay('');renderWrite();wrOpenPick(true);$('wrKey').focus()};
   n.appendChild(b);
 }
 /* an older song (notes only): ask the time signature and pickup once, then lay the notes into bars */
@@ -5921,6 +6318,11 @@ addEventListener('keydown',e=>{
     if(e.altKey)done=false;
     else if(l==='z'&&!e.shiftKey)wrUndo();
     else if(l==='z'||l==='y')wrRedo();
+    else if(l==='a'&&!e.shiftKey)wrSelectAll();
+    else if(l==='c'&&!e.shiftKey)done=wrCopy();
+    else if(l==='x'&&!e.shiftKey)wrCut();
+    else if(l==='v'&&!e.shiftKey)wrPaste();
+    else if(k==='ArrowUp'||k==='ArrowDown')wrOctave(k==='ArrowUp'?1:-1);
     else done=false;
   }
   else if(e.altKey)done=false;
@@ -5930,13 +6332,13 @@ addEventListener('keydown',e=>{
   else if(l==='t')wrLen({tup:wr.tool.tup?0:3});
   else if(l==='r')wrEnter(null,null,null,true);
   else if(/^[a-g]$/.test(l))wrStep(WR_STEP.indexOf(l));
-  else if(k==='ArrowUp'||k==='ArrowDown'){const d=k==='ArrowUp'?1:-1;if(e.shiftKey)wrSemi(d);else wrOct(d)}
-  else if(k==='ArrowLeft'||k==='ArrowRight')wrMove(k==='ArrowLeft'?-1:1);
+  else if(k==='ArrowUp'||k==='ArrowDown')wrTranspose((k==='ArrowUp'?1:-1)*(e.shiftKey?2:1)); // semitone; Shift: a whole tone
+  else if(k==='ArrowLeft'||k==='ArrowRight'){if(e.shiftKey)wrExtend(k==='ArrowLeft'?-1:1);else wrMove(k==='ArrowLeft'?-1:1)}
   else if(k==='+'||k==='=')wrToggleChord();
   else if(k==='-')wrTie();
   else if(k==='/')wrSlide();
   else if(k==='Backspace'||k==='Delete')wrDelete();
-  else if(k==='Escape'&&wr.sel){wr.sel=null;renderWrite()}
+  else if(k==='Escape'&&(wr.sel||wr.range||wr.selMode)){wr.sel=null;wrNoRange();wr.selMode=false;renderWrite()}
   else done=false;
   if(done){e.preventDefault();e.stopPropagation()}
 },true);
@@ -5991,7 +6393,9 @@ const wrPlayToggle=()=>{if(wr.playing)wrPlayStop();else wrPlay()};
 $('wrPlay').onclick=wrPlayToggle;
 window.__wr={get state(){return wr},play:wrPlay,stop:wrPlayStop,schedule:wrSchedule,renderWrite,wrPush,loadVexFlow,hitTest,pointFor:wrPointFor,undo:wrUndo,redo:wrRedo,
   setZoom:wrSetZoom,select:wrSelect,step:wrStep,openPick:wrOpenPick,openSyms:wrOpenSyms,barSet:wrBarSet,setTempo:wrSetTempo,
-  setPickup:wrSetPickup,applySec:wrApplySec,symClick:wrSymClick,openInWrite,saveWrite};
+  setPickup:wrSetPickup,applySec:wrApplySec,symClick:wrSymClick,openInWrite,saveWrite,
+  setRange:wrSetRange,extend:wrExtend,selectAll:wrSelectAll,copy:wrCopy,cut:wrCut,paste:wrPaste,clearSel:wrClearSel,
+  transpose:wrTranspose,get clip(){return wrClip}};
 /* ---------- end Write view ---------- */
 
 /* ---------- draft & views ---------- */
