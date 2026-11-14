@@ -9,18 +9,20 @@
                                         rms over the central 20 ms of the window (sharper in time than the window).
    segment(frames, {minNote, jump, gateRms, clarityMax, gap, dip}) -> [{t0, t1, midi}]
                                         voiced = clear enough and above the level gate (default: 10 % of the loud
-                                        level); 5-frame median smoothing; a run ends on an unvoiced gap >= `gap`; inside
+                                        level); 5-frame median smoothing; a run ends on an unvoiced gap >= `gap` (0.03 s); inside
                                         a run a note splits on a pitch jump > `jump` semitones held >= minNote, or on a
                                         deep level dip (re-articulated repeated note). Short gliding pieces (scoops,
                                         fall-offs) join the note they lead into / out of; other pieces < minNote join a
-                                        legato neighbour or are dropped. midi = median (float) of the note's own frames.
-   quantize(segs, {bpm, ts, startT, unit, latencyMs}) -> mel  ([[midi], beats, null, false][])
+                                        legato neighbour or are dropped. Neighbouring notes of the same pitch (+-0.5 st) less than
+                                        `join` (0.08 s) apart with no level dip between them are one note broken by a
+                                        clarity glitch (click bleed) and are joined. midi = median (float) of the note's own frames.
+   quantize(segs, {bpm, ts, startT, unit, latencyMs, snapKey}) -> mel  ([[midi], beats, null, false][])
                                         beat 0 = startT (+ latency); onsets/ends rounded to `unit` beats (0.25 sixteenths,
                                         0.5 "simpler rhythm"); a note up to half a beat early snaps onto beat 0; notes
                                         before beat -1 are dropped; rests lengthen the previous note, leading rests are
-                                        dropped; two notes on one grid point -> the longer one stays.
+                                        dropped; two notes on one grid point -> the longer one stays. snapKey (default off): see snapToKey.
    chooseOctave(mel, tuning) -> semitone shift (multiple of 12) that best fits the playable range
-                                        (lowest open string .. string 2 + 12): least beats*semitones outside, then the
+                                        (lowest open string .. string 2 + 12): 0 when the take already fits; else least beats*semitones outside, then the
                                         mean pitch nearest a point 40 % up the range, then the smallest shift.
    analyze(pcm, sr, opts) -> {mel, bpm, startBeat, octave, segs}
                                         all of the above; startBeat = grid beat of the first note (negative = pickup);
@@ -86,9 +88,9 @@ const toMidi = f => 69 + 12 * Math.log2(f / 440);
 
 function segment(frames, o) {
   o = o || {};
-  const minNote = o.minNote != null ? o.minNote : 0.08, jump = o.jump != null ? o.jump : 0.6;
+  const minNote = o.minNote != null ? o.minNote : 0.08, jump = o.jump != null ? o.jump : 0.75;
   const clarityMax = o.clarityMax != null ? o.clarityMax : 0.2, gapS = o.gap != null ? o.gap : 0.03;
-  const dipRatio = o.dip != null ? o.dip : 0.35;
+  const dipRatio = o.dip != null ? o.dip : 0.35, joinS = o.join != null ? o.join : 0.08;
   const n = frames.length;
   if (!n) return [];
   const hop = n > 1 ? (frames[n - 1].t - frames[0].t) / (n - 1) : 0.01;
@@ -113,7 +115,7 @@ function segment(frames, o) {
     i = j;
   }
 
-  const segs = [];
+  const items = []; // {i0, i1 (frame indices, inclusive), core (smoothed midi of the note itself)}
   for (const idx of runs) {
     if (idx.length < 2) continue;
     const raw = idx.map(i => toMidi(frames[i].f));
@@ -127,9 +129,12 @@ function segment(frames, o) {
 
     // pitch splits
     let pieces = [];
+    // reference = median of the last 0.3 s of the note: longer than one vibrato cycle (>= ~3.5 Hz), so crests of a
+    // wide vibrato never read as a jump
+    const refN = Math.max(2, Math.round(0.3 / hop));
     let s = 0;
     for (let j = 1; j < m.length; j++) {
-      const ref = median(m.slice(Math.max(s, j - 20), j));
+      const ref = median(m.slice(Math.max(s, j - refN), j));
       const dv = m[j] - ref;
       if (Math.abs(dv) <= jump) continue;
       if (j + kNote > m.length) break;
@@ -165,6 +170,18 @@ function segment(frames, o) {
       for (let k = 0; k < notes.length; k++) {
         const p = notes[k], nx = notes[k + 1], pv = notes[k - 1];
         const isGlide = len(p) <= glideShort && range(p) > 0.5;
+        // wide vibrato cut into half cycles: a short piece between two pieces of one pitch, within 1.6 st of them,
+        // is the same note swinging (all three join, every frame counts for the pitch); a short piece at either end
+        // of a run next to such a note is its last/first swing
+        if (pv && nx && len(p) <= glideShort && Math.abs(median(pv.core) - median(nx.core)) < 0.5 &&
+          Math.abs(median(p.core) - median(pv.core)) < 1.6) {
+          pv.b = nx.b; pv.core = pv.core.concat(p.core, nx.core); pv.vib = true; notes.splice(k, 2); changed = true; break;
+        }
+        const nb = !nx ? pv : !pv ? nx : null;
+        if (nb && nb.vib && len(p) <= Math.round(0.25 / hop) && Math.abs(median(p.core) - median(nb.core)) < 1.6) {
+          if (nb === pv) { pv.b = p.b; pv.core = pv.core.concat(p.core); } else { nx.a = p.a; nx.core = p.core.concat(nx.core); }
+          notes.splice(k, 1); changed = true; break;
+        }
         // scoop into the next note
         if (nx && isGlide && Math.abs(p.core[p.core.length - 1] - median(nx.core)) < 1.2) { nx.a = p.a; notes.splice(k, 1); changed = true; break; }
         // fall-off out of the previous note
@@ -176,11 +193,28 @@ function segment(frames, o) {
         }
       }
     }
-    for (const p of notes) {
-      const t0 = frames[idx[p.a]].t, t1 = frames[idx[p.b - 1]].t;
-      if (t1 - t0 < minNote) continue;
-      segs.push({ t0, t1, midi: median(p.core) });
-    }
+    for (const p of notes) items.push({ i0: idx[p.a], i1: idx[p.b - 1], core: p.core });
+  }
+
+  // re-join a note broken by a clarity glitch (click bleed, a rough frame): same pitch, gap < joinS and no level dip
+  // between them (a re-sung repeated note always dips: a silence or a re-attack)
+  const win = Math.max(2, Math.round(0.15 / hop));
+  const peak = (a, b) => { let p = 0; for (let i = Math.max(0, a); i <= Math.min(n - 1, b); i++) p = Math.max(p, frames[i].rms); return p; };
+  for (let k = 0; k + 1 < items.length;) {
+    const A = items[k], B = items[k + 1];
+    const gapT = frames[B.i0].t - frames[A.i1].t;
+    let low = Infinity;
+    for (let i = A.i1; i <= B.i0; i++) low = Math.min(low, frames[i].rms);
+    const ref = Math.min(peak(A.i1 - win, A.i1), peak(B.i0, B.i0 + win));
+    if (gapT < joinS && Math.abs(median(A.core) - median(B.core)) <= 0.5 && low >= dipRatio * ref) {
+      A.i1 = B.i1; A.core = A.core.concat(B.core); items.splice(k + 1, 1);
+    } else k++;
+  }
+  const segs = [];
+  for (const p of items) {
+    const t0 = frames[p.i0].t, t1 = frames[p.i1].t;
+    if (t1 - t0 < minNote) continue;
+    segs.push({ t0, t1, midi: median(p.core) });
   }
   return segs;
 }
@@ -193,19 +227,39 @@ function grid(segs, o) {
   for (const s of segs) {
     const b0 = (s.t0 - z) / spb, b1 = (s.t1 - z) / spb;
     if (b0 < -1) continue;
-    let on = b0 < 0 && b0 >= -0.5 ? 0 : q(b0);
+    const on = (b0 < 0 && b0 >= -0.5 ? 0 : q(b0)) + 0; // + 0: never -0
     const end = Math.max(on + unit, q(b1));
-    const n = { on, end, midi: Math.round(s.midi), dur: s.t1 - s.t0 };
+    const n = { on, end, midi: Math.round(s.midi), f: s.midi, dur: s.t1 - s.t0 };
     const last = ns[ns.length - 1];
     if (last && on <= last.on) {
-      if (n.dur > last.dur) { last.midi = n.midi; last.dur = n.dur; }
+      if (n.dur > last.dur) { last.midi = n.midi; last.f = n.f; last.dur = n.dur; }
       last.end = Math.max(last.end, end);
       continue;
     }
     ns.push(n);
   }
+  if (o.snapKey && ns.length) snapToKey(ns);
   const mel = ns.map((n, i) => [[n.midi], (i + 1 < ns.length ? ns[i + 1].on : Math.max(n.end, n.on + unit)) - n.on, null, false]);
   return { mel, startBeat: ns.length ? ns[0].on : 0 };
+}
+
+/* snapKey: guess the key from the rounded pitches (KScore.guessKey); a note whose rounded pitch is outside that
+   major/natural-minor scale and that was sung >= 0.3 st away from it (in between two semitones) goes to the nearest
+   scale note; an out-of-key note sung cleanly (< 0.3 st off) is kept */
+const MAJOR = [0, 2, 4, 5, 7, 9, 11], mod12 = x => ((x % 12) + 12) % 12;
+function kscore() {
+  if (root && root.KScore) return root.KScore;
+  if (typeof require === 'function') return require('./score');
+  throw new Error('KHum snapKey needs KScore');
+}
+function snapToKey(ns) {
+  const key = kscore().guessKey(ns.map(n => n.midi)), tonic = mod12(7 * key);
+  const inKey = m => MAJOR.includes(mod12(m - tonic));
+  for (const n of ns) {
+    if (inKey(n.midi) || Math.abs(n.f - n.midi) < 0.3) continue;
+    const c = [n.midi - 1, n.midi + 1].filter(inKey).sort((a, b) => Math.abs(a - n.f) - Math.abs(b - n.f));
+    if (c.length) n.midi = c[0];
+  }
 }
 
 const quantize = (segs, o) => grid(segs, o).mel;
@@ -218,11 +272,11 @@ function chooseOctave(mel, tuning) {
   let wsum = 0, msum = 0;
   for (const e of mel) for (const p of e[0]) { wsum += e[1]; msum += e[1] * p; }
   const mean = msum / wsum;
+  const outside = sh => { let out = 0; for (const e of mel) for (const p of e[0]) { const v = p + sh; out += e[1] * (v < lo ? lo - v : v > hi ? v - hi : 0); } return out; };
+  if (outside(0) === 0) return 0; // already playable: keep the sung octave
   let best = null;
   for (let sh = -48; sh <= 48; sh += 12) {
-    let out = 0;
-    for (const e of mel) for (const p of e[0]) { const v = p + sh; out += e[1] * (v < lo ? lo - v : v > hi ? v - hi : 0); }
-    const c = { sh, out, dist: Math.abs(mean + sh - aim) };
+    const c = { sh, out: outside(sh), dist: Math.abs(mean + sh - aim) };
     if (!best || c.out < best.out - 1e-9 || (Math.abs(c.out - best.out) <= 1e-9 &&
       (c.dist < best.dist - 1e-9 || (Math.abs(c.dist - best.dist) <= 1e-9 && Math.abs(sh) < Math.abs(best.sh))))) best = c;
   }

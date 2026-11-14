@@ -94,8 +94,9 @@ test('rests fold into the previous note; leading silence dropped', () => {
 test('a note up to half a beat early snaps onto beat 1', () => {
   const pcm = synth(3, [{ t0: 0.3, t1: 1.48, midi: 60 }, { t0: 1.5, t1: 2.48, midi: 62 }]);
   const r = H.analyze(pcm, SR, { bpm: 120, ts: [4, 4], startT: 0.5 });
-  assert.equal(r.startBeat, 0);
+  assert.ok(Object.is(r.startBeat, 0), 'startBeat is +0, not -0');
   assert.deepEqual(simple(r.mel), [[60, 2], [62, 2]]);
+  for (const e of r.mel) assert.ok(!Object.is(e[1], -0));
 });
 
 test('latencyMs shifts the grid', () => {
@@ -113,6 +114,48 @@ test('vibrato (+-40 cents, 5 Hz) and a scoop inside one held note -> one note', 
   const pcm2 = synth(3, [{ t0: 0, t1: 0.95, midi: 60, scoop: { semis: 3, dur: 0.15 } },
     { t0: 1, t1: 1.95, midi: 64, vib: { cents: 40, rate: 5 }, scoop: { semis: 1.5, dur: 0.1 } }]);
   assert.deepEqual(simple(melOf(pcm2)), [[60, 2], [64, 2]]);
+});
+
+test('wide vibrato (+-70 cents, 5 Hz) on a held note -> one note', () => {
+  const pcm = synth(3, [{ t0: 0, t1: 1.97, midi: 62, vib: { cents: 70, rate: 5 } }]);
+  assert.deepEqual(simple(melOf(pcm)), [[62, 4]]);
+  const pcm2 = synth(4, [{ t0: 0, t1: 0.97, midi: 60, vib: { cents: 70, rate: 5.5 } }, { t0: 1, t1: 2.97, midi: 64, vib: { cents: 70, rate: 4.5 } }]);
+  assert.deepEqual(simple(melOf(pcm2)), [[60, 2], [64, 4]]);
+});
+
+test('a 3-frame clarity glitch (30 ms of noise at hum level) inside a held note -> still one note', () => {
+  const r = rng(5);
+  for (const at of [0.7, 1.0, 1.33]) {
+    const pcm = synth(3, [{ t0: 0, t1: 1.97, midi: 64 }], p => {
+      for (let i = Math.round(at * SR); i < (at + 0.03) * SR; i++) p[i] = 0.4 * r();
+    });
+    assert.deepEqual(simple(melOf(pcm)), [[64, 4]], 'glitch at ' + at);
+  }
+});
+
+const clickTrack = (amp, beats, seed) => {
+  const r = rng(seed || 7);
+  return pcm => {
+    for (let b = 0; b < beats; b++) {
+      const i0 = Math.round(b * 0.5 * SR);
+      let lp = 0;
+      for (let i = 0; i < 0.015 * SR && i0 + i < pcm.length; i++) {
+        lp += 0.5 * (r() - lp); // band-limited-ish noise
+        pcm[i0 + i] += amp * lp * (1 - i / (0.015 * SR));
+      }
+    }
+  };
+};
+
+test('louder click bleed (2x and 3x) over held notes -> held notes stay whole', () => {
+  const spec = [[60, 2], [64, 4], [62, 1], [60, 1]];
+  for (const amp of [0.8, 1.2]) {
+    const pcm = synth(9, beatsToNotes(spec, 120, 0.06), clickTrack(amp, 18, 13));
+    assert.deepEqual(simple(melOf(pcm)), spec, 'click amp ' + amp);
+    assert.deepEqual(melOf(synth(9, [], clickTrack(amp, 18, 13))), [], 'clicks alone, amp ' + amp);
+  }
+  const short = [[60, 1], [64, 1.5], [62, 0.5], [60, 2]];
+  for (const amp of [0.8, 1.2]) assert.deepEqual(simple(melOf(synth(6, beatsToNotes(short, 120, 0.06), clickTrack(amp, 12, 21)))), short, 'amp ' + amp);
 });
 
 test('metronome click bursts on every beat (speaker bleed) -> no extra notes', () => {
@@ -179,6 +222,21 @@ test('quantize directly: collisions, rests, latency, early notes', () => {
   assert.deepEqual(H.quantize([], { bpm: 120 }), []);
 });
 
+test('snapKey: an ambiguous out-of-key pitch snaps to the nearest scale note of the guessed key; default off', () => {
+  // C major line, one note between F# and G (66.45), one clean F# (66.1)
+  const ms = [60, 62, 64, 65, 67, 69, 65, 64, 62, 60, 66.45, 66.1, 63.4];
+  const segs = ms.map((m, i) => ({ t0: i * 0.5, t1: i * 0.5 + 0.45, midi: m }));
+  const o = { bpm: 120, startT: 0 };
+  assert.deepEqual(H.quantize(segs, o).map(e => e[0][0]), [60, 62, 64, 65, 67, 69, 65, 64, 62, 60, 66, 66, 63]);
+  assert.deepEqual(H.quantize(segs, { ...o, snapKey: true }).map(e => e[0][0]), [60, 62, 64, 65, 67, 69, 65, 64, 62, 60, 67, 66, 64]);
+  // a take in Eb major: the in-between 54.4 (F#/G) goes to G, not F#
+  const eb = [51, 53, 55, 58, 56, 55, 53, 51, 54.4].map((m, i) => ({ t0: i * 0.5, t1: i * 0.5 + 0.45, midi: m }));
+  assert.equal(H.quantize(eb, { ...o, snapKey: true })[8][0][0], 55);
+  // analyze passes it through
+  const spec = [[60, 1], [62, 1], [64, 1], [65, 1]];
+  assert.deepEqual(simple(melOf(synth(3, beatsToNotes(spec, 120)), { snapKey: true })), spec);
+});
+
 test('chooseOctave: shifts a take hummed an octave or two off into the tuning range', () => {
   const tun = { 1: 52, 2: 60, 3: 47 }; // range 47..72
   const mel = [[[48], 1, null, false], [[55], 1, null, false], [[60], 1, null, false]];
@@ -187,7 +245,7 @@ test('chooseOctave: shifts a take hummed an octave or two off into the tuning ra
   assert.equal(H.chooseOctave(up(-12), tun), 12);
   assert.equal(H.chooseOctave(up(-24), tun), 24);
   assert.equal(H.chooseOctave(up(24), tun), -24);
-  assert.equal(H.chooseOctave(up(12), tun), -12); // fits at 0 too, but -12 sits nearer the middle
+  assert.equal(H.chooseOctave(up(12), tun), 0); // already fits: the sung octave is kept
   assert.equal(H.chooseOctave([], tun), 0);
   // a high tuning: range 64..81
   assert.equal(H.chooseOctave([[[55], 1, null, false], [[60], 1, null, false], [[62], 1, null, false]], { 1: 64, 2: 69, 3: 64 }), 12);
@@ -222,10 +280,18 @@ test('real take1 (12.9 s): 14-22 notes in Bb2..C4, none shorter than 0.08 s, fas
   for (const e of r.mel) { assert.ok(e[1] > 0 && e[1] * 4 % 1 === 0, 'beats ' + e[1]); assert.ok(e[0][0] >= 46 && e[0][0] <= 60); }
 });
 
+// takes 2 and 3 move between D3 and B3 (probe: 49.9..59.4), so the bound is Bb2 (46) .. D4 (62)
 for (const f of ['take2.pcm16', 'take3.pcm16']) {
-  test('real ' + f + ': non-empty mel at 84.5 bpm, no throw', () => {
-    const r = H.analyze(load(f), SR, { bpm: BPM, ts: [4, 4], startT: 0 });
-    assert.ok(r.mel.length > 0);
-    for (const e of r.mel) assert.ok(e[1] > 0 && e[1] * 4 % 1 === 0);
+  test('real ' + f + ': 10-40 notes in Bb2..D4, none shorter than 0.08 s, mel on the sixteenth grid at 84.5 bpm', () => {
+    const pcm = load(f);
+    const segs = H.segment(H.pitchFrames(pcm, SR));
+    assert.ok(segs.length >= 10 && segs.length <= 40, 'segments ' + segs.length);
+    for (const s of segs) {
+      assert.ok(s.t1 - s.t0 >= 0.08, 'short ' + JSON.stringify(s));
+      assert.ok(s.midi >= 46 && s.midi <= 62, 'out of range ' + s.midi);
+    }
+    const r = H.analyze(pcm, SR, { bpm: BPM, ts: [4, 4], startT: 0 });
+    assert.ok(r.mel.length >= 10 && r.mel.length <= 40, 'mel ' + r.mel.length);
+    for (const e of r.mel) { assert.ok(e[1] > 0 && e[1] * 4 % 1 === 0); assert.ok(e[0][0] >= 46 && e[0][0] <= 62); }
   });
 }

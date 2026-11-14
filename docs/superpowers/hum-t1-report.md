@@ -80,3 +80,66 @@ Speed: `pitchFrames` takes about 220–320 ms per take in node and segment/quant
 3. **Default `gap` is 0.03 s, not the plan's 0.06 s.** The level gate measures rms over 20 ms, so a 50 ms silence between repeated notes shows up as only about 30–40 ms unvoiced. A level-dip split was added as well, so repeated notes sung without a full gap still split.
 4. **Analysis speed.** `pitchFrames` is about 0.3 s per 13 s take in node. That is under 1 s but not by much on a slow phone. Task 2 only uses 40 ms windows live, so this matters only for the post-Stop analysis. Downsampling, or an FFT difference function, would cut it if needed.
 5. **Tempo.** As the table shows, takes 1 and 3 fit 79–81 bpm better than 84.5. Exact-note tests are still waiting on ground truth (the tunes and the beat-1 time).
+
+## Fix round 1 (review)
+**RED first:** I added the new tests below. Five failed as expected: the louder clicks at 3×, the clarity glitch, the ±70 c vibrato, snapKey, and chooseOctave(up 12) → 0. The −0 test and the take2/take3 bound tests passed straight away.
+
+**New tests:**
+- Click bleed at 2× and 3× the old click level, on held notes `[60 2][64 4][62 1][60 1]` and on the old short melody. Clicks alone still give nothing.
+- A 30 ms burst of hum-level noise inside a held note, at three positions, still gives one note.
+- ±70 c vibrato at 5, 5.5 and 4.5 Hz gives one note.
+- snapKey on a C-major line and an Eb-major line, including the page context.
+- startBeat and lengths are never −0.
+- take2/take3 bounds: 10–40 notes, Bb2..D4, none < 0.08 s, on the sixteenth grid.
+
+**Fixes in `core/hum.js`:**
+1. **Glitch re-join.** Before short notes are dropped, neighbouring notes are joined when all of these hold: within ±0.5 st, less than `join` = 0.08 s apart, and no level dip between them (lowest rms in the gap ≥ 35 % of the nearby peaks on both sides).
+   - A re-sung repeated note always dips (a silence or a re-attack), so it stays split. The main melody test still has 64-64 and 67-67 with 35 ms gaps.
+   - Short fragments left between glitches are joined too, because the join runs before short notes are dropped.
+2. **`jump` default is now 0.75 st**, and the running pitch reference is 0.3 s instead of 0.2 s.
+   - That alone did not fix ±70 c at 4.5 Hz: after any split the reference restarts on a half-cycle and the note cascades into half-cycle pieces.
+   - So a **vibrato merge** was added: a piece ≤ 0.16 s between two pieces of the same pitch (< 0.5 st apart), within 1.6 st of them, joins with both. An end piece ≤ 0.25 s next to such a note joins it too. Every frame counts toward the pitch.
+   - A sweep over 3.5–7 Hz at ±40 and ±70 c always gives one note at 63.9–64.1.
+   - Scoop merge is unchanged.
+3. **`chooseOctave` returns 0 when the take already fits** the tuning's range. The test is updated: up(12) → 0.
+4. **Onsets are `+ 0`**, so they are never −0.
+5. **`snapKey` (default off)** is an option of `quantize` and `analyze`.
+   - The key is KScore.guessKey on the rounded pitches. KScore comes from `self.KScore` in the page and `require('./score')` in node.
+   - Interpretation (please confirm): a note whose rounded pitch is outside the key's scale is snapped only when it was sung ≥ 0.3 st away from that chromatic pitch, i.e. between two semitones. It goes to the nearest scale note by its float pitch. An out-of-key note sung cleanly (< 0.3 st off) is kept as a deliberate accidental.
+   - Read literally, "≥ 0.3 st off a scale note" would snap every out-of-key note, since anything < 0.3 st from a scale note already rounds to it.
+
+**GREEN:** hum.test.js passes 25/25 and the full suite passes 195/195.
+- Re-embedded: identical md5 on a second run, a single khum block, all 6 inline scripts pass `node --check`.
+- In the page context, snapKey works with `self.KScore`.
+
+**Real takes after the fix (segments):**
+- **take1:** still 15 notes, essentially the same.
+- **take2:** 22 notes (was 24).
+  - D3 50.48 + D3 49.90 is now one D3. They were split by pitch at 0.6 and are not at 0.75.
+  - A3 8.73–8.83 now joins G3 as a scoop.
+- **take3:** 27 notes (was 26).
+  - 10.04–10.31 is now Ab3 (56.26) + G3.
+  - A short D3 appears at 13.49–13.59.
+  - 6.95–7.31 now reads B3 (59.23) where it was Bb3.
+
+**snapKey on the takes** (key = 3 flats, Eb major / C minor):
+- take1: no change.
+- take2: A3 (57.44) → Bb3 and F#3 (54.48) → G3.
+- take3: A3 (57.43) → Bb3 twice.
+
+These look like the intended notes, but there's no ground truth yet.
+
+**Onsets against 84.5 bpm after the fix** (median / max from the nearest grid line):
+
+| take | 16th | 8th |
+|---|---|---|
+| take1 | 42 / 76 ms | 65 / 150 ms |
+| take2 | 45 / 78 ms | 68 / 146 ms |
+| take3 | 39 / 82 ms | 78 / 163 ms |
+
+Takes 1 and 3 still fit 75–81 bpm better.
+
+**analyze speed:** 220–330 ms per take in node.
+
+**New concern:**
+- A semitone neighbour turn of sixteenths (e.g. 64-65-64 at 125 ms each) would now be read as vibrato and merged. Whole-tone turns and eighth-length turns survive; the fast test has 65-67-65.
