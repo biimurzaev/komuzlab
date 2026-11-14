@@ -504,6 +504,53 @@ body.on-launch .topbar,body.on-launch .skip{display:none}
 .kl-launch .kl-skip input:focus-visible{outline:2px solid #FFFFFF;outline-offset:2px}
 .kl-launch .kl-hint{font-size:12px;line-height:16px;color:#A39A8C}
 @media (max-width:359px){.kl-launch .kl-h1{font-size:30px}}
+/* ---------- Hum window: a large dialog on a laptop, full screen on a phone ---------- */
+.hum{position:fixed;inset:0;z-index:60;display:grid;grid-template-columns:minmax(0,1fr);place-items:center;padding:var(--space-300);background:var(--scrim);overflow:auto;overscroll-behavior:contain}
+.hum-box{width:min(920px,100%);display:flex;flex-direction:column;gap:var(--space-200);background:var(--surface);border:1px solid var(--line);border-radius:var(--radius-2xl);padding:var(--space-300);box-shadow:0 24px 48px -24px rgba(42,33,28,.35);min-width:0}
+.hum-box:focus{outline:none}
+.hum-head{display:flex;align-items:flex-start;gap:var(--space-200)}
+.hum-head>div{flex:1;min-width:0;display:flex;flex-direction:column;gap:var(--space-50)}
+.hum-head h2{color:var(--ink)}
+.hum-set{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:var(--space-200) var(--space-300)}
+.hum-f{display:flex;flex-direction:column;gap:var(--space-75);min-width:0;align-items:flex-start}
+.hum-f .seg{align-self:stretch}
+.hum-tempo{display:flex;gap:var(--space-50);align-items:center;flex-wrap:wrap}
+.hum-tempo .pgnum{width:4.5em;text-align:center}
+.hum-pm{width:40px;min-height:40px;padding:0}
+.hum-tempo .btn{min-height:40px}
+.hum-vol{display:flex;align-items:center;gap:var(--space-75);align-self:stretch}
+.hum-vol input{flex:1;min-width:96px}
+.hum-vol .caption-4{min-width:7em;color:var(--muted)}
+.hum-cal.on,.hum-cal.on:hover{background:var(--accent);color:var(--on-accent);border-color:var(--accent);min-height:56px;padding-inline:var(--space-300)}
+.hum-calv{color:var(--muted)}
+.hum-stage{display:flex;gap:var(--space-200);align-items:center;min-width:0}
+.hum-blink{flex:none;position:relative;width:112px;height:112px;display:grid;place-items:center;border-radius:var(--radius-full);border:1px solid var(--line-strong);background:var(--paper)}
+.hum-blink i{position:absolute;inset:0;border-radius:inherit;background:var(--accent);opacity:.08}
+.hum-blink b{position:relative;font-size:48px;line-height:48px;font-weight:600;letter-spacing:-.02em;color:var(--ink)}
+.hum-cv{flex:1;min-width:0;width:100%;height:240px;display:block;background:var(--surface);border:1px solid var(--line);border-radius:var(--radius-xl)}
+.hum-err{display:flex;flex-direction:column;align-items:flex-start;gap:var(--space-75);padding:var(--space-100) var(--space-200);border:1px solid var(--danger);background:var(--danger-soft);border-radius:var(--radius-xl)}
+.hum-err .msg.err{color:var(--ink)}
+.hum-foot{display:flex;gap:var(--space-100);align-items:center;flex-wrap:wrap}
+.hum-rec{min-width:176px;min-height:48px}
+.hum-rec .ic{width:20px;height:20px}
+.hum[data-phase="count"] .hum-rec,.hum[data-phase="rec"] .hum-rec{background:var(--ink);border-color:var(--ink)}
+.wr-foot .wr-hum{margin-left:auto}
+@media (max-width:768px){
+  .hum{padding:0;place-items:stretch}
+  .hum-box{width:100%;min-height:100%;border:0;border-radius:0;box-shadow:none;gap:var(--space-200);
+    padding:calc(env(safe-area-inset-top,0px) + var(--space-200)) max(var(--space-200),env(safe-area-inset-right,0px)) calc(env(safe-area-inset-bottom,0px) + var(--space-200)) max(var(--space-200),env(safe-area-inset-left,0px))}
+  .hum-set{grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:var(--space-200)}
+  .hum-wide{grid-column:1/-1}
+  .hum-set>.hum-f:not(.hum-wide){order:1}
+  .hum-foot{margin-top:auto;position:sticky;bottom:0;background:var(--surface);padding-top:var(--space-75)}
+  .hum-rec{flex:1}
+}
+@media (max-width:560px){
+  .hum-stage{gap:var(--space-100)}
+  .hum-blink{width:64px;height:64px}
+  .hum-blink b{font-size:30px;line-height:36px}
+  .hum-cv{height:200px}
+}
 @media (min-width:768px){
   .kl-launch .kl-head{padding:24px 32px}
   .kl-launch .kl-copy{align-self:center;text-align:center;padding:24px 32px 48px}
@@ -799,6 +846,7 @@ body.on-launch .topbar,body.on-launch .skip{display:none}
       </div>
       <div class="wr-foot">
       <button class="wr-more" id="wrMore" aria-expanded="false" aria-controls="wrSyms"><span>More symbols</span><svg class="ic" aria-hidden="true"><use href="#i-caret-down"/></svg></button>
+        <button class="btn ghost small wr-hum" id="wrHum" title="Hum a phrase into the sheet at the cursor"><svg class="ic" aria-hidden="true"><use href="#i-microphone"/></svg><span>Hum here</span></button>
         <button class="btn ghost small wr-selt" data-act="selmode" aria-pressed="false" title="Select a range: tap the first note, turn this on, tap the last note (with a mouse: drag across the staff, or Shift+click)">Select</button>
       </div>
       <div class="wr-syms" id="wrSyms" hidden role="group" aria-label="More symbols">
@@ -900,7 +948,7 @@ body.on-launch .topbar,body.on-launch .skip{display:none}
 </section>
 
 <section data-screen="import" class="wrap" aria-label="Import" hidden>
-  <div class="scr-head"><h1 class="scr-ttl">Import</h1></div>
+  <div class="scr-head"><h1 class="scr-ttl">Import</h1><button class="btn ghost" id="humImport"><svg class="ic" aria-hidden="true"><use href="#i-microphone"/></svg><span>Hum a song</span></button></div>
   <!-- ANALYZE -->
   <section class="panel" id="v-analyze" hidden>
     <div class="seg" role="tablist" aria-label="Import from">
@@ -1037,6 +1085,57 @@ body.on-launch .topbar,body.on-launch .skip{display:none}
   </div>
 </div>
 
+<div class="hum" id="humWin" hidden>
+  <div class="hum-box" role="dialog" aria-modal="true" aria-labelledby="humTtl" aria-describedby="humSub" tabindex="-1">
+    <div class="hum-head">
+      <div><h2 class="heading-6" id="humTtl">Hum a song</h2><p class="sub" id="humSub">Set the tempo, press Record, wait for the count-in and hum along with the beat.</p></div>
+      <button class="btn ghost small" id="humClose"><svg class="ic" aria-hidden="true"><use href="#i-x"/></svg><span>Close</span></button>
+    </div>
+    <div class="hum-set">
+      <div class="hum-f hum-wide">
+        <span class="lbl" id="humTempoL">Tempo ♩ =</span>
+        <div class="hum-tempo">
+          <button class="btn ghost small hum-pm" id="humSlower" aria-label="Slower"><svg class="ic" aria-hidden="true"><use href="#i-minus"/></svg></button>
+          <input type="number" id="humBpm" min="30" max="240" step="1" inputmode="numeric" class="pgnum" aria-labelledby="humTempoL">
+          <button class="btn ghost small hum-pm" id="humFaster" aria-label="Faster"><svg class="ic" aria-hidden="true"><use href="#i-plus"/></svg></button>
+          <button class="btn ghost small" id="humTap" title="Tap along with the beat, at least 4 times">Tap</button>
+        </div>
+      </div>
+      <div class="hum-f">
+        <span class="lbl" id="humTsL">Time</span>
+        <div class="row" id="humTsPick" role="group" aria-labelledby="humTsL">
+          <button class="chip" data-ts="2/4">2/4</button><button class="chip" data-ts="3/4">3/4</button><button class="chip" data-ts="4/4">4/4</button><button class="chip" data-ts="6/8">6/8</button>
+        </div>
+        <p class="body-5" id="humTsLock" hidden></p>
+      </div>
+      <div class="hum-f hum-wide">
+        <span class="lbl" id="humMetroL">Beat</span>
+        <div class="seg" id="humMetro" role="group" aria-labelledby="humMetroL">
+          <button data-m="sound" aria-pressed="false">Sound</button><button data-m="blink" aria-pressed="false">Blink</button><button data-m="both" aria-pressed="false">Both</button>
+        </div>
+        <label class="hum-vol"><span class="lbl">Volume</span><input type="range" id="humVol" min="0" max="100" step="5"><span class="caption-4" id="humVolV"></span></label>
+      </div>
+      <div class="hum-f">
+        <span class="lbl">Timing</span>
+        <button class="btn ghost small hum-cal" id="humCal">Calibrate</button>
+        <p class="caption-5 hum-calv" id="humCalV"></p>
+      </div>
+    </div>
+    <div class="hum-stage">
+      <div class="hum-blink" id="humBlink" aria-hidden="true"><i></i><b id="humCount"></b></div>
+      <canvas class="hum-cv" id="humCv" role="img" aria-label="Live pitch line over the beat grid"></canvas>
+    </div>
+    <p class="sr-only" id="humLive" aria-live="assertive"></p>
+    <p class="msg" id="humMsg" aria-live="polite"></p>
+    <div class="hum-err" id="humErr" hidden>
+      <p class="msg err" id="humErrTxt"></p>
+      <button class="btn ghost small" id="humUpload"><svg class="ic" aria-hidden="true"><use href="#i-tray-arrow-down"/></svg><span>Upload a recording instead</span></button>
+    </div>
+    <div class="hum-foot">
+      <button class="btn button-lg hum-rec" id="humRec"><svg class="ic" aria-hidden="true"><use href="#i-microphone"/></svg><span>Record</span></button>
+    </div>
+  </div>
+</div>
 <script type="text/plain" id="omr-src">
 /* KomuzLab sheet reader: plain-image optical music reading for scanned single-staff melodies.
    No DOM. Works in Node (module.exports) and in a Web Worker (self.OMR). */
@@ -6017,7 +6116,7 @@ $('wrRetry').onclick=openWrite;
 /* Edits act on the selected note, else on the note before the cursor ("last placed"). Pointer: one finger / mouse on the
    staff places (bubble with the name while the finger is down, ghost head under the mouse), a tap on a head selects
    it; two fingers pinch-zoom and pan. */
-const wrInView=()=>view==='write'&&!!wr.score&&$('play').hidden&&$('detail').hidden;
+const wrInView=()=>view==='write'&&!!wr.score&&$('play').hidden&&$('detail').hidden&&$('humWin').hidden;
 const wrEvAt=p=>p&&wr.score&&wr.score.bars[p.bar]?wr.score.bars[p.bar].ev[p.ev]:undefined;
 const wrClefAt=i=>KScore.ctx(wr.score,Math.min(i,wr.score.bars.length-1)).clef;
 const wrTarget=()=>wrEditTarget(wr.score.bars,wr.cur,wr.sel);
@@ -6820,8 +6919,8 @@ function launchUnmount(){const L=window.KLLaunch;if(L&&L.mounted)L.unmount()}
 /* Open the lab: the strum is let go (end, not stop) so it rings out under the songs; any other way off the launch cuts it */
 if(window.KLLaunch)KLLaunch.onOpen(()=>{if(curScreen!=='launch')return;if(Transport.is('launch'))Transport.end();setView('songs')});
 const SCREEN_TITLE={songs:'Songs',play:'Play',write:'Write',chords:'Chords',tune:'Tune',import:'Import'};
-/* the page stops scrolling while any overlay is open: phone menu, song detail sheet, Play mode */
-function lockScroll(){const n=$('knav');document.documentElement.style.overflow=(curScreen==='launch'||pOpen||!$('detail').hidden||(n&&n.classList.contains('open')))?'hidden':''}
+/* the page stops scrolling while any overlay is open: phone menu, song detail sheet, Play mode, the Hum window */
+function lockScroll(){const n=$('knav');document.documentElement.style.overflow=(curScreen==='launch'||pOpen||!$('detail').hidden||!$('humWin').hidden||(n&&n.classList.contains('open')))?'hidden':''}
 function showScreen(r,mode,init){
   const changed=r!==curScreen;
   if(changed){
@@ -6890,6 +6989,340 @@ else{$('tabInput').value=EXAMPLE;tabTuning={1:52,2:45,3:50}}
 renderKeys();renderLib();renderTuning();renderNeck();refreshView();renderKb();initStore();
 shelfBuild();shelfRuler();
 addEventListener('hashchange',()=>onRoute(false));onRoute(true);
+/* ---------- Hum: hum a tune with a metronome, live pitch line (transcription after Stop: next step) ---------- */
+/* hum-pure:start — metronome, blink, count-in and calibration maths for the Hum window. No DOM, no audio.
+   bpm is always quarter notes (like the sheet's ♩ =); the metronome clicks on the time signature's beat note. */
+function humBeatSec(bpm,ts){return 60/bpm*4/ts[1]}
+/* clicks k >= nextK starting before `until` (k = 0 is the first count-in click at t0; one bar of count-in, so beat 1 of
+   the take is k = n). accent: beat 1 of a bar; count: the count-in number shown (n..1), 0 after it. maxK caps the run. */
+function humDue(bpm,ts,t0,nextK,until,maxK){
+  const b=humBeatSec(bpm,ts),n=ts[0],out=[];
+  for(let k=nextK;maxK==null||k<maxK;k++){const t=t0+k*b;if(t>=until)break;out.push({k,t,accent:k%n===0,count:k<n?n-k:0})}
+  return out;
+}
+/* blink brightness at `now`: 1 on beat 1, 0.55 on the other beats, fading out (ease-out) over 60 % of the beat */
+function humBlink(bpm,ts,t0,now,maxK){
+  const b=humBeatSec(bpm,ts);if(now<t0-1e-9)return{level:0,k:-1,accent:false};
+  const x=(now-t0)/b,k=Math.floor(x+1e-9),accent=k%ts[0]===0;
+  if(maxK!=null&&k>=maxK)return{level:0,k,accent};
+  const e=Math.max(0,1-Math.max(0,x-k)/0.6);return{level:e*e*(accent?1:0.55),k,accent};
+}
+/* the count-in number to show at `now` (n..1 over the first bar), 0 before and after */
+function humCountAt(bpm,ts,t0,now){if(now<t0)return 0;const k=Math.floor((now-t0)/humBeatSec(bpm,ts)+1e-9);return k<ts[0]?ts[0]-k:0}
+/* calibration: each tap goes to its nearest click when within a third of a beat; one tap per click (the closer one);
+   the offset is the median of tap - click in ms (rounded), or null when fewer than 5 clicks got a tap */
+function humTapOffset(taps,clicks,beat){
+  const best=new Map();
+  for(const t of taps){let ci=-1,d=Infinity;clicks.forEach((c,i)=>{if(Math.abs(t-c)<Math.abs(d)){ci=i;d=t-c}});
+    if(ci<0||Math.abs(d)>beat/3)continue;if(!best.has(ci)||Math.abs(d)<Math.abs(best.get(ci)))best.set(ci,d)}
+  if(best.size<5)return null;
+  const s=[...best.values()].sort((x,y)=>x-y),m=s.length;
+  return Math.round(1000*(m%2?s[m>>1]:(s[m/2-1]+s[m/2])/2));
+}
+/* tap tempo: the taps follow the clicks (one per beat note); the field shows quarter notes, 30..240 */
+function humTapBpm(perClick,ts){return perClick==null?null:Math.max(30,Math.min(240,Math.round(perClick*4/ts[1])))}
+/* pitch lanes on the live view keep their span and move by octaves to keep the voice inside (2 lanes of margin) */
+function humRange(r,m){if(m==null)return r;const[lo,hi]=r;let k=0;
+  while(m<lo+12*k+2&&k>-8)k--;while(m>hi+12*k-2&&k<8)k++;return[lo+12*k,hi+12*k]}
+/* a recording time (AudioContext clock) -> quarter beats after beat 1, with the latency taken off */
+function humToBeat(t,beat1,lat,bpm){return(t-lat-beat1)*bpm/60}
+function humJoin(chunks){let n=0;for(const c of chunks)n+=c.length;const o=new Float32Array(n);let i=0;for(const c of chunks){o.set(c,i);i+=c.length}return o}
+/* hum-pure:end */
+/* The window: tempo (typed, ±, tap), time signature (locked from Write), metronome Sound / Blink / Both + volume,
+   Calibrate (tap along 8 clicks), Record → one bar of count-in → live pitch line → Stop. All sound goes through the
+   Transport as owner 'hum'; closing (Esc, Close) stops the mic and the clicks. The take (pcm at the context rate, beat 1,
+   bpm, ts, latency) is kept in __hum.state.take for the transcription. */
+const HUM_MODES=['sound','blink','both'];
+const HUM={open:false,from:'import',ts:[4,4],tsLocked:false,bpm:90,mode:'both',vol:70,phase:'idle',
+  t0:0,beat1:0,nextK:0,maxK:null,clicks:[],taps:[],tapTimes:[],mic:null,raf:0,frames:[],range:[48,67],peak:0,latSec:0,take:null,ret:null,ro:null};
+{const m=lsGet('komuz-hum-metro');if(HUM_MODES.includes(m))HUM.mode=m;const v=lsGet('komuz-hum-vol');if(typeof v==='number'&&v>=0&&v<=100)HUM.vol=v}
+const humBias=()=>{const v=lsGet('komuz-hum-latency');return typeof v==='number'&&isFinite(v)?v:null};
+const humBusy=()=>['asking','count','rec','cal'].includes(HUM.phase);
+const humSoundOn=()=>HUM.mode!=='blink'&&HUM.vol>0;
+const humOutMs=c=>((c.outputLatency||0)+(c.baseLatency||0))*1000;
+/* the AudioContext time being heard right now (or at a performance.now() stamp): clicks line up with what the ear gets */
+function humHeard(c,perf){const p=perf==null?performance.now():perf;
+  try{const o=c.getOutputTimestamp&&c.getOutputTimestamp();if(o&&o.contextTime>0&&o.performanceTime>0)return o.contextTime+(p-o.performanceTime)/1000}catch(e){}
+  return c.currentTime-(performance.now()-p)/1000-humOutMs(c)/1000}
+let humNoise=null,humWk=null;
+/* the click: ~15 ms of band-passed noise with a fast decay, unpitched so the pitch tracker leaves it alone */
+function humClick(c,t,accent){
+  if(!humNoise||humNoise.sampleRate!==c.sampleRate){const n=Math.round(c.sampleRate*0.015);humNoise=c.createBuffer(1,n,c.sampleRate);const y=humNoise.getChannelData(0);for(let i=0;i<n;i++)y[i]=(Math.random()*2-1)*Math.exp(-i/(n*0.22))}
+  const s=c.createBufferSource(),f=c.createBiquadFilter(),g=c.createGain(),v=HUM.vol/100;
+  s.buffer=humNoise;f.type='bandpass';f.frequency.value=accent?3400:2300;f.Q.value=0.9;g.gain.value=(accent?1:0.6)*2.2*v*v;
+  s.connect(f);f.connect(g);g.connect(c.destination);s.start(Math.max(t,c.currentTime));
+  const un=Transport.track(s,g);if(un)s.onended=un;
+}
+/* lookahead scheduler: every 25 ms, the clicks due in the next 120 ms go on the AudioContext clock */
+function humTick(){
+  if(!Transport.is('hum')||!ctx)return;
+  const due=humDue(HUM.bpm,HUM.ts,HUM.t0,HUM.nextK,ctx.currentTime+0.12,HUM.maxK);
+  for(const d of due){HUM.clicks.push(d.t);if(humSoundOn()&&d.t>=ctx.currentTime-0.01)humClick(ctx,d.t,d.accent)}
+  if(due.length)HUM.nextK=due[due.length-1].k+1;
+  humPhase();Transport.timer(humTick,25);
+}
+/* ---- microphone ---- */
+const HUM_WK="registerProcessor('khum-cap',class extends AudioWorkletProcessor{constructor(){super();this.b=new Float32Array(2048);this.n=0;this.t=0}"+
+  "f(){this.port.postMessage({t:this.t,d:this.b.slice(0,this.n)});this.n=0}"+
+  "process(i){const c=i[0]&&i[0][0];if(c){if(this.n+c.length>this.b.length)this.f();if(!this.n)this.t=currentTime;this.b.set(c,this.n);this.n+=c.length;if(this.n>=1024)this.f()}return true}})";
+function humErrKind(e){const n=e&&e.name;
+  if(n==='NotAllowedError'||n==='SecurityError'||n==='PermissionDeniedError')return'blocked';
+  if(n==='NotFoundError'||n==='DevicesNotFoundError'||n==='OverconstrainedError')return'nodevice';
+  if(n==='NotReadableError'||n==='TrackStartError'||n==='AbortError')return'busy';return'other'}
+const HUM_ERR={
+  blocked:'Microphone is blocked for this page. Allow it in the browser\'s site settings, or open KomuzLab on its own site.',
+  nodevice:'No microphone found. Plug one in or pick one in the browser\'s settings, then press Record again.',
+  busy:'The microphone is in use by another app, or it could not start. Close the other app and press Record again.',
+  insecure:'The microphone only works on a secure page (https). Open KomuzLab on its own site to hum.',
+  unsupported:'This browser can\'t use the microphone here. Try a current Chrome, Safari or Firefox.',
+  other:'The microphone could not start. Press Record to try again.'};
+function humErr(kind){$('humErr').hidden=!kind;$('humErrTxt').textContent=kind?HUM_ERR[kind]||HUM_ERR.other:'';HUM.errKind=kind||null;if(kind){HUM.phase='error';humRender()}}
+async function humCapture(c,stream){
+  const src=c.createMediaStreamSource(stream),sink=c.createGain();sink.gain.value=0;sink.connect(c.destination);
+  const F=Math.max(1,Math.round(c.sampleRate/12000)),tr=stream.getAudioTracks()[0];
+  let inMs=0;try{const st=tr&&tr.getSettings&&tr.getSettings();if(st&&typeof st.latency==='number')inMs=st.latency*1000}catch(e){}
+  const m={stream,src,sink,node:null,kind:'',chunks:[],t0:null,n:0,sr:c.sampleRate,F,dsr:c.sampleRate/F,lv:[],lOff:0,lp:0,acc:0,accN:0,inMs};
+  const onChunk=(t,d)=>{if(HUM.mic!==m)return;if(m.t0==null)m.t0=t;m.chunks.push(d);m.n+=d.length;humLive(m,d)};
+  if(window.AudioWorkletNode&&c.audioWorklet&&!window.__humNoWorklet){
+    try{
+      if(!humWk){const u=URL.createObjectURL(new Blob([HUM_WK],{type:'text/javascript'}));humWk=c.audioWorklet.addModule(u)}
+      await humWk;
+      const n=new AudioWorkletNode(c,'khum-cap',{numberOfInputs:1,numberOfOutputs:1,channelCount:1,channelCountMode:'explicit',outputChannelCount:[1]});
+      n.port.onmessage=e=>onChunk(e.data.t,e.data.d);m.node=n;m.kind='worklet';
+    }catch(e){humWk=null;m.node=null}
+  }
+  if(!m.node){
+    const n=c.createScriptProcessor(2048,1,1);
+    n.onaudioprocess=e=>{const d=e.inputBuffer.getChannelData(0);onChunk(c.currentTime-d.length/c.sampleRate,d.slice(0))};
+    m.node=n;m.kind='script';
+  }
+  src.connect(m.node);m.node.connect(sink);
+  return m;
+}
+/* live line: the input, averaged down to ~12 kHz, through KHum.pitchFrames on 40 ms windows every 10 ms */
+function humLive(m,d){
+  const F=m.F;for(let i=0;i<d.length;i++){m.acc+=d[i];if(++m.accN===F){m.lv.push(m.acc/F);m.acc=0;m.accN=0}}
+  const W=Math.round(0.04*m.dsr),hop=Math.round(0.01*m.dsr);
+  while(m.lp+W<=m.lOff+m.lv.length){
+    const s=m.lp-m.lOff,fr=KHum.pitchFrames(Float32Array.from(m.lv.slice(s,s+W)),m.dsr)[0];
+    if(fr)humFrame(m.t0+(m.lp+W/2)*F/m.sr,fr);m.lp+=hop;
+  }
+  if(m.lp-m.lOff>4096){m.lv.splice(0,m.lp-m.lOff);m.lOff=m.lp}
+}
+function humFrame(t,fr){
+  HUM.peak=Math.max(HUM.peak*0.995,fr.rms);
+  const gate=Math.max(0.004,HUM.peak*0.1),on=!!fr.f&&fr.clarity<=0.2&&fr.rms>=gate;
+  const m=on?69+12*Math.log2(fr.f/440):null,b=humToBeat(t,HUM.beat1,HUM.latSec,HUM.bpm);
+  HUM.frames.push({b,m});
+  if(m!=null){const v=HUM.frames.slice(-7).map(x=>x.m).filter(x=>x!=null).sort((x,y)=>x-y);HUM.range=humRange(HUM.range,v[v.length>>1])}
+  if(HUM.frames.length>6000)HUM.frames.splice(0,2000);
+}
+function humDropMic(){const m=HUM.mic;if(!m)return;HUM.mic=null;
+  try{m.src.disconnect()}catch(e){}try{m.node.disconnect()}catch(e){}try{m.sink.disconnect()}catch(e){}
+  if(m.node.port)try{m.node.port.onmessage=null;m.node.port.close()}catch(e){}
+  if(m.kind==='script')m.node.onaudioprocess=null;
+  m.stream.getTracks().forEach(t=>{try{t.stop()}catch(e){}})}
+/* everything off: clicks (Transport), mic, animation. Safe to call twice (Transport.stop calls it back). */
+function humHalt(){
+  cancelAnimationFrame(HUM.raf);HUM.raf=0;
+  if(Transport.is('hum'))Transport.stop();
+  humDropMic();
+  if(humBusy())HUM.phase='idle';
+  humRender();humDraw(HUM.phase==='done'?HUM.lastNow:null);
+}
+async function humRecord(){
+  if(humBusy())return;
+  humErr(null);HUM.phase='idle';
+  const c=ac();if(!c){humErr('unsupported');return}
+  if(window.isSecureContext===false){humErr('insecure');return}
+  if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia){humErr('unsupported');return}
+  HUM.phase='asking';humMsg('Asking for the microphone…');humRender();
+  let stream;
+  try{stream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:false,autoGainControl:false,channelCount:1}})}
+  catch(e){if(HUM.phase==='asking'){humMsg('');humErr(humErrKind(e))}return}
+  const gone=()=>!HUM.open||HUM.phase!=='asking';
+  if(gone()){stream.getTracks().forEach(t=>t.stop());return}
+  let m;try{m=await humCapture(c,stream)}catch(e){stream.getTracks().forEach(t=>t.stop());if(!gone()){humMsg('');humErr('other')}return}
+  HUM.mic=m;if(gone()){humDropMic();return}
+  Transport.start('hum');Transport.onStop(humHalt);
+  HUM.latSec=(humOutMs(c)+m.inMs+(humBias()||0))/1000;
+  HUM.t0=c.currentTime+0.3;HUM.beat1=HUM.t0+HUM.ts[0]*humBeatSec(HUM.bpm,HUM.ts);HUM.nextK=0;HUM.maxK=null;HUM.clicks=[];
+  HUM.frames=[];HUM.peak=0;HUM.take=null;HUM.phase='count';
+  humMsg('');humRender();humTick();humLoop();
+}
+/* Stop: keep the take for the transcription */
+function humStop(){
+  const m=HUM.mic,had=HUM.phase==='rec';
+  if(had&&m&&m.t0!=null){
+    const pcm=humJoin(m.chunks);
+    HUM.take={pcm,sr:m.sr,t0:m.t0,beat1:HUM.beat1,startT:HUM.beat1-m.t0,bpm:HUM.bpm,ts:HUM.ts.slice(),latencyMs:Math.round(HUM.latSec*1000),
+      from:HUM.from,capture:m.kind,dur:pcm.length/m.sr};
+  }
+  HUM.phase=had&&HUM.take?'done':'idle';humHalt();
+  if(HUM.phase==='done'){const s=Math.max(0,HUM.take.dur-HUM.take.startT);humMsg(`Recorded ${s.toFixed(1)} s after the count-in. Turning it into notes comes next.`)}
+  else humMsg('Stopped during the count-in. Press Record when you are ready.');
+}
+/* ---- calibration: tap along 8 clicks; the median offset is this device's timing ---- */
+function humCalibrate(){
+  if(humBusy())return;const c=ac();if(!c)return;
+  humErr(null);Transport.start('hum');Transport.onStop(humHalt);
+  HUM.phase='cal';HUM.t0=c.currentTime+0.6;HUM.nextK=0;HUM.maxK=8;HUM.clicks=[];HUM.taps=[];
+  humMsg(HUM.mode==='blink'?'Tap with each blink: 8 blinks. Use the button, Space or Enter.':'Tap with each click: 8 clicks. Use the button, Space or Enter.');
+  humRender();humTick();humLoop();$('humCalV').textContent='0 of 8 taps';
+  Transport.timer(humCalDone,(HUM.t0-c.currentTime+8*humBeatSec(HUM.bpm,HUM.ts)+0.3)*1000);
+}
+function humCalTap(perf){if(HUM.phase!=='cal'||!ctx)return;HUM.taps.push(humHeard(ctx,perf));$('humCalV').textContent=`${Math.min(8,HUM.taps.length)} of 8 taps`}
+function humCalDone(){
+  if(HUM.phase!=='cal')return;
+  const off=humTapOffset(HUM.taps,HUM.clicks.slice(0,8),humBeatSec(HUM.bpm,HUM.ts));
+  HUM.phase='idle';humHalt();
+  if(off==null)humMsg('Not enough taps landed near the beat. Press Calibrate and try again.');
+  else{lsSet('komuz-hum-latency',off);humMsg(`Saved: you tap ${off>0?'+':''}${off} ms against the beat. Takes are lined up with that.`)}
+  humRender();
+}
+/* count-in over -> recording; the longest take ends itself. From the scheduler too, so a hidden tab (no frames) still moves on. true when it stopped */
+function humPhase(){
+  if(HUM.phase==='count'&&ctx&&humHeard(ctx)>=HUM.beat1){HUM.phase='rec';humRender();humSay('Recording')}
+  if(HUM.phase==='rec'&&HUM.mic&&HUM.mic.n/HUM.mic.sr>180){humStop();humMsg('Stopped after 3 minutes, the longest take.');return true}
+  return false;
+}
+/* ---- animation: blink, count-in, phase change, canvas ---- */
+function humLoop(){
+  cancelAnimationFrame(HUM.raf);
+  const step=()=>{
+    if(!humBusy()||!ctx){HUM.raf=0;return}
+    const now=humHeard(ctx);
+    if(humPhase())return;
+    const bl=humBlink(HUM.bpm,HUM.ts,HUM.t0,now,HUM.maxK),cnt=HUM.phase==='count'?humCountAt(HUM.bpm,HUM.ts,HUM.t0,now):0;
+    humShowBlink(HUM.mode==='sound'?0:bl.level,cnt);
+    if(cnt&&cnt!==HUM.lastCnt)humSay(String(cnt));HUM.lastCnt=cnt;
+    if(HUM.phase!=='cal')humDraw((now-HUM.beat1)*HUM.bpm/60);
+    HUM.raf=requestAnimationFrame(step);
+  };
+  HUM.lastCnt=0;HUM.raf=requestAnimationFrame(step);
+}
+function humShowBlink(level,cnt){
+  const el=$('humBlink'),disc=el.firstElementChild,n=$('humCount');
+  disc.style.opacity=(0.08+0.92*level).toFixed(3);
+  disc.style.transform=RM.matches?'':`scale(${(0.86+0.14*level).toFixed(3)})`;
+  n.textContent=cnt?String(cnt):'';n.style.color=level>0.45?'var(--on-accent)':'var(--ink)';
+}
+let humCol=null;
+function humDraw(nowBeat){
+  const cv=$('humCv');if(!cv||!HUM.open)return;
+  const dpr=Math.min(2,window.devicePixelRatio||1),w=cv.clientWidth,h=cv.clientHeight;if(!w||!h)return;
+  if(cv.width!==Math.round(w*dpr)||cv.height!==Math.round(h*dpr)){cv.width=Math.round(w*dpr);cv.height=Math.round(h*dpr)}
+  if(!humCol){const cs=getComputedStyle(document.documentElement),g=k=>cs.getPropertyValue(k).trim();humCol={ink:g('--ink'),muted:g('--muted'),line:g('--line'),strong:g('--line-strong'),accent:g('--accent'),paper:g('--paper'),font:g('--font')}}
+  const C=humCol,x2=cv.getContext('2d');x2.setTransform(dpr,0,0,dpr,0,0);x2.clearRect(0,0,w,h);
+  const bar=HUM.ts[0]*4/HUM.ts[1],step=4/HUM.ts[1],start=-bar,gut=44,pw=w-gut,top=24,ph=h-top-8;
+  if(nowBeat==null)nowBeat=start;
+  const span=Math.max(8,2*bar),ppb=pw/span,view=Math.max(start,nowBeat-0.65*span);
+  const X=b=>gut+(b-view)*ppb,[lo,hi]=HUM.range,Y=m=>top+(hi-m)/(hi-lo)*ph;
+  x2.font=`500 12px ${C.font||'sans-serif'}`;x2.textBaseline='middle';
+  // the count-in bar, shaded
+  const ci0=Math.max(gut,X(start)),ci1=Math.min(w,X(0));if(ci1>ci0){x2.fillStyle=C.paper;x2.fillRect(ci0,top,ci1-ci0,ph)}
+  // lanes: natural notes, Do stronger, labelled Do Re Mi
+  let lastY=1e9;for(let m=Math.ceil(lo);m<=hi;m++){const pc=((m%12)+12)%12;if(![0,2,4,5,7,9,11].includes(pc))continue;const y=Math.round(Y(m))+.5;
+    x2.strokeStyle=pc===0?C.strong:C.line;x2.lineWidth=1;x2.beginPath();x2.moveTo(gut,y);x2.lineTo(w,y);x2.stroke();
+    if(y<=lastY-13){lastY=y;x2.fillStyle=pc===0?C.ink:C.muted;x2.textAlign='left';x2.fillText(so(m)+(pc===0?oct(m):''),4,y)}}
+  // beats and bars (beat 1 of the take in the accent colour)
+  const k0=Math.ceil((view-start)/step-1e-9),k1=Math.floor((view+span-start)/step+1e-9);
+  for(let k=k0;k<=k1;k++){const b=start+k*step,x=Math.round(X(b))+.5,q=(b-start)/bar,isBar=Math.abs(q-Math.round(q))<1e-6,one=Math.abs(b)<1e-6;
+    x2.strokeStyle=one?C.accent:isBar?C.strong:C.line;x2.lineWidth=one?2:isBar?1.5:1;
+    x2.beginPath();x2.moveTo(x,top);x2.lineTo(x,top+ph);x2.stroke();
+    if(isBar){const bi=Math.round(b/bar);x2.fillStyle=bi<0?C.muted:C.ink;x2.textAlign='left';x2.fillText(bi<0?'count-in':'bar '+(bi+1),x+4,top/2)}}
+  // the live pitch line
+  x2.strokeStyle=C.accent;x2.lineWidth=3;x2.lineJoin='round';x2.lineCap='round';x2.beginPath();
+  let pen=false,pb=0,pm=0;
+  for(const f of HUM.frames){
+    if(f.m==null||f.b<view-0.2||f.b>nowBeat+0.2||f.m<lo-1||f.m>hi+1){pen=false;continue}
+    const x=X(f.b),y=Y(f.m);
+    if(pen&&f.b-pb<0.15&&Math.abs(f.m-pm)<2.5)x2.lineTo(x,y);else x2.moveTo(x,y);pen=true;pb=f.b;pm=f.m}
+  x2.stroke();
+  // playhead
+  if(HUM.phase==='count'||HUM.phase==='rec'||HUM.phase==='done'){const x=Math.round(X(nowBeat))+.5;if(x>=gut&&x<=w){x2.strokeStyle=C.ink;x2.lineWidth=2;x2.beginPath();x2.moveTo(x,top-4);x2.lineTo(x,top+ph);x2.stroke()}}
+  HUM.lastNow=nowBeat;
+}
+/* ---- the window ---- */
+function humMsg(t){$('humMsg').textContent=t||''}
+function humSay(t){$('humLive').textContent=t}
+function humSetBpm(v){v=Math.round(Number(v));if(!isFinite(v)||!v)v=HUM.bpm;HUM.bpm=Math.max(30,Math.min(240,v));$('humBpm').value=HUM.bpm;humRender()}
+function humRender(){
+  if(!HUM.open)return;
+  const busy=humBusy(),p=HUM.phase,cal=p==='cal';
+  ['humBpm','humSlower','humFaster','humTap'].forEach(id=>$(id).disabled=busy);
+  if(document.activeElement!==$('humBpm'))$('humBpm').value=HUM.bpm;
+  const tsTxt=HUM.ts[0]+'/'+HUM.ts[1];
+  $('humTsPick').hidden=HUM.tsLocked;$('humTsLock').hidden=!HUM.tsLocked;$('humTsLock').textContent=tsTxt+' · from the sheet';
+  $('humTsPick').querySelectorAll('button').forEach(b=>{b.setAttribute('aria-pressed',String(b.dataset.ts===tsTxt));b.disabled=busy});
+  $('humMetro').querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.m===HUM.mode)));
+  $('humVol').value=HUM.vol;$('humVolV').textContent=HUM.vol?HUM.vol+' %':'off · Blink only';
+  const cb=$('humCal');cb.disabled=busy&&!cal;cb.textContent=cal?'Tap here with each beat':'Calibrate';cb.classList.toggle('on',cal);
+  if(!cal){const b=humBias();$('humCalV').textContent=b==null?'Not calibrated: uses the latency your device reports.':`Your offset: ${b>0?'+':''}${b} ms`}
+  const r=$('humRec'),lbl=p==='asking'?'Starting…':p==='count'||p==='rec'?'Stop':p==='done'?'Record again':'Record';
+  r.disabled=p==='asking'||cal;icoText(r,p==='count'||p==='rec'?'stop':'microphone',lbl);
+  if(p==='count')r.setAttribute('aria-label','Stop, counting in');else r.removeAttribute('aria-label');
+  $('humWin').dataset.phase=p;
+  if(!busy)humShowBlink(0,0);
+}
+function humFocusables(){return[...$('humWin').querySelectorAll('button,input,select,[tabindex]:not([tabindex="-1"])')].filter(el=>!el.disabled&&el.offsetParent!==null)}
+function humOpen(o={}){
+  if(HUM.open)return;
+  Transport.stop();
+  HUM.open=true;HUM.from=o.from==='write'?'write':'import';
+  if(o.ts&&o.ts.length===2)HUM.ts=[o.ts[0],o.ts[1]];HUM.tsLocked=o.tsLocked!=null?!!o.tsLocked:HUM.from==='write';
+  if(o.bpm)HUM.bpm=Math.max(30,Math.min(240,Math.round(o.bpm)));
+  HUM.phase='idle';HUM.frames=[];HUM.take=null;HUM.tapTimes=[];if(o.range)HUM.range=o.range;
+  HUM.ret=document.activeElement;
+  $('humTtl').textContent=HUM.from==='write'?'Hum here':'Hum a song';
+  $('humSub').textContent=HUM.from==='write'?'Hum a phrase and it goes into the sheet at the cursor. Press Record, wait for the count-in, and hum along with the beat.':'Set the tempo, press Record, wait for the count-in and hum along with the beat.';
+  humMsg('');humErr(null);
+  const w=$('humWin');w.hidden=false;$('main').inert=true;$('knav').inert=true;document.querySelector('a.skip').inert=true;lockScroll();
+  const box=w.firstElementChild;box.classList.remove('reveal');void box.offsetWidth;box.classList.add('reveal');
+  humRender();humDraw();
+  if(!HUM.ro&&window.ResizeObserver){HUM.ro=new ResizeObserver(()=>{if(HUM.open&&!HUM.raf)humDraw(HUM.phase==='done'?HUM.lastNow:null)});HUM.ro.observe($('humCv'))}
+  try{$('humRec').focus({preventScroll:true})}catch(e){}
+}
+function humClose(){
+  if(!HUM.open)return;
+  humHalt();HUM.open=false;
+  $('humWin').hidden=true;$('main').inert=false;$('knav').inert=false;document.querySelector('a.skip').inert=false;lockScroll();
+  const r=HUM.ret;HUM.ret=null;if(r&&r.isConnected&&r.focus)try{r.focus({preventScroll:true})}catch(e){}
+}
+/* the fallback when the mic can't be used: the Import recording path, file picker open */
+function humUpload(){humClose();setView('analyze');imTab('audio');$('audioFile').click()}
+$('humClose').onclick=humClose;
+$('humRec').onclick=()=>{const p=HUM.phase;if(p==='count'||p==='rec')humStop();else humRecord()};
+$('humUpload').onclick=humUpload;
+$('humSlower').onclick=()=>humSetBpm(HUM.bpm-1);$('humFaster').onclick=()=>humSetBpm(HUM.bpm+1);
+$('humBpm').addEventListener('change',e=>humSetBpm(e.target.value));
+$('humTap').onclick=()=>{
+  const now=performance.now();HUM.tapTimes.push(now);if(HUM.tapTimes.length>16)HUM.tapTimes.shift();
+  const bpm=humTapBpm(KHum.tapTempo(HUM.tapTimes),HUM.ts);
+  let run=1;for(let i=HUM.tapTimes.length-1;i>0&&HUM.tapTimes[i]-HUM.tapTimes[i-1]<=2000;i--)run++;
+  if(bpm){humSetBpm(bpm);humMsg(`Tempo ${bpm} from your taps. Keep tapping to refine it.`)}
+  else{const left=4-Math.min(run,3);humMsg(`Tap ${left} more ${left===1?'time':'times'} with the beat.`)}
+};
+$('humTsPick').addEventListener('click',e=>{const b=e.target.closest('button[data-ts]');if(!b||HUM.tsLocked||humBusy())return;HUM.ts=b.dataset.ts.split('/').map(Number);HUM.tapTimes=[];humRender();humDraw()});
+$('humMetro').addEventListener('click',e=>{const b=e.target.closest('button[data-m]');if(!b)return;HUM.mode=b.dataset.m;lsSet('komuz-hum-metro',HUM.mode);humRender()});
+$('humVol').addEventListener('input',e=>{HUM.vol=Math.max(0,Math.min(100,Number(e.target.value)||0));lsSet('komuz-hum-vol',HUM.vol);humRender()});
+$('humCal').addEventListener('pointerdown',e=>{if(HUM.phase==='cal'){e.preventDefault();humCalTap(e.timeStamp)}});
+$('humCal').addEventListener('click',e=>{if(HUM.phase==='cal')return;humCalibrate()});
+/* keys while the window is open: Esc closes it (one Esc, one action), Tab stays inside, Space/Enter tap during Calibrate,
+   and nothing reaches the screen underneath (Write shortcuts, the komuz keyboard). Capture phase, so it runs first. */
+addEventListener('keydown',e=>{
+  if(!HUM.open)return;
+  if(e.key==='Escape'){e.preventDefault();e.stopImmediatePropagation();humClose();return}
+  if(HUM.phase==='cal'&&(e.key===' '||e.key==='Enter')){e.preventDefault();if(!e.repeat)humCalTap(e.timeStamp)}
+  else if(e.key==='Tab'){const f=humFocusables();if(f.length){const i=f.indexOf(document.activeElement);
+    if(e.shiftKey&&i<=0){e.preventDefault();f[f.length-1].focus()}else if(!e.shiftKey&&(i<0||i===f.length-1)){e.preventDefault();f[0].focus()}}}
+  else if(e.key==='Enter'&&e.target===$('humBpm')){e.preventDefault();humSetBpm(e.target.value)}
+  e.stopPropagation();
+},true);
+$('humImport').onclick=()=>humOpen({from:'import'});
+$('wrHum').onclick=()=>{if(!wr.score)return;const c=KScore.ctx(wr.score,wrCurBar());humOpen({from:'write',ts:c.ts,tsLocked:true,bpm:c.tempo})};
+window.__hum={open:humOpen,close:humClose,get state(){return HUM},draw:humDraw};
+addEventListener('hashchange',()=>{if(HUM.open)humClose()});
 /* Escape: one press does one thing. Whatever is open (View popover, phone menu, song sheet, Write pickers, a Write
    selection) closes first and marks the event handled; only when nothing took it does Escape stop the sound.
    Registered last so every other Escape handler has run before this one looks. */
