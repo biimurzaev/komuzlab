@@ -7,7 +7,7 @@ const path = require('path');
 
 const html = fs.readFileSync(path.join(__dirname, '..', '..', 'komuzlab.html'), 'utf8');
 const a = html.indexOf('/* wr-pure:start'), b = html.indexOf('/* wr-pure:end */');
-const W = new Function(html.slice(a, b) + '\nreturn {wrGapOf, wrGapPos, wrGapRange, wrBandRange, wrInRange, wrClipText};')();
+const W = new Function(html.slice(a, b) + '\nreturn {wrGapOf, wrGapPos, wrGapRange, wrBandRange, wrInRange, wrClipText, wrInStaffBand};')();
 
 const q = m => ({ base: 'q', dots: 0, ps: [{ m, dia: 28 }] });
 // bar 0: 4 events, bar 1: 2 events, bar 2: empty
@@ -39,14 +39,15 @@ test('in-range test is order-free', () => {
   assert.equal(W.wrInRange(null, 0, 0), false);
 });
 
-test('band: heads between start and end x, across lines in reading order', () => {
+test('band: heads inside the rectangle x-span on every line it spans, first to last in reading order', () => {
   const lay = { lines: [
     { y0: 0, y1: 100, lineGap: 10, bars: [{ i: 0, evX: [10, 40, 70, 100] }] },
     { y0: 100, y1: 200, lineGap: 10, bars: [{ i: 1, evX: [10, 40] }, { i: 2, evX: [] }] },
   ] }; // head centre = evX + 6
   assert.deepEqual(W.wrBandRange(lay, { x: 30, y: 50 }, { x: 90, y: 60 }), { a: { bar: 0, ev: 1 }, b: { bar: 0, ev: 2 } });
   assert.deepEqual(W.wrBandRange(lay, { x: 90, y: 150 }, { x: 0, y: 50 }), { a: { bar: 0, ev: 0 }, b: { bar: 1, ev: 1 } });
-  assert.deepEqual(W.wrBandRange(lay, { x: 60, y: 50 }, { x: 20, y: 150 }), { a: { bar: 0, ev: 2 }, b: { bar: 1, ev: 0 } });
+  assert.deepEqual(W.wrBandRange(lay, { x: 60, y: 50 }, { x: 20, y: 150 }), { a: { bar: 0, ev: 1 }, b: { bar: 1, ev: 1 } });
+  assert.deepEqual(W.wrBandRange(lay, { x: 35, y: -40 }, { x: 80, y: 250 }), { a: { bar: 0, ev: 1 }, b: { bar: 1, ev: 1 } }, 'from above the first line to below the last');
   assert.equal(W.wrBandRange(lay, { x: 20, y: 50 }, { x: 30, y: 50 }), null, 'no head inside');
 });
 
@@ -54,4 +55,16 @@ test('plain-text clipboard: note names and lengths', () => {
   const clip = { events: [{ base: 'q', dots: 0, ps: [{ m: 74, dia: 36 }] }, { base: '8', dots: 1, rest: true, ps: [] },
     { base: 'h', dots: 0, ps: [{ m: 70, dia: 34 }, { m: 62, dia: 29 }] }], beats: 3.75 };
   assert.equal(W.wrClipText(clip), 'Re5 q · rest 8. · Si♭4+Re4 h');
+});
+
+test('staff band: inside a bar on the lines (or a few ledger lines off) enters notes; margins, far above/below do not', () => {
+  const lay = { lines: [{ y0: 0, y1: 160, staveTopY: 60, lineGap: 10, bars: [{ i: 0, x0: 0, x1: 200, nx0: 50 }, { i: 1, x0: 200, x1: 300, nx0: 210 }] }] };
+  assert.equal(W.wrInStaffBand(lay, 100, 80), true, 'on the staff');
+  assert.equal(W.wrInStaffBand(lay, 100, 35), true, 'two ledger lines above');
+  assert.equal(W.wrInStaffBand(lay, 100, 5), false, 'far above');
+  assert.equal(W.wrInStaffBand(lay, 100, 150), false, 'far below');
+  assert.equal(W.wrInStaffBand(lay, 30, 80), false, 'left margin (clef/key) of the bar');
+  assert.equal(W.wrInStaffBand(lay, 205, 80), true, 'a later bar: its start is fine');
+  assert.equal(W.wrInStaffBand(lay, 320, 80), false, 'right of the last bar');
+  assert.equal(W.wrInStaffBand(lay, 100, 200), false, 'below every line');
 });

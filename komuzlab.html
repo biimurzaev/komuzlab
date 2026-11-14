@@ -1980,7 +1980,8 @@ for (const [base, v] of VALUES) {
   TRIP_U.push({ u: v * U * 2 / 3, base, dots: 0, tup: 3 });
 }
 /* fewest values summing exactly to n units (longest first); null if there is none. Memoised per table. */
-const valueMemo = new Map([[PLAIN_U, [[]]], [TRIP_U, [[]]]]);
+const MIX_U = PLAIN_U.concat(TRIP_U);
+const valueMemo = new Map([[PLAIN_U, [[]]], [TRIP_U, [[]]], [MIX_U, [[]]]]);
 function unitValues(n, table) {
   const best = valueMemo.get(table);
   for (let i = best.length; i <= n; i++) {
@@ -2117,30 +2118,60 @@ function clearRange(score, a, b) {
 }
 
 /* pitches of the events from a to b moved by semis, spelt in each bar's key; ties and rests as they were */
+const BLACK = [1, 3, 6, 8, 10];
+const sounding = e => e && !e.rest && e.ps && e.ps.length;
+const shareNote = (e, f) => sounding(e) && sounding(f) && e.ps.some(p => f.ps.some(q => q.m === p.m));
+/* the event right after position p in score order (bar ends included), or null */
+function evAfter(score, p) {
+  for (let bi = p.bar, k = p.ev + 1; bi < score.bars.length; bi++, k = 0) if (k < score.bars[bi].ev.length) return score.bars[bi].ev[k];
+  return null;
+}
+
+/* pitches of the events from a to b moved by semis, spelt in each bar's key (in key 0 a black key is a sharp going
+   up and a flat going down); rests untouched; ties inside the range kept, a tie across its edges dropped when the
+   pitches no longer meet */
 function transposeRange(score, a, b, semis) {
   const s = clone(score), list = rangeList(s, a, b);
   for (const p of list) {
     const ev = s.bars[p.bar].ev[p.ev];
-    if (ev.rest || !ev.ps || !ev.ps.length) continue;
+    if (!sounding(ev)) continue;
     const key = ctx(s, p.bar).key;
-    ev.ps = ev.ps.map(q => spellIn(q.m + semis, key));
+    ev.ps = ev.ps.map(q => {
+      const m = q.m + semis;
+      return spellIn(m, key === 0 && semis < 0 && BLACK.includes(mod12(m)) ? -1 : key);
+    });
     sortPs(ev.ps);
+  }
+  if (list.length && semis) {
+    const first = s.bars[list[0].bar].ev[list[0].ev], lp = list[list.length - 1], last = s.bars[lp.bar].ev[lp.ev];
+    const prev = evBefore(s, list[0]), next = evAfter(s, lp);
+    if (prev && prev.tie && !shareNote(prev, first)) delete prev.tie;
+    if (last.tie && !shareNote(last, next)) delete last.tie;
   }
   return { score: respell(s), cur: a ? { bar: a.bar, ev: a.ev } : { bar: 0, ev: 0 } };
 }
 
-/* events (tie chain) for `beats` of ev; null when not writable with plain values */
+/* note values for these beats: plain values, else plain and triplet values; null when there are none */
+function valuesFor(beats) {
+  const plain = splitBeats(beats);
+  if (plain) return plain;
+  const u = toUnits(beats), vals = u && unitValues(u, MIX_U);
+  return vals ? vals.map(v => (v.tup ? { base: v.base, dots: 0, tup: 3 } : { base: v.base, dots: v.dots })) : null;
+}
+
+/* events (tie chain) for `beats` of ev; null when not writable */
 function pieceEvs(ev, beats, lastTie) {
   if (Math.abs(beats - evBeats(ev)) < EPS) {
     const e = clone(ev);
     if (lastTie) e.tie = true; else delete e.tie;
     return [e];
   }
-  const vals = splitBeats(beats);
+  const vals = valuesFor(beats);
   if (!vals) return null;
   return vals.map((v, k) => {
     const e = clone(ev);
-    e.base = v.base; e.dots = v.dots; delete e.tup;
+    e.base = v.base; e.dots = v.dots;
+    if (v.tup) e.tup = 3; else delete e.tup;
     if (k) delete e.sec;
     const tie = k < vals.length - 1 ? !e.rest : lastTie;
     if (tie && !e.rest) e.tie = true; else delete e.tie;
@@ -2184,14 +2215,16 @@ function pasteAt(score, cur, clip) {
     let room = cap - off;
     while (queue.length && room > EPS) {
       const q = queue[0];
-      if (q.left <= room + EPS || q.ev.tup) {
-        const ps = pieceEvs(q.ev, q.left, !!q.ev.tie) || [clone(q.ev)];
-        pasted.push(...ps);
+      if (q.left <= room + EPS) {
+        pasted.push(...(pieceEvs(q.ev, q.left, !!q.ev.tie) || [])); // never more than the bar holds
         room -= q.left;
         queue.shift();
-      } else {
+      } else { // crosses the bar line: tied values up to it (triplets too), the rest goes on in the next bar
         const ps = pieceEvs(q.ev, room, !q.ev.rest);
-        if (!ps) { pasted.push(clone(q.ev)); room -= q.left; queue.shift(); continue; }
+        if (!ps) { // not writable up to the bar line: cut it there, rests where they can be written
+          pasted.push(...(pieceEvs(restLike(q.ev), room, false) || []).map(x => { delete x.sec; return x; }));
+          queue.shift(); room = 0; continue;
+        }
         pasted.push(...ps);
         q.left -= room;
         room = 0;
@@ -2202,25 +2235,40 @@ function pasteAt(score, cur, clip) {
     }
     const span = pasted.reduce((t, e) => t + evBeats(e), 0), end = off + span;
     // existing events: keep what lies outside [off, end), cut what straddles its ends
+    // existing events: keep what lies outside [off, end); a note cut at the start keeps its head, what is left after
+    // the end of a cut note becomes rests (no new attack), and so does the rest of its tie chain
     const head = [], tail = [], secs = [];
-    let t = 0;
+    let t = 0, lastOver = null, cutN = 0;
     for (const e of bar.ev) {
       const st = t, en = t + evBeats(e);
       t = en;
       if (en <= off + EPS) { head.push(e); continue; }
       if (st >= end - EPS) { tail.push(e); continue; }
-      if (st < off - EPS) head.push(...(pieceEvs(e, off - st, false) || [e]));
+      lastOver = e; cutN = 0;
+      if (st < off - EPS) head.push(...(pieceEvs(e, off - st, false) || []));
       else if (e.sec != null) secs.push(e.sec);
       if (en > end + EPS) {
-        const tp = pieceEvs(e, en - end, !!e.tie);
-        if (tp) { tp.forEach(x => delete x.sec); tail.push(...tp); }
+        const tp = pieceEvs(restLike(e), en - end, false);
+        if (tp) { tp.forEach(x => delete x.sec); tail.push(...tp); cutN = tp.length; }
       }
     }
+    const chainAt = !queue.length && lastOver && lastOver.tie && sounding(lastOver) ? lastOver : null;
     if (secs.length && pasted.length) {
       if (head.length) pasted[0].sec = secs[0];
       else if (bar.sec == null) bar.sec = secs[0];
     }
     bar.ev = head.concat(pasted, tail);
+    if (chainAt) { // the cut note's tie chain after the paste: rests
+      let pos = { bar: bi, ev: head.length + pasted.length + cutN - 1 }, prev = chainAt;
+      for (;;) {
+        const nb = pos.ev + 1 < s.bars[pos.bar].ev.length ? { bar: pos.bar, ev: pos.ev + 1 } : (pos.bar + 1 < s.bars.length ? { bar: pos.bar + 1, ev: 0 } : null);
+        const ne = nb && s.bars[nb.bar].ev[nb.ev];
+        if (!ne || !shareNote(prev, ne)) break;
+        s.bars[nb.bar].ev[nb.ev] = restLike(ne);
+        if (!ne.tie) break;
+        prev = ne; pos = nb;
+      }
+    }
     if (pasted.length) {
       if (!rangeA) rangeA = { bar: bi, ev: head.length };
       rangeB = { bar: bi, ev: head.length + pasted.length - 1 };
@@ -5313,23 +5361,31 @@ function wrInRange(r,bar,ev){
   const [lo,hi]=wrCmp(r.a,r.b)<=0?[r.a,r.b]:[r.b,r.a],p={bar,ev};
   return wrCmp(p,lo)>=0&&wrCmp(p,hi)<=0;
 }
-/* the mouse band from p0 to p1 (lay units): every event whose head centre lies between them in reading order (lines
-   by y, as wrHit picks them) -> {a, b} or null */
+/* the mouse band from p0 to p1 (lay units): on every line the rectangle spans (lines by y, as wrHit picks them), the
+   events whose head centre lies in its x-span; the range runs from the first to the last of them in reading order
+   -> {a, b} or null */
 function wrBandRange(lay,p0,p1){
   if(!lay||!lay.lines||!lay.lines.length)return null;
   const Ls=lay.lines,line=y=>{const i=Ls.findIndex(l=>y>=l.y0&&y<l.y1);return i>=0?i:(y<Ls[0].y0?0:Ls.length-1)};
-  let s={li:line(p0.y),x:p0.x},e={li:line(p1.y),x:p1.x};
-  if(e.li<s.li||(e.li===s.li&&e.x<s.x))[s,e]=[e,s];
+  const l0=Math.min(line(p0.y),line(p1.y)),l1=Math.max(line(p0.y),line(p1.y)),x0=Math.min(p0.x,p1.x),x1=Math.max(p0.x,p1.x);
   const hits=[];
   Ls.forEach((L,li)=>{
-    if(li<s.li||li>e.li)return;
+    if(li<l0||li>l1)return;
     const hw=L.lineGap*1.2;
     for(const B of L.bars)B.evX.forEach((ex,k)=>{
       const cx=ex+hw/2;
-      if((li>s.li||cx>=s.x)&&(li<e.li||cx<=e.x))hits.push({bar:B.i,ev:k});
+      if(cx>=x0&&cx<=x1)hits.push({bar:B.i,ev:k});
     });
   });
   return hits.length?{a:hits[0],b:hits[hits.length-1]}:null;
+}
+/* is (x, y) (lay units) where a click enters a note: inside a bar (not the clef/key margin at the line start), on the staff
+   or up to 3 ledger lines off it */
+function wrInStaffBand(lay,x,y){
+  const L=lay&&lay.lines&&lay.lines.find(l=>y>=l.y0&&y<l.y1);if(!L)return false;
+  const top=L.staveTopY-3*L.lineGap,bot=L.staveTopY+7*L.lineGap;
+  if(y<top||y>bot)return false;
+  return L.bars.some((B,j)=>x>=(j?B.x0:Math.max(B.x0,B.nx0))&&x<B.x1); // the line's clef/key margin enters nothing
 }
 /* the clipboard as text for other apps: 'Re5 q · rest 8. · Si♭4+Re4 h' */
 function wrClipText(clip){
@@ -5843,7 +5899,8 @@ function wrUndoRedo(from,to){
   if(!from.length)return;
   wrPlayStop();
   to.push({score:wr.score,cur:wr.cur});
-  const u=from.pop();wr.score=u.score;wr.cur=u.cur;wr.sel=null;wrNoRange();wr.dirty=true;
+  const u=from.pop();wr.score=u.score;wr.cur=u.cur;wr.sel=null;wr.dirty=true;
+  wr.rgap=null;if(!wrRangeOk())wrNoRange(); // the range stays when it still exists (a transpose undone)
   wrSaveDraft();renderWrite();
 }
 const wrUndo=()=>wrUndoRedo(wr.undo,wr.redo),wrRedo=()=>wrUndoRedo(wr.redo,wr.undo);
@@ -5964,9 +6021,11 @@ function wrPinchEnd(){
       return;
     }
     if(!touch&&e.shiftKey&&h.onEv!=null){wrExtendTo({bar:h.bar,ev:h.onEv});return} // Shift+click: extend the range
-    wrG={id:e.pointerId,touch,h,dia0:h.dia,x0:e.clientX,y0:e.clientY,t0:now,moved:false,mode:h.onEv!=null?'select':'place',
-      p0:wrPoint(e.clientX,e.clientY),inRange:h.onEv!=null&&wrRangeOk()&&wrInRange(wr.range,h.bar,h.onEv)};
-    if(wrG.mode==='place'){const top=wrShowGhost(h,e.clientX);wrShowBubble(wrHitName(h),e.clientX,touch?e.clientY-56:top-6)}
+    // the mouse off a head: a drag (any direction) is a selection band, a click on the staff enters a note
+    const p0=wrPoint(e.clientX,e.clientY),staff=!!p0&&wrInStaffBand(wr.lay,p0.x,p0.y);
+    wrG={id:e.pointerId,touch,h,dia0:h.dia,x0:e.clientX,y0:e.clientY,t0:now,moved:false,mode:h.onEv!=null?'select':touch?'place':'band0',
+      p0,staff,inRange:h.onEv!=null&&wrRangeOk()&&wrInRange(wr.range,h.bar,h.onEv)};
+    if(wrG.mode==='place'||(wrG.mode==='band0'&&staff&&!wr.range&&!wr.selMode)){const top=wrShowGhost(h,e.clientX);wrShowBubble(wrHitName(h),e.clientX,touch?e.clientY-56:top-6)}
   });
   st.addEventListener('pointermove',e=>{
     if(wrPtrs.has(e.pointerId))wrPtrs.set(e.pointerId,{x:e.clientX,y:e.clientY,t:performance.now()});
@@ -5988,7 +6047,7 @@ function wrPinchEnd(){
       if(!g.moved&&Math.hypot(dx,dy)>6){
         g.moved=true;
         if(g.mode==='select')g.mode=g.inRange?'shift':'place'; // a drag from a head enters a note; from a selected one moves the range
-        else if(g.mode==='band0'||(g.mode==='place'&&!g.touch&&Math.abs(dx)>Math.abs(dy)))g.mode='band'; // sideways with the mouse: select
+        else if(g.mode==='band0')g.mode='band'; // the mouse dragged from off a head: select
         if(g.mode==='band')wrHideHints();
         if(g.mode==='shift'){wrPlayStop();g.base=wr.score;g.semis=0;wrHideHints()}
       }
@@ -6008,7 +6067,8 @@ function wrPinchEnd(){
     if(e.pointerType==='mouse'&&!e.buttons&&!g){ // hover: the ghost follows the mouse, snapped to lines and spaces
       const h=hitTest(e.clientX,e.clientY);
       st.style.cursor=h&&h.onEv!=null?'pointer':'';
-      if(!h||h.onEv!=null){wrHideHints();return}
+      const p=wrPoint(e.clientX,e.clientY);
+      if(!h||h.onEv!=null||wr.range||wr.selMode||!p||!wrInStaffBand(wr.lay,p.x,p.y)){wrHideHints();return} // no note goes there
       wrShowBubble(wrHitName(h),e.clientX,wrShowGhost(h,e.clientX)-6);
     }
   });
@@ -6024,15 +6084,19 @@ function wrPinchEnd(){
       return;
     }
     if(cancel||g.scroll)return;
-    if(g.mode==='band'||g.mode==='band0'){
-      const r=g.mode==='band'&&g.p0?wrBandRange(wr.lay,g.p0,wrPoint(e.clientX,e.clientY)):null;
+    if(g.mode==='band'){
+      const r=g.p0?wrBandRange(wr.lay,g.p0,wrPoint(e.clientX,e.clientY)):null;
       if(r){wr.cur={bar:r.b.bar,ev:r.b.ev+1};wrSetRange(r.a,r.b)}
       else if(wr.range){wrNoRange();renderWrite()}
       return;
     }
+    // a click (or a tap in Select mode) off the staff, with a range, or in Select mode: only the cursor moves
+    const cursorOnly=(g.mode==='band0'&&(!g.staff||wr.range))||(g.mode!=='select'&&wr.selMode);
+    if(cursorOnly||!g.h){
+      wrNoRange();wr.sel=null;if(g.h)wr.cur={bar:g.h.bar,ev:g.h.ev};wrSaveDraft();renderWrite();return;
+    }
     if(g.mode==='select'&&wr.selMode&&(wrRangeOk()||(wr.sel&&wrEvAt(wr.sel)))){wr.selMode=false;wrExtendTo({bar:g.h.bar,ev:g.h.onEv});return}
     if(g.mode==='select')wrSelect({bar:g.h.bar,ev:g.h.onEv});
-    else if(wr.range&&!g.moved){wrNoRange();wr.sel=null;wr.cur={bar:g.h.bar,ev:g.h.ev};wrSaveDraft();renderWrite()} // a click clears the range
     else if(wr.tool.chord)wrEnter(g.h.dia,null,g.h.near!=null?{bar:g.h.bar,ev:g.h.near}:null,false);
     else wrEnter(g.h.dia,{bar:g.h.bar,ev:g.h.ev},null,wr.tool.rest);
   };

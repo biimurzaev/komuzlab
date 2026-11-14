@@ -433,7 +433,8 @@ for (const [base, v] of VALUES) {
   TRIP_U.push({ u: v * U * 2 / 3, base, dots: 0, tup: 3 });
 }
 /* fewest values summing exactly to n units (longest first); null if there is none. Memoised per table. */
-const valueMemo = new Map([[PLAIN_U, [[]]], [TRIP_U, [[]]]]);
+const MIX_U = PLAIN_U.concat(TRIP_U);
+const valueMemo = new Map([[PLAIN_U, [[]]], [TRIP_U, [[]]], [MIX_U, [[]]]]);
 function unitValues(n, table) {
   const best = valueMemo.get(table);
   for (let i = best.length; i <= n; i++) {
@@ -570,30 +571,60 @@ function clearRange(score, a, b) {
 }
 
 /* pitches of the events from a to b moved by semis, spelt in each bar's key; ties and rests as they were */
+const BLACK = [1, 3, 6, 8, 10];
+const sounding = e => e && !e.rest && e.ps && e.ps.length;
+const shareNote = (e, f) => sounding(e) && sounding(f) && e.ps.some(p => f.ps.some(q => q.m === p.m));
+/* the event right after position p in score order (bar ends included), or null */
+function evAfter(score, p) {
+  for (let bi = p.bar, k = p.ev + 1; bi < score.bars.length; bi++, k = 0) if (k < score.bars[bi].ev.length) return score.bars[bi].ev[k];
+  return null;
+}
+
+/* pitches of the events from a to b moved by semis, spelt in each bar's key (in key 0 a black key is a sharp going
+   up and a flat going down); rests untouched; ties inside the range kept, a tie across its edges dropped when the
+   pitches no longer meet */
 function transposeRange(score, a, b, semis) {
   const s = clone(score), list = rangeList(s, a, b);
   for (const p of list) {
     const ev = s.bars[p.bar].ev[p.ev];
-    if (ev.rest || !ev.ps || !ev.ps.length) continue;
+    if (!sounding(ev)) continue;
     const key = ctx(s, p.bar).key;
-    ev.ps = ev.ps.map(q => spellIn(q.m + semis, key));
+    ev.ps = ev.ps.map(q => {
+      const m = q.m + semis;
+      return spellIn(m, key === 0 && semis < 0 && BLACK.includes(mod12(m)) ? -1 : key);
+    });
     sortPs(ev.ps);
+  }
+  if (list.length && semis) {
+    const first = s.bars[list[0].bar].ev[list[0].ev], lp = list[list.length - 1], last = s.bars[lp.bar].ev[lp.ev];
+    const prev = evBefore(s, list[0]), next = evAfter(s, lp);
+    if (prev && prev.tie && !shareNote(prev, first)) delete prev.tie;
+    if (last.tie && !shareNote(last, next)) delete last.tie;
   }
   return { score: respell(s), cur: a ? { bar: a.bar, ev: a.ev } : { bar: 0, ev: 0 } };
 }
 
-/* events (tie chain) for `beats` of ev; null when not writable with plain values */
+/* note values for these beats: plain values, else plain and triplet values; null when there are none */
+function valuesFor(beats) {
+  const plain = splitBeats(beats);
+  if (plain) return plain;
+  const u = toUnits(beats), vals = u && unitValues(u, MIX_U);
+  return vals ? vals.map(v => (v.tup ? { base: v.base, dots: 0, tup: 3 } : { base: v.base, dots: v.dots })) : null;
+}
+
+/* events (tie chain) for `beats` of ev; null when not writable */
 function pieceEvs(ev, beats, lastTie) {
   if (Math.abs(beats - evBeats(ev)) < EPS) {
     const e = clone(ev);
     if (lastTie) e.tie = true; else delete e.tie;
     return [e];
   }
-  const vals = splitBeats(beats);
+  const vals = valuesFor(beats);
   if (!vals) return null;
   return vals.map((v, k) => {
     const e = clone(ev);
-    e.base = v.base; e.dots = v.dots; delete e.tup;
+    e.base = v.base; e.dots = v.dots;
+    if (v.tup) e.tup = 3; else delete e.tup;
     if (k) delete e.sec;
     const tie = k < vals.length - 1 ? !e.rest : lastTie;
     if (tie && !e.rest) e.tie = true; else delete e.tie;
@@ -637,14 +668,16 @@ function pasteAt(score, cur, clip) {
     let room = cap - off;
     while (queue.length && room > EPS) {
       const q = queue[0];
-      if (q.left <= room + EPS || q.ev.tup) {
-        const ps = pieceEvs(q.ev, q.left, !!q.ev.tie) || [clone(q.ev)];
-        pasted.push(...ps);
+      if (q.left <= room + EPS) {
+        pasted.push(...(pieceEvs(q.ev, q.left, !!q.ev.tie) || [])); // never more than the bar holds
         room -= q.left;
         queue.shift();
-      } else {
+      } else { // crosses the bar line: tied values up to it (triplets too), the rest goes on in the next bar
         const ps = pieceEvs(q.ev, room, !q.ev.rest);
-        if (!ps) { pasted.push(clone(q.ev)); room -= q.left; queue.shift(); continue; }
+        if (!ps) { // not writable up to the bar line: cut it there, rests where they can be written
+          pasted.push(...(pieceEvs(restLike(q.ev), room, false) || []).map(x => { delete x.sec; return x; }));
+          queue.shift(); room = 0; continue;
+        }
         pasted.push(...ps);
         q.left -= room;
         room = 0;
@@ -655,25 +688,40 @@ function pasteAt(score, cur, clip) {
     }
     const span = pasted.reduce((t, e) => t + evBeats(e), 0), end = off + span;
     // existing events: keep what lies outside [off, end), cut what straddles its ends
+    // existing events: keep what lies outside [off, end); a note cut at the start keeps its head, what is left after
+    // the end of a cut note becomes rests (no new attack), and so does the rest of its tie chain
     const head = [], tail = [], secs = [];
-    let t = 0;
+    let t = 0, lastOver = null, cutN = 0;
     for (const e of bar.ev) {
       const st = t, en = t + evBeats(e);
       t = en;
       if (en <= off + EPS) { head.push(e); continue; }
       if (st >= end - EPS) { tail.push(e); continue; }
-      if (st < off - EPS) head.push(...(pieceEvs(e, off - st, false) || [e]));
+      lastOver = e; cutN = 0;
+      if (st < off - EPS) head.push(...(pieceEvs(e, off - st, false) || []));
       else if (e.sec != null) secs.push(e.sec);
       if (en > end + EPS) {
-        const tp = pieceEvs(e, en - end, !!e.tie);
-        if (tp) { tp.forEach(x => delete x.sec); tail.push(...tp); }
+        const tp = pieceEvs(restLike(e), en - end, false);
+        if (tp) { tp.forEach(x => delete x.sec); tail.push(...tp); cutN = tp.length; }
       }
     }
+    const chainAt = !queue.length && lastOver && lastOver.tie && sounding(lastOver) ? lastOver : null;
     if (secs.length && pasted.length) {
       if (head.length) pasted[0].sec = secs[0];
       else if (bar.sec == null) bar.sec = secs[0];
     }
     bar.ev = head.concat(pasted, tail);
+    if (chainAt) { // the cut note's tie chain after the paste: rests
+      let pos = { bar: bi, ev: head.length + pasted.length + cutN - 1 }, prev = chainAt;
+      for (;;) {
+        const nb = pos.ev + 1 < s.bars[pos.bar].ev.length ? { bar: pos.bar, ev: pos.ev + 1 } : (pos.bar + 1 < s.bars.length ? { bar: pos.bar + 1, ev: 0 } : null);
+        const ne = nb && s.bars[nb.bar].ev[nb.ev];
+        if (!ne || !shareNote(prev, ne)) break;
+        s.bars[nb.bar].ev[nb.ev] = restLike(ne);
+        if (!ne.tie) break;
+        prev = ne; pos = nb;
+      }
+    }
     if (pasted.length) {
       if (!rangeA) rangeA = { bar: bi, ev: head.length };
       rangeB = { bar: bi, ev: head.length + pasted.length - 1 };

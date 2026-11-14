@@ -64,14 +64,14 @@ test('paste across a bar line splits with ties', () => {
   assert.deepEqual(r.range, { a: { bar: 1, ev: 2 }, b: { bar: 2, ev: 0 } });
 });
 
-test('paste over the middle of a long note splits it at both ends', () => {
+test('paste over the start of a long note: the leftover becomes rests (no new attack)', () => {
   const s = build({}, [n('C4', 'w'), n('D4'), n('D4'), n('D4'), n('D4')]);
   const clip = { events: [{ base: 'q', dots: 0, ps: [{ m: 64, dia: 30 }] }], beats: 1 };
   const r = S.pasteAt(s, { bar: 0, ev: 0 }, clip);
-  assert.deepEqual(shape(r.score.bars[0]), [['q', 0, '64', false], ['h', 1, '60', false]]);
+  assert.deepEqual(shape(r.score.bars[0]), [['q', 0, '64', false], ['h', 1, 'r', false]]);
   // a cursor inside the bar after a split: the clip goes at that event's start
   const r2 = S.pasteAt(r.score, { bar: 0, ev: 1 }, { events: [clip.events[0], clip.events[0]], beats: 2 });
-  assert.deepEqual(shape(r2.score.bars[0]), [['q', 0, '64', false], ['q', 0, '64', false], ['q', 0, '64', false], ['q', 0, '60', false]]);
+  assert.deepEqual(shape(r2.score.bars[0]), [['q', 0, '64', false], ['q', 0, '64', false], ['q', 0, '64', false], ['q', 0, 'r', false]]);
   allOk(r2.score);
 });
 
@@ -156,4 +156,48 @@ test('transpose keeps a tie across a bar and spells flats in key -1', () => {
   const four = S.transposeRange(s, { bar: 0, ev: 0 }, { bar: 0, ev: 3 }, -2).score;
   assert.deepEqual(four.bars[0].ev.map(e => e.ps[0].m), [70, 70, 70, 70]);
   assert.equal(S.toMel(four)[0][0][0], 70);
+});
+
+test('paste cutting a tied note: its leftover and the tied continuation become rests', () => {
+  const s = build({}, [n('C4'), n('D4'), n('E4'), n('G4', 'w'), n('A4')]);
+  assert.deepEqual(shape(s.bars[1]).map(x => x[2]), ['67', '69']);
+  const clip = { events: [{ base: 'q', dots: 0, ps: [{ m: 72, dia: 35 }] }, { base: '8', dots: 0, ps: [{ m: 74, dia: 36 }] }], beats: 1.5 };
+  const r = S.pasteAt(s, { bar: 0, ev: 2 }, clip);
+  assert.deepEqual(shape(r.score.bars[0]), [['q', 0, '60', false], ['q', 0, '62', false], ['q', 0, '72', false], ['8', 0, '74', false], ['8', 0, 'r', false]]);
+  assert.deepEqual(shape(r.score.bars[1]), [['h', 1, 'r', false], ['q', 0, '69', false]]);
+  allOk(r.score);
+  assert.deepEqual(S.toMel(r.score).map(e => e[0][0]), [60, 62, 72, 74, 69]);
+});
+
+test('a triplet crossing the bar line on paste is split into tied values; no bar overfills', () => {
+  const s = three();
+  const t = m => ({ base: 'q', dots: 0, tup: 3, ps: [{ m, dia: 28 }] });
+  const clip = { events: [t(60), t(60), t(60)], beats: 2 };
+  const r = S.pasteAt(s, { bar: 0, ev: 3 }, clip); // beats 3..5: the 2nd triplet crosses
+  allOk(r.score);
+  r.score.bars.forEach((_, i) => assert.ok(S.barStatus(r.score, i).used <= S.barCap(r.score, i) + 1e-9, 'bar ' + i));
+  const last0 = r.score.bars[0].ev[r.score.bars[0].ev.length - 1];
+  assert.equal(last0.tie, true, 'tied over the bar line');
+  const beats = S.toMel(r.score).map(e => +e[1].toFixed(6));
+  assert.deepEqual(beats.slice(0, 6), [1, 1, 1, 0.666667, 0.666667, 0.666667]);
+});
+
+test('transpose drops a tie at the range edge when the pitches no longer match', () => {
+  const s = build({}, [n('C5'), n('C5'), n('C5'), n('C5', 'h'), n('A4'), n('A4')]);
+  const a = S.transposeRange(s, { bar: 0, ev: 3 }, { bar: 0, ev: 3 }, 1).score;
+  assert.equal(a.bars[0].ev[3].tie, undefined, 'tie out of the range');
+  const b = S.transposeRange(s, { bar: 1, ev: 0 }, { bar: 1, ev: 0 }, 1).score;
+  assert.equal(b.bars[0].ev[3].tie, undefined, 'tie into the range');
+  const c = S.transposeRange(s, { bar: 0, ev: 3 }, { bar: 1, ev: 0 }, 1).score;
+  assert.equal(c.bars[0].ev[3].tie, true, 'whole chain moved: kept');
+});
+
+test('key 0: a black key is a sharp going up, a flat going down', () => {
+  const s = build({}, [n('E4'), n('F4'), n('C4')]);
+  const dn = S.transposeRange(s, { bar: 0, ev: 0 }, { bar: 0, ev: 0 }, -1).score.bars[0].ev[0].ps[0];
+  assert.deepEqual([dn.m, dn.dia, dn.shown], [63, 30, -1], 'Eb');
+  const up = S.transposeRange(s, { bar: 0, ev: 1 }, { bar: 0, ev: 1 }, 1).score.bars[0].ev[1].ps[0];
+  assert.deepEqual([up.m, up.dia, up.shown], [66, 31, 1], 'F#');
+  const b = S.transposeRange(s, { bar: 0, ev: 2 }, { bar: 0, ev: 2 }, -1).score.bars[0].ev[2].ps[0];
+  assert.deepEqual([b.m, b.dia], [59, 27], 'C - 1 = B natural');
 });
