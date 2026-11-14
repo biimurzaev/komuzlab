@@ -532,6 +532,8 @@ body.on-launch .topbar,body.on-launch .skip{display:none}
 .hum-err .msg.err{color:var(--ink)}
 .hum-foot{display:flex;gap:var(--space-100);align-items:center;flex-wrap:wrap}
 .hum-rec{min-width:176px;min-height:48px}
+.hum-prac{min-height:48px}
+.hum-prac[aria-pressed="true"]{background:var(--accent-soft);border-color:var(--accent)}
 .hum-rec .ic{width:20px;height:20px}
 .hum[data-phase="count"] .hum-rec,.hum[data-phase="rec"] .hum-rec{background:var(--ink);border-color:var(--ink)}
 .wr-foot .wr-hum{margin-left:auto}
@@ -1107,6 +1109,7 @@ body.on-launch .topbar,body.on-launch .skip{display:none}
           <button class="chip" data-ts="2/4">2/4</button><button class="chip" data-ts="3/4">3/4</button><button class="chip" data-ts="4/4">4/4</button><button class="chip" data-ts="6/8">6/8</button>
         </div>
         <p class="body-5" id="humTsLock" hidden></p>
+        <button class="chip" id="humEighths" aria-pressed="false" hidden title="Click every eighth note instead of every dotted quarter">Click eighths</button>
       </div>
       <div class="hum-f hum-wide">
         <span class="lbl" id="humMetroL">Beat</span>
@@ -1114,6 +1117,7 @@ body.on-launch .topbar,body.on-launch .skip{display:none}
           <button data-m="sound" aria-pressed="false">Sound</button><button data-m="blink" aria-pressed="false">Blink</button><button data-m="both" aria-pressed="false">Both</button>
         </div>
         <label class="hum-vol"><span class="lbl">Volume</span><input type="range" id="humVol" min="0" max="100" step="5"><span class="caption-4" id="humVolV"></span></label>
+        <p class="caption-5 hum-calv" id="humBlinkNote" hidden>The volume is off, so the beat blinks instead.</p>
       </div>
       <div class="hum-f">
         <span class="lbl">Timing</span>
@@ -1125,7 +1129,7 @@ body.on-launch .topbar,body.on-launch .skip{display:none}
       <div class="hum-blink" id="humBlink" aria-hidden="true"><i></i><b id="humCount"></b></div>
       <canvas class="hum-cv" id="humCv" role="img" aria-label="Live pitch line over the beat grid"></canvas>
     </div>
-    <p class="sr-only" id="humLive" aria-live="assertive"></p>
+    <p class="sr-only" id="humLive" aria-live="polite"></p>
     <p class="msg" id="humMsg" aria-live="polite"></p>
     <div class="hum-err" id="humErr" hidden>
       <p class="msg err" id="humErrTxt"></p>
@@ -1133,6 +1137,7 @@ body.on-launch .topbar,body.on-launch .skip{display:none}
     </div>
     <div class="hum-foot">
       <button class="btn button-lg hum-rec" id="humRec"><svg class="ic" aria-hidden="true"><use href="#i-microphone"/></svg><span>Record</span></button>
+      <button class="btn ghost hum-prac" id="humPrac" aria-pressed="false" title="Hear the count-in and the beat without recording"><svg class="ic" aria-hidden="true"><use href="#i-play"/></svg><span>Practice</span></button>
     </div>
   </div>
 </div>
@@ -6991,24 +6996,36 @@ shelfBuild();shelfRuler();
 addEventListener('hashchange',()=>onRoute(false));onRoute(true);
 /* ---------- Hum: hum a tune with a metronome, live pitch line (transcription after Stop: next step) ---------- */
 /* hum-pure:start — metronome, blink, count-in and calibration maths for the Hum window. No DOM, no audio.
-   bpm is always quarter notes (like the sheet's ♩ =); the metronome clicks on the time signature's beat note. */
-function humBeatSec(bpm,ts){return 60/bpm*4/ts[1]}
+   bpm is always quarter notes (like the sheet's ♩ =). The meter says what the metronome clicks: the beat note in simple
+   time, the dotted quarter in 6/8, 9/8, 12/8 (or the eighths, when asked). beat = quarter notes per click, n = clicks a bar. */
+function humMeter(ts,eighths){const compound=ts[1]===8&&ts[0]>3&&ts[0]%3===0;
+  return compound&&!eighths?{beat:1.5,n:ts[0]/3,compound}:{beat:4/ts[1],n:ts[0],compound}}
+function humBeatSec(bpm,M){return 60/bpm*M.beat}
 /* clicks k >= nextK starting before `until` (k = 0 is the first count-in click at t0; one bar of count-in, so beat 1 of
    the take is k = n). accent: beat 1 of a bar; count: the count-in number shown (n..1), 0 after it. maxK caps the run. */
-function humDue(bpm,ts,t0,nextK,until,maxK){
-  const b=humBeatSec(bpm,ts),n=ts[0],out=[];
+function humDue(bpm,M,t0,nextK,until,maxK){
+  const b=humBeatSec(bpm,M),n=M.n,out=[];
   for(let k=nextK;maxK==null||k<maxK;k++){const t=t0+k*b;if(t>=until)break;out.push({k,t,accent:k%n===0,count:k<n?n-k:0})}
   return out;
 }
+/* flash cap (photosensitivity): the blink shows on every `every`-th click so it never flashes more than 3 times a second */
+function humBlinkEvery(bpm,M){return Math.max(1,Math.ceil(bpm/60/M.beat/3-1e-9))}
+/* which clicks blink: beat 1 always, other beats only when at least `every` clicks from the last blink and the next beat 1;
+   when a whole bar is shorter than that, beat 1 of every few bars */
+function humBlinkOn(k,n,every){
+  if(every<=1)return true;const p=k%n;
+  if(n>=every)return p%every===0&&(p===0||n-p>=every);
+  return p===0&&Math.floor(k/n)%Math.ceil(every/n)===0;
+}
 /* blink brightness at `now`: 1 on beat 1, 0.55 on the other beats, fading out (ease-out) over 60 % of the beat */
-function humBlink(bpm,ts,t0,now,maxK){
-  const b=humBeatSec(bpm,ts);if(now<t0-1e-9)return{level:0,k:-1,accent:false};
-  const x=(now-t0)/b,k=Math.floor(x+1e-9),accent=k%ts[0]===0;
-  if(maxK!=null&&k>=maxK)return{level:0,k,accent};
+function humBlink(bpm,M,t0,now,maxK){
+  const b=humBeatSec(bpm,M);if(now<t0-1e-9)return{level:0,k:-1,accent:false};
+  const x=(now-t0)/b,k=Math.floor(x+1e-9),accent=k%M.n===0;
+  if((maxK!=null&&k>=maxK)||!humBlinkOn(k,M.n,humBlinkEvery(bpm,M)))return{level:0,k,accent};
   const e=Math.max(0,1-Math.max(0,x-k)/0.6);return{level:e*e*(accent?1:0.55),k,accent};
 }
 /* the count-in number to show at `now` (n..1 over the first bar), 0 before and after */
-function humCountAt(bpm,ts,t0,now){if(now<t0)return 0;const k=Math.floor((now-t0)/humBeatSec(bpm,ts)+1e-9);return k<ts[0]?ts[0]-k:0}
+function humCountAt(bpm,M,t0,now){if(now<t0)return 0;const k=Math.floor((now-t0)/humBeatSec(bpm,M)+1e-9);return k<M.n?M.n-k:0}
 /* calibration: each tap goes to its nearest click when within a third of a beat; one tap per click (the closer one);
    the offset is the median of tap - click in ms (rounded), or null when fewer than 5 clicks got a tap */
 function humTapOffset(taps,clicks,beat){
@@ -7019,8 +7036,8 @@ function humTapOffset(taps,clicks,beat){
   const s=[...best.values()].sort((x,y)=>x-y),m=s.length;
   return Math.round(1000*(m%2?s[m>>1]:(s[m/2-1]+s[m/2])/2));
 }
-/* tap tempo: the taps follow the clicks (one per beat note); the field shows quarter notes, 30..240 */
-function humTapBpm(perClick,ts){return perClick==null?null:Math.max(30,Math.min(240,Math.round(perClick*4/ts[1])))}
+/* tap tempo: the taps follow the clicks; the field shows quarter notes, 30..240 */
+function humTapBpm(perClick,M){return perClick==null?null:Math.max(30,Math.min(240,Math.round(perClick*M.beat)))}
 /* pitch lanes on the live view keep their span and move by octaves to keep the voice inside (2 lanes of margin) */
 function humRange(r,m){if(m==null)return r;const[lo,hi]=r;let k=0;
   while(m<lo+12*k+2&&k>-8)k--;while(m>hi+12*k-2&&k<8)k++;return[lo+12*k,hi+12*k]}
@@ -7029,17 +7046,24 @@ function humToBeat(t,beat1,lat,bpm){return(t-lat-beat1)*bpm/60}
 function humJoin(chunks){let n=0;for(const c of chunks)n+=c.length;const o=new Float32Array(n);let i=0;for(const c of chunks){o.set(c,i);i+=c.length}return o}
 /* hum-pure:end */
 /* The window: tempo (typed, ±, tap), time signature (locked from Write), metronome Sound / Blink / Both + volume,
-   Calibrate (tap along 8 clicks), Record → one bar of count-in → live pitch line → Stop. All sound goes through the
-   Transport as owner 'hum'; closing (Esc, Close) stops the mic and the clicks. The take (pcm at the context rate, beat 1,
-   bpm, ts, latency) is kept in __hum.state.take for the transcription. */
+   Practice (the beat without recording), Calibrate (tap along 8 clicks), Record → one bar of count-in → live pitch line
+   → Stop. All sound goes through the Transport as owner 'hum'; closing (Esc, Close) stops the mic and the clicks.
+   The take is kept in __hum.state.take for the transcription:
+     {pcm, sr, t0, beat1, startT, bpm, ts, eighths, latencyMs (hardware: output + base + input), tapBiasMs (Calibrate, or 0),
+      from, capture, dur}
+   Transcription passes latencyMs: take.latencyMs + take.tapBiasMs to KHum.analyze (startT is seconds into pcm). */
 const HUM_MODES=['sound','blink','both'];
-const HUM={open:false,from:'import',ts:[4,4],tsLocked:false,bpm:90,mode:'both',vol:70,phase:'idle',
-  t0:0,beat1:0,nextK:0,maxK:null,clicks:[],taps:[],tapTimes:[],mic:null,raf:0,frames:[],range:[48,67],peak:0,latSec:0,take:null,ret:null,ro:null};
+const HUM={open:false,from:'import',ts:[4,4],eighths:false,tsLocked:false,bpm:90,mode:'both',vol:70,phase:'idle',attempt:0,
+  t0:0,beat1:0,nextK:0,maxK:null,clicks:[],taps:[],tapTimes:[],mic:null,raf:0,frames:[],range:[48,67],peak:0,latSec:0,hwMs:0,biasMs:0,take:null,ret:null,ro:null};
 {const m=lsGet('komuz-hum-metro');if(HUM_MODES.includes(m))HUM.mode=m;const v=lsGet('komuz-hum-vol');if(typeof v==='number'&&v>=0&&v<=100)HUM.vol=v}
+const humM=()=>humMeter(HUM.ts,HUM.eighths);
 const humBias=()=>{const v=lsGet('komuz-hum-latency');return typeof v==='number'&&isFinite(v)?v:null};
-const humBusy=()=>['asking','count','rec','cal'].includes(HUM.phase);
+const humBusy=()=>['asking','count','rec','cal','practice'].includes(HUM.phase);
 const humSoundOn=()=>HUM.mode!=='blink'&&HUM.vol>0;
+const humBlinkShown=()=>HUM.mode!=='sound'||HUM.vol===0; // Sound with the volume off falls back to Blink
 const humOutMs=c=>((c.outputLatency||0)+(c.baseLatency||0))*1000;
+/* Safari can leave the context 'interrupted' (a call, another app's audio): resume on the next gesture in the window */
+function humWake(c){if(c&&c.state!=='running'&&c.state!=='closed')try{c.resume()}catch(e){}}
 /* the AudioContext time being heard right now (or at a performance.now() stamp): clicks line up with what the ear gets */
 function humHeard(c,perf){const p=perf==null?performance.now():perf;
   try{const o=c.getOutputTimestamp&&c.getOutputTimestamp();if(o&&o.contextTime>0&&o.performanceTime>0)return o.contextTime+(p-o.performanceTime)/1000}catch(e){}
@@ -7050,20 +7074,29 @@ function humClick(c,t,accent){
   if(!humNoise||humNoise.sampleRate!==c.sampleRate){const n=Math.round(c.sampleRate*0.015);humNoise=c.createBuffer(1,n,c.sampleRate);const y=humNoise.getChannelData(0);for(let i=0;i<n;i++)y[i]=(Math.random()*2-1)*Math.exp(-i/(n*0.22))}
   const s=c.createBufferSource(),f=c.createBiquadFilter(),g=c.createGain(),v=HUM.vol/100;
   s.buffer=humNoise;f.type='bandpass';f.frequency.value=accent?3400:2300;f.Q.value=0.9;g.gain.value=(accent?1:0.6)*2.2*v*v;
-  s.connect(f);f.connect(g);g.connect(c.destination);s.start(Math.max(t,c.currentTime));
+  s.connect(f);f.connect(g);g.connect(c.destination);s.start(t);
   const un=Transport.track(s,g);if(un)s.onended=un;
 }
-/* lookahead scheduler: every 25 ms, the clicks due in the next 120 ms go on the AudioContext clock */
-function humTick(){
+/* lookahead scheduler: every 25 ms, the clicks due in the next 300 ms go on the AudioContext clock (a stalled main thread
+   or a throttled tab does not drop them). A click whose time has passed is skipped and not counted. */
+const HUM_AHEAD=0.3;
+function humTick(until){
   if(!Transport.is('hum')||!ctx)return;
-  const due=humDue(HUM.bpm,HUM.ts,HUM.t0,HUM.nextK,ctx.currentTime+0.12,HUM.maxK);
-  for(const d of due){HUM.clicks.push(d.t);if(humSoundOn()&&d.t>=ctx.currentTime-0.01)humClick(ctx,d.t,d.accent)}
+  const now=ctx.currentTime,due=humDue(HUM.bpm,humM(),HUM.t0,HUM.nextK,Math.max(until||0,now+HUM_AHEAD),HUM.maxK);
+  for(const d of due){if(d.t<now)continue;HUM.clicks.push(d.t);if(humSoundOn())humClick(ctx,d.t,d.accent)}
   if(due.length)HUM.nextK=due[due.length-1].k+1;
-  humPhase();Transport.timer(humTick,25);
+  if(humPhase())return;
+  Transport.timer(()=>humTick(),25);
+}
+/* start the clicks: the whole count-in bar goes on the clock at once */
+function humStartBeat(c,maxK){
+  const M=humM();HUM.t0=c.currentTime+0.3;HUM.beat1=HUM.t0+M.n*humBeatSec(HUM.bpm,M);HUM.nextK=0;HUM.maxK=maxK;HUM.clicks=[];
+  humTick(HUM.beat1+0.001);
 }
 /* ---- microphone ---- */
-const HUM_WK="registerProcessor('khum-cap',class extends AudioWorkletProcessor{constructor(){super();this.b=new Float32Array(2048);this.n=0;this.t=0}"+
-  "f(){this.port.postMessage({t:this.t,d:this.b.slice(0,this.n)});this.n=0}"+
+const HUM_WK="registerProcessor('khum-cap',class extends AudioWorkletProcessor{constructor(){super();this.b=new Float32Array(2048);this.n=0;this.t=0;"+
+  "this.port.onmessage=e=>{if(e.data==='flush'){this.f();this.port.postMessage({flushed:true})}}}"+
+  "f(){if(this.n)this.port.postMessage({t:this.t,d:this.b.slice(0,this.n)});this.n=0}"+
   "process(i){const c=i[0]&&i[0][0];if(c){if(this.n+c.length>this.b.length)this.f();if(!this.n)this.t=currentTime;this.b.set(c,this.n);this.n+=c.length;if(this.n>=1024)this.f()}return true}})";
 function humErrKind(e){const n=e&&e.name;
   if(n==='NotAllowedError'||n==='SecurityError'||n==='PermissionDeniedError')return'blocked';
@@ -7073,6 +7106,7 @@ const HUM_ERR={
   blocked:'Microphone is blocked for this page. Allow it in the browser\'s site settings, or open KomuzLab on its own site.',
   nodevice:'No microphone found. Plug one in or pick one in the browser\'s settings, then press Record again.',
   busy:'The microphone is in use by another app, or it could not start. Close the other app and press Record again.',
+  lost:'The microphone stopped during the take (unplugged, or taken by another app). Check it and press Record again.',
   insecure:'The microphone only works on a secure page (https). Open KomuzLab on its own site to hum.',
   unsupported:'This browser can\'t use the microphone here. Try a current Chrome, Safari or Firefox.',
   other:'The microphone could not start. Press Record to try again.'};
@@ -7081,14 +7115,14 @@ async function humCapture(c,stream){
   const src=c.createMediaStreamSource(stream),sink=c.createGain();sink.gain.value=0;sink.connect(c.destination);
   const F=Math.max(1,Math.round(c.sampleRate/12000)),tr=stream.getAudioTracks()[0];
   let inMs=0;try{const st=tr&&tr.getSettings&&tr.getSettings();if(st&&typeof st.latency==='number')inMs=st.latency*1000}catch(e){}
-  const m={stream,src,sink,node:null,kind:'',chunks:[],t0:null,n:0,sr:c.sampleRate,F,dsr:c.sampleRate/F,lv:[],lOff:0,lp:0,acc:0,accN:0,inMs};
+  const m={stream,src,sink,node:null,kind:'',chunks:[],t0:null,n:0,sr:c.sampleRate,F,dsr:c.sampleRate/F,lv:[],lOff:0,lp:0,acc:0,accN:0,inMs,flushed:null};
   const onChunk=(t,d)=>{if(HUM.mic!==m)return;if(m.t0==null)m.t0=t;m.chunks.push(d);m.n+=d.length;humLive(m,d)};
   if(window.AudioWorkletNode&&c.audioWorklet&&!window.__humNoWorklet){
     try{
-      if(!humWk){const u=URL.createObjectURL(new Blob([HUM_WK],{type:'text/javascript'}));humWk=c.audioWorklet.addModule(u)}
+      if(!humWk){const u=URL.createObjectURL(new Blob([HUM_WK],{type:'text/javascript'}));humWk=c.audioWorklet.addModule(u);humWk.then(()=>URL.revokeObjectURL(u),()=>URL.revokeObjectURL(u))}
       await humWk;
       const n=new AudioWorkletNode(c,'khum-cap',{numberOfInputs:1,numberOfOutputs:1,channelCount:1,channelCountMode:'explicit',outputChannelCount:[1]});
-      n.port.onmessage=e=>onChunk(e.data.t,e.data.d);m.node=n;m.kind='worklet';
+      n.port.onmessage=e=>{const d=e.data;if(d&&d.flushed){const f=m.flushed;m.flushed=null;if(f)f()}else if(d&&d.d)onChunk(d.t,d.d)};m.node=n;m.kind='worklet';
     }catch(e){humWk=null;m.node=null}
   }
   if(!m.node){
@@ -7097,8 +7131,12 @@ async function humCapture(c,stream){
     m.node=n;m.kind='script';
   }
   src.connect(m.node);m.node.connect(sink);
+  if(tr)tr.onended=()=>{if(HUM.mic!==m)return;const t=HUM.phase;HUM.phase='idle';humHalt();humMsg('');if(t==='count'||t==='rec')humErr('lost')};
   return m;
 }
+/* the worklet holds up to 1024 samples: ask for them before the take is put together (at most 150 ms) */
+function humFlush(m){if(!m||m.kind!=='worklet')return Promise.resolve();
+  return new Promise(res=>{const done=()=>{clearTimeout(to);res()},to=setTimeout(()=>{m.flushed=null;res()},150);m.flushed=done;try{m.node.port.postMessage('flush')}catch(e){done()}})}
 /* live line: the input, averaged down to ~12 kHz, through KHum.pitchFrames on 40 ms windows every 10 ms */
 function humLive(m,d){
   const F=m.F;for(let i=0;i<d.length;i++){m.acc+=d[i];if(++m.accN===F){m.lv.push(m.acc/F);m.acc=0;m.accN=0}}
@@ -7121,60 +7159,75 @@ function humDropMic(){const m=HUM.mic;if(!m)return;HUM.mic=null;
   try{m.src.disconnect()}catch(e){}try{m.node.disconnect()}catch(e){}try{m.sink.disconnect()}catch(e){}
   if(m.node.port)try{m.node.port.onmessage=null;m.node.port.close()}catch(e){}
   if(m.kind==='script')m.node.onaudioprocess=null;
-  m.stream.getTracks().forEach(t=>{try{t.stop()}catch(e){}})}
-/* everything off: clicks (Transport), mic, animation. Safe to call twice (Transport.stop calls it back). */
+  m.stream.getTracks().forEach(t=>{t.onended=null;try{t.stop()}catch(e){}})}
+/* everything off: clicks (Transport), mic, animation. Safe to call twice (Transport.stop calls it back). A pending
+   microphone request is cancelled too (its attempt token goes stale). */
 function humHalt(){
-  cancelAnimationFrame(HUM.raf);HUM.raf=0;
+  cancelAnimationFrame(HUM.raf);HUM.raf=0;HUM.attempt++;
   if(Transport.is('hum'))Transport.stop();
   humDropMic();
   if(humBusy())HUM.phase='idle';
   humRender();humDraw(HUM.phase==='done'?HUM.lastNow:null);
 }
 async function humRecord(){
+  if(HUM.phase==='practice')humHalt();
   if(humBusy())return;
   humErr(null);HUM.phase='idle';
   const c=ac();if(!c){humErr('unsupported');return}
+  humWake(c);
   if(window.isSecureContext===false){humErr('insecure');return}
   if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia){humErr('unsupported');return}
+  const tok=++HUM.attempt;
   HUM.phase='asking';humMsg('Asking for the microphone…');humRender();
+  const gone=()=>tok!==HUM.attempt||!HUM.open||HUM.phase!=='asking';
   let stream;
   try{stream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:false,autoGainControl:false,channelCount:1}})}
-  catch(e){if(HUM.phase==='asking'){humMsg('');humErr(humErrKind(e))}return}
-  const gone=()=>!HUM.open||HUM.phase!=='asking';
+  catch(e){if(!gone()){humMsg('');humErr(humErrKind(e))}return}
   if(gone()){stream.getTracks().forEach(t=>t.stop());return}
   let m;try{m=await humCapture(c,stream)}catch(e){stream.getTracks().forEach(t=>t.stop());if(!gone()){humMsg('');humErr('other')}return}
-  HUM.mic=m;if(gone()){humDropMic();return}
+  if(gone()){HUM.mic=m;humDropMic();return}
+  HUM.mic=m;
   Transport.start('hum');Transport.onStop(humHalt);
-  HUM.latSec=(humOutMs(c)+m.inMs+(humBias()||0))/1000;
-  HUM.t0=c.currentTime+0.3;HUM.beat1=HUM.t0+HUM.ts[0]*humBeatSec(HUM.bpm,HUM.ts);HUM.nextK=0;HUM.maxK=null;HUM.clicks=[];
+  HUM.hwMs=humOutMs(c)+m.inMs;HUM.biasMs=humBias()||0;HUM.latSec=(HUM.hwMs+HUM.biasMs)/1000;
   HUM.frames=[];HUM.peak=0;HUM.take=null;HUM.phase='count';
-  humMsg('');humRender();humTick();humLoop();
+  humMsg('');humRender();humStartBeat(c,null);humLoop();
 }
-/* Stop: keep the take for the transcription */
-function humStop(){
+/* Stop: keep the take for the transcription (the worklet's last samples are fetched first) */
+async function humStop(){
   const m=HUM.mic,had=HUM.phase==='rec';
   if(had&&m&&m.t0!=null){
+    HUM.phase='stopping';cancelAnimationFrame(HUM.raf);HUM.raf=0;if(Transport.is('hum'))Transport.cut();
+    await humFlush(m);
     const pcm=humJoin(m.chunks);
-    HUM.take={pcm,sr:m.sr,t0:m.t0,beat1:HUM.beat1,startT:HUM.beat1-m.t0,bpm:HUM.bpm,ts:HUM.ts.slice(),latencyMs:Math.round(HUM.latSec*1000),
-      from:HUM.from,capture:m.kind,dur:pcm.length/m.sr};
+    HUM.take={pcm,sr:m.sr,t0:m.t0,beat1:HUM.beat1,startT:HUM.beat1-m.t0,bpm:HUM.bpm,ts:HUM.ts.slice(),eighths:humM().compound&&HUM.eighths,
+      latencyMs:Math.round(HUM.hwMs),tapBiasMs:Math.round(HUM.biasMs),from:HUM.from,capture:m.kind,dur:pcm.length/m.sr};
   }
   HUM.phase=had&&HUM.take?'done':'idle';humHalt();
   if(HUM.phase==='done'){const s=Math.max(0,HUM.take.dur-HUM.take.startT);humMsg(`Recorded ${s.toFixed(1)} s after the count-in. Turning it into notes comes next.`)}
   else humMsg('Stopped during the count-in. Press Record when you are ready.');
 }
+/* ---- Practice: the count-in and the beat, no microphone, until Stop ---- */
+function humPractice(){
+  if(HUM.phase==='practice'){humHalt();humMsg('');return}
+  if(humBusy())return;const c=ac();if(!c)return;humWake(c);
+  humErr(null);Transport.start('hum');Transport.onStop(humHalt);
+  HUM.phase='practice';HUM.frames=[];HUM.latSec=0;
+  humMsg('Practice: the count-in, then the beat. Nothing is recorded.');
+  humRender();humStartBeat(c,null);humLoop();
+}
 /* ---- calibration: tap along 8 clicks; the median offset is this device's timing ---- */
 function humCalibrate(){
-  if(humBusy())return;const c=ac();if(!c)return;
+  if(humBusy())return;const c=ac();if(!c)return;humWake(c);
   humErr(null);Transport.start('hum');Transport.onStop(humHalt);
-  HUM.phase='cal';HUM.t0=c.currentTime+0.6;HUM.nextK=0;HUM.maxK=8;HUM.clicks=[];HUM.taps=[];
-  humMsg(HUM.mode==='blink'?'Tap with each blink: 8 blinks. Use the button, Space or Enter.':'Tap with each click: 8 clicks. Use the button, Space or Enter.');
-  humRender();humTick();humLoop();$('humCalV').textContent='0 of 8 taps';
-  Transport.timer(humCalDone,(HUM.t0-c.currentTime+8*humBeatSec(HUM.bpm,HUM.ts)+0.3)*1000);
+  HUM.phase='cal';HUM.taps=[];
+  humMsg(humSoundOn()?'Tap with each click: 8 clicks. Use the button, Space or Enter.':'Tap with each blink: 8 blinks. Use the button, Space or Enter.');
+  humRender();humStartBeat(c,8);humLoop();$('humCalV').textContent='0 of 8 taps';
+  Transport.timer(humCalDone,(HUM.t0-c.currentTime+8*humBeatSec(HUM.bpm,humM())+0.3)*1000);
 }
 function humCalTap(perf){if(HUM.phase!=='cal'||!ctx)return;HUM.taps.push(humHeard(ctx,perf));$('humCalV').textContent=`${Math.min(8,HUM.taps.length)} of 8 taps`}
 function humCalDone(){
   if(HUM.phase!=='cal')return;
-  const off=humTapOffset(HUM.taps,HUM.clicks.slice(0,8),humBeatSec(HUM.bpm,HUM.ts));
+  const off=humTapOffset(HUM.taps,HUM.clicks,humBeatSec(HUM.bpm,humM()));
   HUM.phase='idle';humHalt();
   if(off==null)humMsg('Not enough taps landed near the beat. Press Calibrate and try again.');
   else{lsSet('komuz-hum-latency',off);humMsg(`Saved: you tap ${off>0?'+':''}${off} ms against the beat. Takes are lined up with that.`)}
@@ -7183,29 +7236,32 @@ function humCalDone(){
 /* count-in over -> recording; the longest take ends itself. From the scheduler too, so a hidden tab (no frames) still moves on. true when it stopped */
 function humPhase(){
   if(HUM.phase==='count'&&ctx&&humHeard(ctx)>=HUM.beat1){HUM.phase='rec';humRender();humSay('Recording')}
-  if(HUM.phase==='rec'&&HUM.mic&&HUM.mic.n/HUM.mic.sr>180){humStop();humMsg('Stopped after 3 minutes, the longest take.');return true}
+  if(HUM.phase==='rec'&&HUM.mic&&HUM.mic.n/HUM.mic.sr>180){humStop().then(()=>humMsg('Stopped after 3 minutes, the longest take.'));return true}
   return false;
 }
-/* ---- animation: blink, count-in, phase change, canvas ---- */
+/* ---- animation: blink, count-in, canvas ---- */
 function humLoop(){
   cancelAnimationFrame(HUM.raf);
   const step=()=>{
     if(!humBusy()||!ctx){HUM.raf=0;return}
     const now=humHeard(ctx);
     if(humPhase())return;
-    const bl=humBlink(HUM.bpm,HUM.ts,HUM.t0,now,HUM.maxK),cnt=HUM.phase==='count'?humCountAt(HUM.bpm,HUM.ts,HUM.t0,now):0;
-    humShowBlink(HUM.mode==='sound'?0:bl.level,cnt);
+    const M=humM(),bl=humBlink(HUM.bpm,M,HUM.t0,now,HUM.maxK),counting=HUM.phase==='count'||(HUM.phase==='practice'&&now<HUM.beat1);
+    const cnt=counting?humCountAt(HUM.bpm,M,HUM.t0,now):0;
+    humShowBlink(humBlinkShown()?bl.level:0,cnt,humBlinkShown());
     if(cnt&&cnt!==HUM.lastCnt)humSay(String(cnt));HUM.lastCnt=cnt;
     if(HUM.phase!=='cal')humDraw((now-HUM.beat1)*HUM.bpm/60);
     HUM.raf=requestAnimationFrame(step);
   };
   HUM.lastCnt=0;HUM.raf=requestAnimationFrame(step);
 }
-function humShowBlink(level,cnt){
-  const el=$('humBlink'),disc=el.firstElementChild,n=$('humCount');
-  disc.style.opacity=(0.08+0.92*level).toFixed(3);
+/* the disc: 0.08 -> 1 opacity (and a small scale) on a blink; with reduced motion only a gentle 0.6 -> 1 opacity change */
+function humShowBlink(level,cnt,on){
+  const el=$('humBlink'),disc=el.firstElementChild,n=$('humCount'),rm=RM.matches&&on&&humBusy();
+  const op=rm?0.6+0.4*level:0.08+0.92*level;
+  disc.style.opacity=op.toFixed(3);
   disc.style.transform=RM.matches?'':`scale(${(0.86+0.14*level).toFixed(3)})`;
-  n.textContent=cnt?String(cnt):'';n.style.color=level>0.45?'var(--on-accent)':'var(--ink)';
+  n.textContent=cnt?String(cnt):'';n.style.color=op>0.5?'var(--on-accent)':'var(--ink)';
 }
 let humCol=null;
 function humDraw(nowBeat){
@@ -7214,14 +7270,14 @@ function humDraw(nowBeat){
   if(cv.width!==Math.round(w*dpr)||cv.height!==Math.round(h*dpr)){cv.width=Math.round(w*dpr);cv.height=Math.round(h*dpr)}
   if(!humCol){const cs=getComputedStyle(document.documentElement),g=k=>cs.getPropertyValue(k).trim();humCol={ink:g('--ink'),muted:g('--muted'),line:g('--line'),strong:g('--line-strong'),accent:g('--accent'),paper:g('--paper'),font:g('--font')}}
   const C=humCol,x2=cv.getContext('2d');x2.setTransform(dpr,0,0,dpr,0,0);x2.clearRect(0,0,w,h);
-  const bar=HUM.ts[0]*4/HUM.ts[1],step=4/HUM.ts[1],start=-bar,gut=44,pw=w-gut,top=24,ph=h-top-8;
+  const M=humM(),step=M.beat,bar=M.n*M.beat,start=-bar,gut=44,pw=w-gut,top=24,ph=h-top-8;
   if(nowBeat==null)nowBeat=start;
   const span=Math.max(8,2*bar),ppb=pw/span,view=Math.max(start,nowBeat-0.65*span);
   const X=b=>gut+(b-view)*ppb,[lo,hi]=HUM.range,Y=m=>top+(hi-m)/(hi-lo)*ph;
   x2.font=`500 12px ${C.font||'sans-serif'}`;x2.textBaseline='middle';
   // the count-in bar, shaded
   const ci0=Math.max(gut,X(start)),ci1=Math.min(w,X(0));if(ci1>ci0){x2.fillStyle=C.paper;x2.fillRect(ci0,top,ci1-ci0,ph)}
-  // lanes: natural notes, Do stronger, labelled Do Re Mi
+  // lanes: natural notes, Do stronger, labelled Do Re Mi (labels thinned so they never overlap)
   let lastY=1e9;for(let m=Math.ceil(lo);m<=hi;m++){const pc=((m%12)+12)%12;if(![0,2,4,5,7,9,11].includes(pc))continue;const y=Math.round(Y(m))+.5;
     x2.strokeStyle=pc===0?C.strong:C.line;x2.lineWidth=1;x2.beginPath();x2.moveTo(gut,y);x2.lineTo(w,y);x2.stroke();
     if(y<=lastY-13){lastY=y;x2.fillStyle=pc===0?C.ink:C.muted;x2.textAlign='left';x2.fillText(so(m)+(pc===0?oct(m):''),4,y)}}
@@ -7240,7 +7296,7 @@ function humDraw(nowBeat){
     if(pen&&f.b-pb<0.15&&Math.abs(f.m-pm)<2.5)x2.lineTo(x,y);else x2.moveTo(x,y);pen=true;pb=f.b;pm=f.m}
   x2.stroke();
   // playhead
-  if(HUM.phase==='count'||HUM.phase==='rec'||HUM.phase==='done'){const x=Math.round(X(nowBeat))+.5;if(x>=gut&&x<=w){x2.strokeStyle=C.ink;x2.lineWidth=2;x2.beginPath();x2.moveTo(x,top-4);x2.lineTo(x,top+ph);x2.stroke()}}
+  if(['count','rec','done','practice'].includes(HUM.phase)){const x=Math.round(X(nowBeat))+.5;if(x>=gut&&x<=w){x2.strokeStyle=C.ink;x2.lineWidth=2;x2.beginPath();x2.moveTo(x,top-4);x2.lineTo(x,top+ph);x2.stroke()}}
   HUM.lastNow=nowBeat;
 }
 /* ---- the window ---- */
@@ -7249,21 +7305,24 @@ function humSay(t){$('humLive').textContent=t}
 function humSetBpm(v){v=Math.round(Number(v));if(!isFinite(v)||!v)v=HUM.bpm;HUM.bpm=Math.max(30,Math.min(240,v));$('humBpm').value=HUM.bpm;humRender()}
 function humRender(){
   if(!HUM.open)return;
-  const busy=humBusy(),p=HUM.phase,cal=p==='cal';
+  const busy=humBusy(),p=HUM.phase,cal=p==='cal',prac=p==='practice',M=humM();
   ['humBpm','humSlower','humFaster','humTap'].forEach(id=>$(id).disabled=busy);
   if(document.activeElement!==$('humBpm'))$('humBpm').value=HUM.bpm;
   const tsTxt=HUM.ts[0]+'/'+HUM.ts[1];
   $('humTsPick').hidden=HUM.tsLocked;$('humTsLock').hidden=!HUM.tsLocked;$('humTsLock').textContent=tsTxt+' · from the sheet';
-  $('humTsPick').querySelectorAll('button').forEach(b=>{b.setAttribute('aria-pressed',String(b.dataset.ts===tsTxt));b.disabled=busy});
+  $('humTsPick').querySelectorAll('button[data-ts]').forEach(b=>{b.setAttribute('aria-pressed',String(b.dataset.ts===tsTxt));b.disabled=busy});
+  const e8=$('humEighths');e8.hidden=!M.compound;e8.setAttribute('aria-pressed',String(!!HUM.eighths));e8.disabled=busy;
   $('humMetro').querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.m===HUM.mode)));
   $('humVol').value=HUM.vol;$('humVolV').textContent=HUM.vol?HUM.vol+' %':'off · Blink only';
+  $('humBlinkNote').hidden=!(HUM.mode==='sound'&&HUM.vol===0);
   const cb=$('humCal');cb.disabled=busy&&!cal;cb.textContent=cal?'Tap here with each beat':'Calibrate';cb.classList.toggle('on',cal);
   if(!cal){const b=humBias();$('humCalV').textContent=b==null?'Not calibrated: uses the latency your device reports.':`Your offset: ${b>0?'+':''}${b} ms`}
-  const r=$('humRec'),lbl=p==='asking'?'Starting…':p==='count'||p==='rec'?'Stop':p==='done'?'Record again':'Record';
-  r.disabled=p==='asking'||cal;icoText(r,p==='count'||p==='rec'?'stop':'microphone',lbl);
+  const pr=$('humPrac');pr.disabled=busy&&!prac;icoText(pr,prac?'stop':'play',prac?'Stop practice':'Practice');pr.setAttribute('aria-pressed',String(prac));
+  const r=$('humRec'),lbl=p==='asking'?'Starting…':p==='count'||p==='rec'||p==='stopping'?'Stop':p==='done'?'Record again':'Record';
+  r.disabled=p==='asking'||p==='stopping'||cal;icoText(r,p==='count'||p==='rec'||p==='stopping'?'stop':'microphone',lbl);
   if(p==='count')r.setAttribute('aria-label','Stop, counting in');else r.removeAttribute('aria-label');
   $('humWin').dataset.phase=p;
-  if(!busy)humShowBlink(0,0);
+  if(!busy)humShowBlink(0,0,false);
 }
 function humFocusables(){return[...$('humWin').querySelectorAll('button,input,select,[tabindex]:not([tabindex="-1"])')].filter(el=>!el.disabled&&el.offsetParent!==null)}
 function humOpen(o={}){
@@ -7293,17 +7352,20 @@ function humClose(){
 function humUpload(){humClose();setView('analyze');imTab('audio');$('audioFile').click()}
 $('humClose').onclick=humClose;
 $('humRec').onclick=()=>{const p=HUM.phase;if(p==='count'||p==='rec')humStop();else humRecord()};
+$('humPrac').onclick=humPractice;
 $('humUpload').onclick=humUpload;
+$('humWin').addEventListener('pointerdown',()=>{if(ctx)humWake(ctx)},true);
 $('humSlower').onclick=()=>humSetBpm(HUM.bpm-1);$('humFaster').onclick=()=>humSetBpm(HUM.bpm+1);
 $('humBpm').addEventListener('change',e=>humSetBpm(e.target.value));
 $('humTap').onclick=()=>{
   const now=performance.now();HUM.tapTimes.push(now);if(HUM.tapTimes.length>16)HUM.tapTimes.shift();
-  const bpm=humTapBpm(KHum.tapTempo(HUM.tapTimes),HUM.ts);
+  const bpm=humTapBpm(KHum.tapTempo(HUM.tapTimes),humM());
   let run=1;for(let i=HUM.tapTimes.length-1;i>0&&HUM.tapTimes[i]-HUM.tapTimes[i-1]<=2000;i--)run++;
   if(bpm){humSetBpm(bpm);humMsg(`Tempo ${bpm} from your taps. Keep tapping to refine it.`)}
   else{const left=4-Math.min(run,3);humMsg(`Tap ${left} more ${left===1?'time':'times'} with the beat.`)}
 };
 $('humTsPick').addEventListener('click',e=>{const b=e.target.closest('button[data-ts]');if(!b||HUM.tsLocked||humBusy())return;HUM.ts=b.dataset.ts.split('/').map(Number);HUM.tapTimes=[];humRender();humDraw()});
+$('humEighths').onclick=()=>{if(humBusy())return;HUM.eighths=!HUM.eighths;HUM.tapTimes=[];humRender();humDraw()};
 $('humMetro').addEventListener('click',e=>{const b=e.target.closest('button[data-m]');if(!b)return;HUM.mode=b.dataset.m;lsSet('komuz-hum-metro',HUM.mode);humRender()});
 $('humVol').addEventListener('input',e=>{HUM.vol=Math.max(0,Math.min(100,Number(e.target.value)||0));lsSet('komuz-hum-vol',HUM.vol);humRender()});
 $('humCal').addEventListener('pointerdown',e=>{if(HUM.phase==='cal'){e.preventDefault();humCalTap(e.timeStamp)}});
@@ -7312,6 +7374,7 @@ $('humCal').addEventListener('click',e=>{if(HUM.phase==='cal')return;humCalibrat
    and nothing reaches the screen underneath (Write shortcuts, the komuz keyboard). Capture phase, so it runs first. */
 addEventListener('keydown',e=>{
   if(!HUM.open)return;
+  if(ctx)humWake(ctx);
   if(e.key==='Escape'){e.preventDefault();e.stopImmediatePropagation();humClose();return}
   if(HUM.phase==='cal'&&(e.key===' '||e.key==='Enter')){e.preventDefault();if(!e.repeat)humCalTap(e.timeStamp)}
   else if(e.key==='Tab'){const f=humFocusables();if(f.length){const i=f.indexOf(document.activeElement);

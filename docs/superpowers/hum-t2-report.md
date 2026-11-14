@@ -106,3 +106,41 @@ The pane was hidden during the checks, so rAF didn't run. For the count and blin
 - **ScriptProcessor timing:** the block time is estimated as `currentTime − 2048/sr`, which is less exact than the worklet. Only the first block anchors t0, and the rest is sample-counted.
 - **No preview metronome:** there is no "play the beat without recording" button. You hear the beat in Calibrate or the count-in.
 - **The claude.ai artifact** should land in the "blocked" message plus the upload fallback. This is not verified there (Task 4).
+
+## Fix round 1 (review)
+
+**Important**
+1. **Dropped clicks**
+   - The lookahead is now 0.3 s (`HUM_AHEAD`). `humStartBeat` puts the whole count-in bar on the clock at once.
+   - A click whose time has already passed is skipped and *not* added to `HUM.clicks`. `HUM.clicks` holds only clicks that were actually scheduled; Calibrate compares against those.
+2. **Mic lost mid-take**
+   - `track.onended` stops everything and shows a new inline `lost` error with the upload fallback.
+   - The handler is cleared in `humDropMic`, so our own Stop does not trigger it.
+3. **Flash safety**
+   - `humBlinkEvery`/`humBlinkOn` (pure, tested) cap the blink at ≤ 3 flashes a second in every mode.
+   - Beat 1 always blinks. Other beats blink only when at least `every` clicks lie between blinks, including the gap to the next beat 1. When a whole bar is too short, beat 1 blinks every few bars.
+   - With reduced motion and Blink on, the disc stays between 0.6 and 1 opacity and does not scale.
+
+**Minors**
+- **Compound meter:** `humMeter`. 6/8, 9/8 and 12/8 click the dotted quarter, with an accent on beat 1 and lighter clicks on the other beats; the count-in is n/3 numbers (6/8 → 2·1). A "Click eighths" chip (compound time only) switches to eighth clicks. Tap tempo and the canvas grid follow the meter. The take records `eighths`.
+- **Attempt token:** `HUM.attempt` is bumped by every `humHalt`/close. A getUserMedia prompt answered after Close or Stop has its stream stopped right away.
+- **Volume 0:** with Sound at volume 0 the beat blinks automatically, and a hint appears: "The volume is off, so the beat blinks instead". The volume label reads "off · Blink only".
+- **Count-in announcements:** the live region is now `polite`.
+- **Last worklet chunk:** Stop asks the worklet to flush (a `'flush'` message, ≤ 150 ms wait) before the PCM is joined. The clicks are cut at once (`Transport.cut`), and the phase is `stopping` meanwhile.
+- **Blob URL:** revoked after `addModule` settles.
+- **Interrupted context:** `humWake` resumes a non-running context (Safari's `interrupted`) on Record, Practice and Calibrate, and on any pointerdown or keydown inside the window.
+- **Take latency:** the take now separates hardware latency from calibration:
+  - `take.latencyMs` = hardware (output + base + track input latency);
+  - `take.tapBiasMs` = the Calibrate offset (0 if not calibrated).
+  - **Task 3:** call `KHum.analyze(pcm16k, 16000, {bpm, ts, startT: take.startT, latencyMs: take.latencyMs + take.tapBiasMs, …})`. The live line already uses the sum.
+- **Practice button:** plays the count-in (numbers shown) and then the beat, with no mic. It turns into "Stop practice". Record during practice stops the practice and starts the take.
+
+**Tests:** hum-ui.test.js now has 11 tests, covering meter, flash cap over 9 time signatures × 5 tempos × clicks/eighths, capped blink, 6/8 count-in and tap tempo. Full suite **206/206**. All 6 inline scripts pass `node --check`.
+
+**Browser (fake mic)**
+- **6/8 Practice:** "Click eighths" shown, count-in 2·1, clicks 1.0 s apart at 90 bpm, 3 clicks scheduled at the start. Stop practice → idle, Transport free.
+- **Record:** 5 clicks scheduled at the start (whole count-in bar). The take has `latencyMs` 60 and `tapBiasMs` 0, capture worklet, startT 2.977.
+- **Track `ended` mid-take:** phase becomes error with the "stopped during the take" message, the mic is dropped and the Transport is idle.
+- **Sound at volume 0:** the hint shows and the disc pulses.
+
+Reduced motion was not emulated in the pane. It is covered by the code path only.
