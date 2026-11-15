@@ -3106,8 +3106,9 @@ function setSongShelves(shelves, songId, shelfIds) {
 }
 
 /* ---------- merge (guest library into the account) ---------- */
+const fold = s => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
 function songKey(s) {
-  const title = String(s.title || '').trim().toLowerCase();
+  const title = fold(s.title).trim();
   const mel = unpack(s.mel);
   const KS = getS();
   return title + '\n' + (mel.length && KS ? KS.melPrint(mel) : 'tab:' + String(s.tab || '').trim());
@@ -3128,7 +3129,7 @@ function merge(local, account) {
     let i = byId.has(s.id) ? byId.get(s.id) : byKey.get(songKey(s));
     if (i == null) { put(s); added++; idMap.set(s0.id, s.id); continue; }
     const a = songs[i];
-    if ((s.updated || 0) > (a.updated || 0)) songs[i] = { ...s, id: a.id };
+    if ((s.updated || 0) > (a.updated || 0)) { songs[i] = { ...s, id: a.id }; byKey.set(songKey(songs[i]), i); }
     idMap.set(s0.id, a.id); merged++;
   }
   const mapIds = ids => [...new Set((ids || []).map(x => idMap.has(x) ? idMap.get(x) : x))];
@@ -3146,12 +3147,17 @@ function merge(local, account) {
   const moved = [];
   if (shelves.length > MAX_SHELVES) {
     const extra = shelves.splice(MAX_SHELVES);
-    for (const s of extra) { moved.push(s.name); shelves[0].songIds = [...new Set([...shelves[0].songIds, ...s.songIds])]; }
+    for (const s of extra) {
+      const fresh = s.songIds.filter(x => !shelves[0].songIds.includes(x));
+      if (fresh.length) { moved.push(s.name); shelves[0].songIds = [...shelves[0].songIds, ...fresh]; }
+    }
   }
   shelves = reorder(shelves);
 
   const favs = [], seen = new Set();
-  for (const f of [...(account.favs || []), ...(local.favs || [])]) { const k = favKey(f); if (!seen.has(k)) { seen.add(k); favs.push(f); } }
+  const mapFav = f => { const k = favKey(f); if (!idMap.has(k) || idMap.get(k) === k) return f;
+    const to = idMap.get(k); return typeof f === 'string' ? to : { ...f, ...(f.songId != null ? { songId: to } : f.fromId != null ? { fromId: to } : { id: to }) }; };
+  for (const f of [...(account.favs || []), ...(local.favs || []).map(mapFav)]) { const k = favKey(f); if (!seen.has(k)) { seen.add(k); favs.push(f); } }
 
   const q = n => '"' + n + '"';
   const note = moved.length ? 'Only ' + MAX_SHELVES + ' shelves fit: the songs from ' + moved.map(q).join(', ') + ' are now on ' + q(shelves[0].name) + '.' : '';
@@ -3160,11 +3166,10 @@ function merge(local, account) {
 }
 
 /* ---------- local search ---------- */
-const fold = s => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
 const easeCache = typeof WeakMap === 'function' ? new WeakMap() : null;
 function easeOf(s) {
-  if (typeof s.ease === 'number') return s.ease;
-  if (s.ease && typeof s.ease.score === 'number') return s.ease.score;
+  if (typeof s.ease === 'number' && (s.easeVersion == null || s.easeVersion === EASE_VERSION)) return s.ease;
+  if (s.ease && typeof s.ease.score === 'number' && s.ease.version === EASE_VERSION) return s.ease.score;
   if (easeCache && easeCache.has(s)) return easeCache.get(s);
   let v = null;
   try { v = ease(s).score; } catch (e) { v = null; }
