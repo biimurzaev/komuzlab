@@ -17,7 +17,7 @@
   --paper:#F4EDE3; --surface:#FBF7F1; --ink:#2A211C; --muted:#756559; --line:#E3D8CB; --line-strong:#938172;
   --accent:#8A3B2E; --accent-hover:#6E2F27; --accent-soft:#F1DED8; --on-accent:#FBF7F1;
   --danger:#B3261E; --danger-soft:#F6DEDA; --ok:#2E6B45; --warn:#8F5300;
-  --hover:rgba(42,33,28,.06); --scrim:rgba(42,33,28,.18);
+  --hover:rgba(42,33,28,.06); --raised:#ECE3D7; /* active toggles: one surface step below paper, with a hairline */ --scrim:rgba(42,33,28,.18);
   /* names the scripts read */
   --bg:var(--paper); --fg:var(--ink); --soft:var(--accent-soft); --accent-fg:var(--on-accent);
   --dot:var(--accent); --dot-fg:var(--on-accent); --wood:#D9C7B0; --wood-deep:var(--ink);
@@ -109,10 +109,10 @@ h2{color:var(--ink)}
 .btn:disabled:hover{background:var(--accent);border-color:var(--accent)}
 .btn.ghost:disabled:hover{background:var(--surface);border-color:var(--line-strong)}
 label.btn{cursor:pointer}
-.chip{display:inline-flex;align-items:center;gap:var(--space-50);min-height:32px;padding:var(--space-50) var(--space-100);border:1px solid var(--line-strong);border-radius:var(--radius-full);background:var(--surface);color:var(--ink);
+.chip{display:inline-flex;align-items:center;gap:var(--space-50);min-height:32px;padding:var(--space-50) var(--space-100);border:1px solid var(--line-strong);border-radius:var(--radius-lg);background:var(--surface);color:var(--ink);
   transition:background-color var(--t-color) var(--ease),color var(--t-color) var(--ease),border-color var(--t-color) var(--ease),transform var(--t-color) var(--ease)}
 .chip:hover{background:var(--accent-soft)}
-.chip[aria-pressed="true"]{background:var(--accent);color:var(--on-accent);border-color:var(--accent)}
+.chip[aria-pressed="true"],.chip[aria-pressed="true"]:hover{background:var(--raised);color:var(--ink);border-color:var(--ink)}
 .chip:disabled:hover{background:var(--surface)}
 .badge{background:var(--paper);color:var(--muted);border:1px solid var(--line);border-radius:var(--radius-md);padding:0 var(--space-50)}
 input[type=text],input[type=number],select,textarea,.pgnum{background:var(--surface);color:var(--ink);border:1px solid var(--line-strong);border-radius:var(--radius-lg);padding:var(--space-75) var(--space-100);font-family:inherit;
@@ -130,7 +130,8 @@ kbd{font-family:var(--mono);border:1px solid var(--line-strong);border-radius:va
 .seg button{border:0;background:transparent;color:var(--ink);border-radius:var(--radius-md);padding:var(--space-75) var(--space-75);min-height:36px;
   transition:background-color var(--t-color) var(--ease),color var(--t-color) var(--ease),transform var(--t-color) var(--ease)}
 .seg button:hover{background:var(--hover)}
-.seg button[aria-selected="true"],.seg button[aria-pressed="true"]{background:var(--accent);color:var(--on-accent)}
+.seg button[aria-selected="true"]{background:var(--accent);color:var(--on-accent)}
+.seg button[aria-pressed="true"]{background:var(--surface);color:var(--ink);box-shadow:inset 0 0 0 1px var(--line-strong)}
 .opt{display:flex;gap:var(--space-100);align-items:flex-start;cursor:pointer}
 .opt input{margin-top:var(--space-50);accent-color:var(--accent);width:16px;height:16px;flex:none}
 .opt b{display:block}
@@ -160,6 +161,16 @@ kbd{font-family:var(--mono);border:1px solid var(--line-strong);border-radius:va
 .knav-list a:hover{background:var(--hover);color:var(--ink)}
 .knav-list a[aria-current="page"]{background:var(--accent);color:var(--on-accent)}
 @media (min-width:1024px){.knav-list a .ic{display:block;width:16px;height:16px}}
+.knav-more{position:relative;z-index:2}
+.knav-more>button{display:grid;place-items:center;width:36px;height:36px;padding:0;border:0;border-radius:var(--radius-lg);background:transparent;color:var(--muted);transition:background-color var(--t-color) var(--ease),color var(--t-color) var(--ease)}
+.knav-more>button:hover,.knav-more>button[aria-expanded="true"]{background:var(--hover);color:var(--ink)}
+.knav-more .ic{width:16px;height:16px}
+.knav-pop{position:absolute;right:0;top:calc(100% + var(--space-100));min-width:176px;padding:var(--space-50);background:var(--surface);border:1px solid var(--line);border-radius:var(--radius-xl);box-shadow:0 8px 24px rgba(42,33,28,.06)}
+.knav-pop a{display:flex;align-items:center;gap:var(--space-75);padding:var(--space-75) var(--space-100);border-radius:var(--radius-lg);color:var(--ink);text-decoration:none;font-size:14px;line-height:20px;font-weight:500;transition:background-color var(--t-color) var(--ease)}
+.knav-pop a:hover{background:var(--hover);color:var(--ink)}
+.knav-pop .ic{width:16px;height:16px;color:var(--muted)}
+@media (prefers-reduced-motion:no-preference){.knav-pop:not([hidden]){animation:popIn var(--t-color) var(--ease) both}}
+.knav-list .knav-intro{display:none}
 .knav-tog{display:none;position:relative;z-index:2;width:40px;height:40px;padding:0;border:0;border-radius:var(--radius-lg);background:transparent;color:var(--ink);align-items:center;justify-content:center;transition:background-color var(--t-color) var(--ease),transform var(--t-color) var(--ease)}
 .knav-tog:hover{background:var(--hover)}
 .knav-ico path{fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;transform-origin:12px 12px;transition:transform var(--t-layout) var(--ease)}
@@ -168,6 +179,10 @@ kbd{font-family:var(--mono);border:1px solid var(--line-strong);border-radius:va
 @media (max-width:768px){
   .knav{width:calc(100% - var(--space-400));justify-content:space-between;padding:var(--space-50) var(--space-50) var(--space-50) var(--space-200)}
   .knav-tog{display:inline-flex}
+  .knav-more{display:none}
+  .knav-list .knav-intro{display:block;margin-top:var(--space-200);padding-top:var(--space-200);border-top:1px solid var(--line)}
+  .knav-list .knav-intro a{font-size:16px;line-height:24px;font-weight:500;color:var(--muted)}
+  .knav-list .knav-intro a .ic{width:20px;height:20px}
   .knav-list{position:fixed;inset:0;z-index:1;flex-direction:column;gap:var(--space-50);padding:calc(env(safe-area-inset-top,0px) + var(--space-900)) var(--space-300) var(--space-400);overflow-y:auto;overscroll-behavior:contain;
     background:rgba(251,247,241,.94);-webkit-backdrop-filter:blur(24px);backdrop-filter:blur(24px);
     opacity:0;visibility:hidden;transition:opacity var(--t-color) var(--ease),visibility 0s var(--ease) var(--t-color)}
@@ -191,18 +206,21 @@ kbd{font-family:var(--mono);border:1px solid var(--line-strong);border-radius:va
 /* ---------- tune: strings, neck, tuner ---------- */
 .tuning-name{color:var(--ink)}
 .strings{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:var(--space-75)}
-.str{border:1px solid var(--line);background:var(--paper);border-radius:var(--radius-xl);padding:var(--space-75);display:flex;flex-direction:column;align-items:center;min-width:0;gap:var(--space-50)}
+.str{border:1px solid var(--line);background:var(--paper);border-radius:var(--radius-2xl);padding:var(--space-75);display:flex;flex-direction:column;align-items:center;min-width:0;gap:var(--space-50)}
 .str .note{color:var(--ink)}
 .str .note small{color:var(--muted)}
 .str .solf{color:var(--muted)}
 .str .ctl{display:flex;gap:var(--space-50);width:100%}
-.str .ctl button{flex:1;min-width:0;max-width:40px;height:40px;padding:0;border-radius:var(--radius-md);border:1px solid var(--line-strong);background:var(--surface);font-size:16px;line-height:24px;font-weight:600;transition:background-color var(--t-color) var(--ease),transform var(--t-color) var(--ease)}
+.str .ctl button{flex:1;min-width:0;max-width:40px;height:40px;padding:0;border-radius:var(--radius-lg);border:1px solid var(--line-strong);background:var(--surface);font-size:16px;line-height:24px;font-weight:600;transition:background-color var(--t-color) var(--ease),transform var(--t-color) var(--ease)}
 .str .ctl button:hover{background:var(--accent-soft)}
 .neck-wrap{overflow-x:auto;-webkit-overflow-scrolling:touch}
-.neck{display:block;width:100%;min-width:350px;height:auto;touch-action:pan-y;user-select:none;-webkit-user-select:none}
+.neck{display:block;width:100%;min-width:482px;height:auto;touch-action:pan-y;user-select:none;-webkit-user-select:none}
 .neck text{font-family:var(--font)}
 .kbbar{display:flex;flex-wrap:wrap;gap:var(--space-75) var(--space-200);align-items:center;padding-top:var(--space-75)}
-.kbbar .kbname{color:var(--accent)}
+.kbbar .kbname{color:var(--ink)}
+.kbbar .msg kbd{margin:0 var(--space-25)}
+.neck .nk-keys{opacity:0;transition:opacity var(--t-color) var(--ease)}
+.neck.kb-on .nk-keys{opacity:1}
 .tuner-strings{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:var(--space-75)}
 .tuner-strings button{border:1px solid var(--line-strong);background:var(--surface);border-radius:var(--radius-2xl);padding:var(--space-200) var(--space-50);display:flex;flex-direction:column;align-items:center;gap:var(--space-50);font-size:14px;line-height:20px;transition:background-color var(--t-color) var(--ease),border-color var(--t-color) var(--ease),transform var(--t-color) var(--ease)}
 .tuner-strings button:hover{background:var(--accent-soft)}
@@ -266,7 +284,7 @@ kbd{font-family:var(--mono);border:1px solid var(--line-strong);border-radius:va
 .staff-row.active{background:var(--accent-soft)}
 .staff-row svg{flex:1;min-width:0;display:block;height:auto}
 .staff-row svg text{font-family:var(--font)}
-.staff-row .rp{flex:none;display:grid;place-items:center;width:32px;height:32px;padding:0;border-radius:var(--radius-full);border:1px solid var(--line-strong);background:var(--surface);color:var(--accent);transition:background-color var(--t-color) var(--ease),transform var(--t-color) var(--ease)}
+.staff-row .rp{flex:none;display:grid;place-items:center;width:32px;height:32px;padding:0;border-radius:var(--radius-lg);border:1px solid var(--line-strong);background:var(--surface);color:var(--ink);transition:background-color var(--t-color) var(--ease),transform var(--t-color) var(--ease)}
 .staff-row .rp .ic{width:14px;height:14px}
 .staff-row .rp:hover{background:var(--accent-soft)}
 .staff-row.sel .rp{border-color:var(--accent);box-shadow:inset 0 0 0 1px var(--accent)}
@@ -317,24 +335,22 @@ details.edit[open] summary::before{transform:rotate(45deg)}
 .wr-ib:disabled:hover{background:var(--surface)}
 .wr-tools .wr-ib{min-width:40px}
 .wr-ib .ic{width:20px;height:20px}
-.wr-ib[aria-pressed="true"]{background:var(--accent);color:var(--on-accent);border-color:var(--accent)}
+.wr-ib[aria-pressed="true"],.wr-ib[aria-pressed="true"]:hover{background:var(--raised);color:var(--ink);border-color:var(--ink)}
 .wr-ib.wr-mu{font-family:"Noto Music","Bravura","Segoe UI Symbol","Apple Symbols",serif}
 .wr-ib.wr-tx{padding:0 var(--space-25);white-space:normal}
-.wr-ib.wr-sf{color:var(--accent)}
-.wr-ib.wr-sf[aria-pressed="true"]{color:var(--on-accent)}
 .wr-r2 .wr-ib{padding:0 var(--space-25)}
 @media (pointer:coarse){.wr-ib{height:44px}.wr-staff{margin-right:var(--space-300)}} /* a finger always has room beside the staff to scroll */
-.wr-pal{position:sticky;bottom:calc(env(safe-area-inset-bottom,0px) + var(--space-75));z-index:3;display:flex;flex-direction:column;gap:var(--space-50);padding:var(--space-75);background:var(--surface);border:1px solid var(--line);border-radius:var(--radius-xl);box-shadow:0 8px 24px -12px rgba(42,33,28,.25)}
+.wr-pal{position:sticky;bottom:calc(env(safe-area-inset-bottom,0px) + var(--space-75));z-index:3;display:flex;flex-direction:column;gap:var(--space-50);padding:var(--space-75);background:var(--surface);border:1px solid var(--line);border-radius:var(--radius-2xl);box-shadow:0 8px 24px -12px rgba(42,33,28,.25)}
 .wr-row{display:grid;gap:var(--space-50)}
 .wr-r1{grid-template-columns:repeat(auto-fit,minmax(36px,1fr))}
 .wr-r2{grid-template-columns:repeat(9,minmax(0,1fr))}
-.wr-more{align-self:flex-start;display:inline-flex;align-items:center;gap:var(--space-50);background:none;border:0;border-radius:var(--radius-md);padding:var(--space-50) var(--space-75);color:var(--accent);transition:background-color var(--t-color) var(--ease)}
+.wr-more{align-self:flex-start;display:inline-flex;align-items:center;gap:var(--space-50);background:none;border:0;border-radius:var(--radius-lg);padding:var(--space-50) var(--space-75);color:var(--accent);transition:background-color var(--t-color) var(--ease)}
 .wr-more:hover{background:var(--accent-soft)}
 .wr-more .ic,.wr-head .ic{width:16px;height:16px;transition:transform var(--t-color) var(--ease)}
 .wr-more[aria-expanded="true"] .ic,.wr-head[aria-expanded="true"] .ic{transform:rotate(180deg)}
 .wr-bubble{position:fixed;z-index:40;pointer-events:none;transform:translate(-50%,-100%);background:var(--ink);color:var(--surface);padding:var(--space-75) var(--space-100);border-radius:var(--radius-lg);white-space:nowrap}
 .wr-foot{display:flex;align-items:center;justify-content:space-between;gap:var(--space-75)}
-.wr-selt[aria-pressed="true"],.wr-selt[aria-pressed="true"]:hover{background:var(--accent);color:var(--on-accent);border-color:var(--accent)}
+.wr-selt[aria-pressed="true"],.wr-selt[aria-pressed="true"]:hover{background:var(--raised);color:var(--ink);border-color:var(--ink)}
 .wr-selbar{display:flex;flex-wrap:wrap;align-items:center;gap:var(--space-50);padding-bottom:var(--space-75);border-bottom:1px solid var(--line)}
 .wr-selbar[hidden]{display:none}
 .wr-seln{color:var(--accent);margin-right:var(--space-75)}
@@ -535,7 +551,7 @@ body.on-launch .topbar,body.on-launch .skip{display:none}
 .hum-foot{display:flex;gap:var(--space-100);align-items:center;flex-wrap:wrap}
 .hum-rec{min-width:176px;min-height:48px}
 .hum-prac{min-height:48px}
-.hum-prac[aria-pressed="true"]{background:var(--accent-soft);border-color:var(--accent)}
+.hum-prac[aria-pressed="true"]{background:var(--raised);border-color:var(--ink)}
 .hum-rec .ic{width:20px;height:20px}
 .hum[data-phase="count"] .hum-rec,.hum[data-phase="rec"] .hum-rec{background:var(--ink);border-color:var(--ink)}
 /* after Stop: the notes found, as a strip (a block per note, bar lines between), and what to do with them */
@@ -594,15 +610,15 @@ body.on-launch .topbar,body.on-launch .skip{display:none}
   .kl-launch .kl-copy,.kl-launch .kl-gl,.kl-launch .kl-still,.kl-launch .kl-btn,.kl-launch .kl-lang button,.kl-launch .kl-chip,.kl-launch .kl-skip{transition-duration:1ms;transition-delay:0ms}
   .kl-launch .kl-copy{transform:none}
 }
-/* offline notes (own site only): one calm pill at the bottom, "Ready to use offline" or "Update available · Reload" */
+/* offline notes (own site only): one calm note at the bottom, "Ready to use offline" or "Update available · Reload" */
 .pwa-note{position:fixed;z-index:65;left:50%;bottom:calc(env(safe-area-inset-bottom,0px) + var(--space-200));transform:translate(-50%,var(--space-75));opacity:0;
   display:flex;align-items:center;gap:var(--space-75);max-width:calc(100% - var(--space-400));min-height:40px;padding:var(--space-50) var(--space-50) var(--space-50) var(--space-200);
-  background:var(--surface);color:var(--ink);border:1px solid var(--line-strong);border-radius:var(--radius-full);font-size:14px;line-height:20px;font-weight:500;
+  background:var(--surface);color:var(--ink);border:1px solid var(--line-strong);border-radius:var(--radius-xl);font-size:14px;line-height:20px;font-weight:500;
   transition:opacity var(--t-color) var(--ease),transform var(--t-color) var(--ease)}
 .pwa-note.only{padding-right:var(--space-200)}
 .pwa-note.on{opacity:1;transform:translate(-50%,0)}
 .pwa-note svg{flex:none;color:var(--ok)}
-.pwa-note .btn{border-radius:var(--radius-full)}
+.pwa-note .btn{border-radius:var(--radius-lg)}
 @media (prefers-reduced-motion:reduce){.pwa-note{transform:translate(-50%,0)}}
 </style>
 </head><body>
@@ -647,8 +663,10 @@ body.on-launch .topbar,body.on-launch .skip{display:none}
       <li style="--i:3"><a href="#/chords" data-route="chords"><svg class="ic" aria-hidden="true"><use href="#i-music-notes"/></svg>Chords</a></li>
       <li style="--i:4"><a href="#/tune" data-route="tune"><svg class="ic" aria-hidden="true"><use href="#i-waveform"/></svg>Tune</a></li>
       <li style="--i:5"><a href="#/import" data-route="import"><svg class="ic" aria-hidden="true"><use href="#i-tray-arrow-down"/></svg>Import</a></li>
-      <li style="--i:6"><a href="#/" data-route="launch"><svg class="ic" aria-hidden="true"><use href="#i-play-circle"/></svg>Show intro</a></li>
+      <li style="--i:6" class="knav-intro"><a href="#/" data-route="launch"><svg class="ic" aria-hidden="true"><use href="#i-play-circle"/></svg>Show intro</a></li>
     </ul>
+    <div class="knav-more"><button type="button" id="navMore" aria-expanded="false" aria-controls="navMorePop" aria-haspopup="true" aria-label="More"><svg class="ic" viewBox="0 0 256 256" aria-hidden="true"><circle cx="60" cy="128" r="14"/><circle cx="128" cy="128" r="14"/><circle cx="196" cy="128" r="14"/></svg></button>
+      <div class="knav-pop" id="navMorePop" hidden><a href="#/"><svg class="ic" aria-hidden="true"><use href="#i-play-circle"/></svg>Show intro</a></div></div>
   </nav>
 </header>
 <main id="main" tabindex="-1">
@@ -727,8 +745,8 @@ body.on-launch .topbar,body.on-launch .skip{display:none}
     </div>
     <div class="row" id="modeRow"><span class="lbl">Practice</span>
       <button class="chip" data-mode="whole" aria-pressed="true">Whole song</button>
-      <button class="chip" data-mode="loop" aria-pressed="false">Loop line</button>
-      <button class="chip" data-mode="step" aria-pressed="false">Line by line</button>
+      <button class="chip" data-mode="loop" aria-pressed="false" title="Repeat one line">Loop line</button>
+      <button class="chip" data-mode="step" aria-pressed="false" title="Play each line a few times, then move on">Line by line</button>
       <button class="chip" data-mode="section" aria-pressed="false" id="secModeBtn" hidden>Loop section</button>
       <button class="chip" id="swingBtn" aria-pressed="false" title="Play pairs of eighth notes long-short">Swing</button>
     </div>
@@ -772,7 +790,7 @@ body.on-launch .topbar,body.on-launch .skip{display:none}
     <div id="sheetView" hidden style="display:flex;flex-direction:column;gap:12px">
       <label class="opt"><input type="checkbox" id="shFing" checked><span>Show komuz fingering under the notes</span></label>
       <div id="sheetOut" class="sheet-out"></div>
-      <p class="msg" id="sheetMsg">Written like guitar music: treble clef with a small 8 below, an octave above how it sounds. Bars are 4/4.</p>
+      <p class="msg" id="sheetMsg">Treble clef with an 8 below, like guitar: written an octave above how it sounds, in 4/4</p>
       <div class="row">
         <button class="btn ghost small" id="dlSvg"><svg class="ic" aria-hidden="true"><use href="#i-download-simple"/></svg><span>Download sheet (SVG)</span></button>
         <button class="btn ghost small" id="dlXml"><svg class="ic" aria-hidden="true"><use href="#i-download-simple"/></svg><span>Download MusicXML (.zip)</span></button>
@@ -783,9 +801,9 @@ body.on-launch .topbar,body.on-launch .skip{display:none}
       <span><i style="background:var(--f1)">1</i>index</span><span><i style="background:var(--f2)">2</i>middle</span><span><i style="background:var(--f3)">3</i>ring</span><span><i style="background:var(--f4)">4</i>pinkie</span><span><i class="open">0</i>open</span>
     </div>
     <div id="staff" class="staff"></div>
-    <p class="msg">Tap the play button beside a line to start from that line. Loop line repeats one line; Line by line plays each line a few times, then moves on by itself.</p>
+    <p class="msg">Tap play beside a line to start from it</p>
 
-    <div class="row"><button class="btn ghost small" id="tabToWrite">Open in Write</button><span class="msg">Edit this melody as a sheet.</span></div>
+    <div class="row"><button class="btn ghost small" id="tabToWrite">Open in Write</button><span class="msg">Edit this melody as a sheet</span></div>
     <details class="edit" id="editBox">
       <summary><h2 style="display:inline">Edit the tab</h2></summary>
       <div style="display:flex;flex-direction:column;gap:12px;margin-top:12px">
@@ -922,7 +940,7 @@ body.on-launch .topbar,body.on-launch .skip{display:none}
   <section class="panel" id="v-chords">
     <div>
       <h2>Chords for a song</h2>
-      <p class="sub">Type the chords, separated by spaces. The lab finds a shape for each one, with as little hand movement as possible.</p>
+      <p class="sub">Type chords with spaces between; each gets the shape with the least hand movement</p>
     </div>
     <input type="text" id="chordInput" value="Dm Em" autocomplete="off" aria-label="Chords">
     <div class="prog" id="prog"></div>
@@ -962,7 +980,7 @@ body.on-launch .topbar,body.on-launch .skip{display:none}
       <span class="lbl" id="neckLabel">Neck</span>
       <span class="msg" id="neckHint">Tap a note to hear it, drag along a string to slide</span>
     </div>
-    <div class="neck-wrap"><svg class="neck" id="neck" viewBox="0 0 424 132" role="img" aria-label="Komuz neck diagram"></svg></div>
+    <div class="neck-wrap"><svg class="neck" id="neck" viewBox="0 0 482 136" role="img" aria-label="Komuz neck diagram"></svg></div>
     <div id="kbBar" class="kbbar" hidden></div>
   </section>
   </div>
@@ -970,15 +988,15 @@ body.on-launch .topbar,body.on-launch .skip{display:none}
   <section class="panel" id="v-tuner" hidden>
     <div>
       <h2>Tuner</h2>
-      <p class="sub">Tap Listen and pluck one open string at a time. The needle shows how far you are from the note your tuning needs. Or tap a string below to hear its note and tune by ear. Strings stay between A♭2 (104 Hz) and Si3 (247 Hz), the safe maximum.</p>
+      <p class="sub">Tap Listen and pluck one open string, or tap a string below to tune by ear (La♭2 to Si3)</p>
     </div>
     <div class="mic-tuner" id="micTuner">
-      <div class="row"><button class="btn" id="micBtn" aria-pressed="false"><svg class="ic" aria-hidden="true"><use href="#i-microphone"/></svg><span>Listen</span></button><span class="msg" id="micMsg">Uses your microphone. Nothing is recorded or sent anywhere.</span></div>
+      <div class="row"><button class="btn" id="micBtn" aria-pressed="false"><svg class="ic" aria-hidden="true"><use href="#i-microphone"/></svg><span>Listen</span></button><span class="msg" id="micMsg">Uses the microphone; nothing is recorded or sent</span></div>
       <div class="mt-read" id="mtRead" hidden>
         <div class="mt-note"><b id="mtNote">–</b><span id="mtHz">pluck a string</span></div>
         <div class="mt-meter" aria-hidden="true"><span class="mt-zone"></span><span class="mt-tick" style="left:0">−50</span><span class="mt-tick" style="left:50%">0</span><span class="mt-tick" style="left:100%">+50</span><span class="mt-needle" id="mtNeedle"></span></div>
         <div class="mt-say" id="mtSay" aria-live="polite">&nbsp;</div>
-        <p class="msg" id="mtLock">Picks the nearest string. Tap a string below to tune only that one.</p>
+        <p class="msg" id="mtLock">Picks the nearest string; tap one below to tune only that one</p>
       </div>
     </div>
     <div class="tuner-strings" id="tunerStrings"></div>
@@ -1002,11 +1020,11 @@ body.on-launch .topbar,body.on-launch .skip{display:none}
     <div id="imSheet" style="display:flex;flex-direction:column;gap:12px">
       <div>
         <h2>Import sheet music</h2>
-        <p class="sub">Choose a MusicXML or MIDI file (from MuseScore, notation apps or sheet music sites), or a photo or PDF of printed music. KomuzLab takes the melody, keeps the song's sections, picks fingers and positions for your tuning, and simplifies the song if it is too wide for the komuz.</p>
+        <p class="sub">MusicXML, MIDI, a PDF or a photo of printed music, fingered for your tuning</p>
       </div>
       <label class="btn" for="sheetFile" style="align-self:flex-start">Choose sheet music</label>
       <input type="file" id="sheetFile" accept=".musicxml,.xml,.mxl,.mid,.midi,image/*,.pdf,application/pdf" multiple hidden>
-      <p class="msg" id="shMsg">MusicXML and MIDI are read exactly. PDFs and photos of printed music are read right here in KomuzLab, page by page, so check the result by ear.</p>
+      <p class="msg" id="shMsg">MusicXML and MIDI read exactly; check PDFs and photos by ear</p>
       <div class="row" id="shPartRow"><span class="lbl">Piano music (two staves)</span>
         <button class="chip" id="shPartUp" aria-pressed="true">Melody · upper staff</button>
         <button class="chip" id="shPartLow" aria-pressed="false">Bass · lower staff</button>
@@ -1021,7 +1039,7 @@ body.on-launch .topbar,body.on-launch .skip{display:none}
           <button class="btn small" id="shRead">Read these pages</button>
           <button class="btn ghost small" id="shPickCancel">Cancel</button>
         </div>
-        <p class="msg" id="shPickNote">Up to 10 pages at a time. Choose the pages of one song; the preview shows the first one.</p>
+        <p class="msg" id="shPickNote">Up to 10 pages of one song; the preview shows the first</p>
         <canvas id="shThumb" width="10" height="10" style="width:min(260px,70vw);height:auto;align-self:flex-start"></canvas>
       </div>
       <div class="row" id="shBusy" hidden><span class="msg" id="shBusyText">Reading the sheet…</span><button class="btn ghost small" id="shStop">Stop</button></div>
@@ -1044,18 +1062,18 @@ body.on-launch .topbar,body.on-launch .skip{display:none}
     <div id="imAudio" hidden style="display:flex;flex-direction:column;gap:12px">
     <div>
       <h2>Analyze a recording</h2>
-      <p class="sub">Upload an audio file (mp3, m4a, wav…). KomuzLab listens for the melody, writes it as a tab and suggests tunings. It works best with one instrument or voice: your komuz, singing, humming or whistling. Full songs with drums and chords give rough results.</p>
+      <p class="sub">One instrument or voice works best; full band recordings come out rough</p>
     </div>
     <label class="btn" for="audioFile" style="align-self:flex-start">Choose audio file</label>
     <input type="file" id="audioFile" accept="audio/*,.mp3,.m4a,.wav,.ogg,.aac,.flac" hidden>
-    <p class="msg" id="anMsg">No file yet.</p>
+    <p class="msg" id="anMsg">No file yet</p>
     <div id="anClip" hidden style="display:flex;flex-direction:column;gap:12px">
       <canvas id="wave" height="90" style="width:100%;height:90px;display:block"></canvas>
       <div class="row">
         <label class="tempo"><span class="lbl">From</span><input type="range" id="anFrom" min="0" max="1" step="0.1" value="0"><span class="mono" id="anFromV">0.0</span></label>
         <label class="tempo"><span class="lbl">To</span><input type="range" id="anTo" min="0" max="1" step="0.1" value="1"><span class="mono" id="anToV">0.0</span></label>
       </div>
-      <p class="msg">Pick the part with the melody. Up to 45 seconds at a time.</p>
+      <p class="msg">Pick the part with the melody, up to 45 seconds</p>
       <div class="row">
         <button class="btn ghost small" id="anPlayClip"><svg class="ic" aria-hidden="true"><use href="#i-play"/></svg><span>Hear this part</span></button>
         <button class="btn small" id="anRun">Find the melody</button>
@@ -1068,7 +1086,7 @@ body.on-launch .topbar,body.on-launch .skip{display:none}
         <button class="btn ghost small" id="anPlayNotes"><svg class="ic" aria-hidden="true"><use href="#i-play"/></svg><span>Hear detected notes</span></button>
         <button class="btn small" id="anOpen">Open in Tabs</button>
       </div>
-      <p class="msg">Compare the two by ear. If notes are missing or doubled, try a shorter or cleaner part.</p>
+      <p class="msg">Compare by ear; if notes are missing or doubled, try a shorter, cleaner part</p>
     </div>
     </div>
   </section>
@@ -1076,7 +1094,7 @@ body.on-launch .topbar,body.on-launch .skip{display:none}
 </main>
 
 <div class="detail" id="detail" hidden role="dialog" aria-modal="true" aria-labelledby="dtTitle">
-  <button class="btn ghost small dt-close" id="dtClose"><svg class="ic" aria-hidden="true"><use href="#i-x"/></svg><span>Close / жабуу</span></button>
+  <button class="btn ghost small dt-close" id="dtClose"><svg class="ic" aria-hidden="true"><use href="#i-x"/></svg><span>Close</span></button>
   <div class="dt-brand">KomuzLab<i></i>Tab archive</div>
   <div class="dt-grid">
     <div class="dt-left">
@@ -1085,7 +1103,7 @@ body.on-launch .topbar,body.on-launch .skip{display:none}
       <div class="dt-m"><span class="dt-meta" id="dtMeta"></span></div>
       <div class="dt-m"><p class="dt-syn" id="dtSyn"></p></div>
       <div class="dt-m"><p class="dt-cred">Arranged for three strings in KomuzLab. Комуз үчүн.</p></div>
-      <div class="dt-m"><div class="row"><button class="btn" id="dtOpen">Open in tabs / ачуу</button><button class="btn ghost" id="dtWrite">Fix in Write</button><button class="btn ghost" id="dtHear"><svg class="ic" aria-hidden="true"><use href="#i-play"/></svg><span>Hear it / угуу</span></button></div></div>
+      <div class="dt-m"><div class="row"><button class="btn" id="dtOpen">Open in tabs</button><button class="btn ghost" id="dtWrite">Fix in Write</button><button class="btn ghost" id="dtHear"><svg class="ic" aria-hidden="true"><use href="#i-play"/></svg><span>Hear it</span></button></div></div>
     </div>
     <div class="dt-right">
       <svg id="dtPoster" viewBox="0 0 474 900" role="img" aria-label="Song cover">
@@ -1123,7 +1141,7 @@ body.on-launch .topbar,body.on-launch .skip{display:none}
       <label class="opt"><input type="checkbox" id="pSnap"><span>Snap to notes (turn off to play fretless, between notes)</span></label>
       <label class="opt"><input type="checkbox" id="pNames"><span>Show note names on the neck</span></label>
       <label class="opt"><input type="checkbox" id="pFlip"><span>Flip string order</span></label>
-      <p class="pnote">Tap: touch a string to pluck it, drag along it to slide. Hold + strike: one hand holds notes on the neck, the other strikes the body; swipe across the body to strum. Use the arrows on the edge to move along the neck.</p>
+      <p class="pnote">Tap plucks and drags slide; Hold + strike: one hand holds notes, the other strikes or strums the body</p>
     </div>
   </div>
 </div>
@@ -3347,8 +3365,8 @@ function paintBrushTex(){
 }
 
 const I18N={
-  en:{h1:'Play any melody<br>on three strings',sub:'Sheets, recordings and photos become komuz tabs.',open:'Open the lab',hint:'Drag to turn · tap a string',models:'Komuz model',lang:'Language',skip:'Skip intro next time'},
-  ky:{h1:'Каалаган обонду<br>үч кылда ойноңуз',sub:'Ноталар, жазуулар жана сүрөттөр комуз табына айланат.',open:'Лабораторияны ачуу',hint:'Буруп көрүңүз · кылды чертиңиз',models:'Комуздун түрү',lang:'Тил',skip:'Кийинки жолу бул бетти өткөрүү'}
+  en:{h1:'Play any melody<br>on three strings',sub:'Sheets, recordings and photos become komuz tabs',open:'Open the lab',hint:'Drag to turn · tap a string',models:'Komuz model',lang:'Language',skip:'Skip intro next time'},
+  ky:{h1:'Каалаган обонду<br>үч кылда ойноңуз',sub:'Ноталар, жазуулар жана сүрөттөр комуз табына айланат',open:'Лабораторияны ачуу',hint:'Буруп көрүңүз · кылды чертиңиз',models:'Комуздун түрү',lang:'Тил',skip:'Кийинки жолу бул бетти өткөрүү'}
 };
 const FREQ=[329.63,440,246.94];
 const openCbs=[];
@@ -3952,7 +3970,7 @@ const ICO=n=>`<svg class="ic" aria-hidden="true"><use href="#i-${n}"/></svg>`;
 function icoText(el,n,t){el.innerHTML=ICO(n)+(t?`<span>${t}</span>`:'')}
 const NAMES=['C','D♭','D','E♭','E','F','G♭','G','A♭','A','B♭','B'];
 const SOLF=['Do','Re♭','Re','Mi♭','Mi','Fa','Sol♭','Sol','La♭','La','Si♭','Si'];
-const nm=m=>NAMES[((m%12)+12)%12];
+const nm=m=>SOLF[((m%12)+12)%12]; // note names on screen: Do Re Mi (NAMES stays for chord symbols like Dm)
 const so=m=>SOLF[((m%12)+12)%12];
 const oct=m=>Math.floor(m/12)-1;
 const SUP={1:'¹',2:'²',3:'³'};
@@ -3975,7 +3993,7 @@ const HOVER=matchMedia('(hover: hover) and (pointer: fine)').matches;
 const KLAB={1:'QWERTYUIOP[]'.split(''),2:"ASDFGHJKL;'".split(''),3:['\\','Z','X','C','V','B','N','M',',','.','/']};
 /* numpad labels on the neck for +11..+13 (string 1 keeps ] at +11) */
 KLAB[1][12]='n8';KLAB[1][13]='n9';KLAB[2][11]='n4';KLAB[2][12]='n5';KLAB[2][13]='n6';KLAB[3][11]='n1';KLAB[3][12]='n2';KLAB[3][13]='n3';
-const LO=44,HI=59; // A♭2 (≈104 Hz) to B3 (≈247 Hz): Si is the safe maximum (a string snapped at Do)
+const LO=44,HI=59; // La♭2 (≈104 Hz) to Si3 (≈247 Hz): Si is the safe maximum (a string snapped at Do)
 let tuning={1:52,2:57,3:50};
 function normT(t){if(!t)return t;t={...t};while(Math.max(t[1],t[2],t[3])>HI&&Math.min(t[1],t[2],t[3])-12>=LO-2){t[1]-=12;t[2]-=12;t[3]-=12}return t}
 let tabTuning=null;
@@ -4085,7 +4103,7 @@ function renderTuning(){
     const d=document.createElement('div');d.className='str';
     d.innerHTML=`<span class="lbl">String ${s}${s===3?' · near':s===1?' · far':''}</span>
       <span class="note">${nm(tuning[s])}<small>${oct(tuning[s])}</small></span>
-      <span class="solf">${so(tuning[s])}</span>
+      <span class="solf">${freq(tuning[s]).toFixed(1)} Hz</span>
       <div class="ctl"><button aria-label="Lower string ${s}" data-d="-1">−</button><button aria-label="Play string ${s}" data-p="1">♪</button><button aria-label="Raise string ${s}" data-d="1">+</button></div>`;
     d.querySelectorAll('button').forEach(b=>b.onclick=()=>{
       if(b.dataset.p){pluck(tuning[s],0,s);return}
@@ -4105,38 +4123,40 @@ $('strumOpen').onclick=()=>strum([tuning[3],tuning[2],tuning[1]]);
 
 /* ---------- neck ---------- */
 /* neck columns: the open column is narrower (nothing is pressed there) */
-const neckX=o=>o===0?34:34+22+(o-1)*26, neckW=o=>o===0?22:26, neckC=o=>neckX(o)+neckW(o)/2;
+const neckX=o=>o===0?34:34+24+(o-1)*30, neckW=o=>o===0?24:30, neckC=o=>neckX(o)+neckW(o)/2;
 function renderNeck(){
-  const svg=$('neck'),L=34,CW=26,top=18,gap=34,END=neckX(NECK_OFF)+CW;
+  const svg=$('neck'),L=34,CW=30,top=24,gap=34,END=neckX(NECK_OFF)+CW;let keys='';
   const rowY=s=>top+(s-1)*gap+12; // string 1 on top
   let h=`<rect x="${L}" y="${top}" width="${END-L}" height="${gap*2+24}" rx="8" fill="var(--wood)" opacity=".35"/>`;
   // the komuz's painted marks: those fret columns are lighter, so they read at a glance
   NECK_DOTS.forEach(o=>{h+=`<rect class="nk-mark" x="${neckX(o)}" y="${top}" width="${CW}" height="${gap*2+24}" fill="#fff" opacity=".85" pointer-events="none"/>`});
   if(neckWindow!=null){h+=`<rect x="${neckX(neckWindow)}" y="${top-4}" width="${CW*4}" height="${gap*2+32}" rx="8" fill="var(--accent)" opacity=".14" stroke="var(--accent)" stroke-opacity=".5"/>`;
-    h+=`<text x="${neckX(neckWindow)+CW*2}" y="${top-6}" text-anchor="middle" font-size="9" fill="var(--accent)">${posName(neckWindow)}</text>`}
+    h+=`<text x="${neckX(neckWindow)+CW*2}" y="${top-12}" text-anchor="middle" font-size="11" fill="var(--accent)">${posName(neckWindow)}</text>`}
   // painted dots on the fingerboard, like a real komuz: centred between strings 1-2 and 2-3, same offsets for every string
   for(let o=0;o<=NECK_OFF;o++){
-    h+=`<text x="${neckC(o)}" y="${top+gap*2+38}" text-anchor="middle" font-size="9" fill="var(--muted)">${o===0?'open':'+'+o}</text>`;
+    h+=`<text x="${neckC(o)}" y="${top+gap*2+38}" text-anchor="middle" font-size="11" fill="var(--muted)">${o===0?'open':'+'+o}</text>`;
     if(o>0)h+=`<line x1="${neckX(o)}" y1="${top+2}" x2="${neckX(o)}" y2="${top+gap*2+22}" stroke="var(--wood-deep)" stroke-opacity=".18" stroke-dasharray="2 3"/>`;
   }
   for(let s=1;s<=3;s++){
     const y=rowY(s);
-    h+=`<text x="4" y="${y+4}" font-size="10" fill="var(--muted)">S${s}</text>`;
+    h+=`<text x="4" y="${y+4}" font-size="11" fill="var(--muted)">S${s}</text>`;
     h+=`<line x1="${L}" y1="${y}" x2="${END}" y2="${y}" stroke="var(--wood-deep)" stroke-width="${s===2?2:1.4}" opacity=".7"/>`;
     for(let o=0;o<=NECK_OFF;o++){
       const m=tuning[s]+o,cx=neckC(o);
       const mk=neckMarks.find(k=>k.s===s&&k.off===o);
       if(mk){h+=`<circle cx="${cx}" cy="${y}" r="11" fill="var(--dot)"/><text x="${cx}" y="${y+4}" text-anchor="middle" font-size="11" font-weight="600" fill="var(--dot-fg)">${mk.f}</text>`;
-        h+=`<text x="${cx}" y="${y-14}" text-anchor="middle" font-size="8.5" fill="var(--fg)">${nm(m)}</text>`}
-      else{h+=`<rect x="${cx-12}" y="${y-12}" width="24" height="24" fill="transparent" data-m="${m}" data-s="${s}" style="cursor:pointer"/><text x="${cx}" y="${y-4}" text-anchor="middle" font-size="8" fill="var(--muted)" pointer-events="none">${nm(m)}</text>`;
-        const kl=HOVER&&KLAB[s][o];if(kl)h+=`<text x="${cx}" y="${y+11}" text-anchor="middle" font-size="7.5" font-weight="600" fill="var(--accent)" opacity=".85" pointer-events="none">${kl.replace('&','&amp;').replace('<','&lt;')}</text>`}
+        h+=`<text x="${cx}" y="${y-14}" text-anchor="middle" font-size="11" fill="var(--fg)">${nm(m)}</text>`}
+      else{h+=`<rect x="${cx-12}" y="${y-12}" width="24" height="24" fill="transparent" data-m="${m}" data-s="${s}" style="cursor:pointer"/><text x="${cx}" y="${y-4}" text-anchor="middle" font-size="11" fill="var(--muted)" pointer-events="none">${nm(m)}</text>`;
+        const kl=HOVER&&KLAB[s][o];if(kl){const kw=Math.max(14,kl.length*7+4);keys+=`<rect x="${cx-kw/2}" y="${y+3}" width="${kw}" height="14" rx="3" fill="var(--surface)" stroke="var(--line-strong)" stroke-width=".75"/><text x="${cx}" y="${y+14}" text-anchor="middle" font-size="11" fill="var(--muted)" font-family="var(--mono)">${kl.replace('&','&amp;').replace('<','&lt;')}</text>`}}
     }
   }
+  if(keys)h+=`<g class="nk-keys" pointer-events="none" aria-hidden="true">${keys}</g>`;
   svg.innerHTML=h;
-
 }
+/* keycaps on the neck show while the computer keyboard is in use, and fade after 4 s without a key */
+let kbIdle=0;function kbSeen(){const n=$('neck');if(!n)return;n.classList.add('kb-on');clearTimeout(kbIdle);kbIdle=setTimeout(()=>n.classList.remove('kb-on'),4000)}
 /* neck: tap to pluck, drag along a string to slide */
-const NECK={L:34,CW:26,OW:22,top:18,gap:34};
+const NECK={L:34,CW:30,OW:24,top:24,gap:34};
 let neckDrag=null;
 function neckCell(ev){const svg=$('neck');const pt=svg.createSVGPoint();pt.x=ev.clientX;pt.y=ev.clientY;const ctm=svg.getScreenCTM();if(!ctm)return null;const p=pt.matrixTransform(ctm.inverse());
   const o=p.x<NECK.L+NECK.OW?(p.x<NECK.L?-1:0):1+Math.floor((p.x-NECK.L-NECK.OW)/NECK.CW);const s=Math.round((p.y-NECK.top-12)/NECK.gap)+1;return {o:Math.max(0,Math.min(NECK_OFF,o)),s,y:p.y,inside:o>=0&&o<=NECK_OFF&&s>=1&&s<=3&&Math.abs(p.y-(NECK.top+(s-1)*NECK.gap+12))<17}}
@@ -4523,13 +4543,13 @@ function renderStaff(){
   lines.forEach((line,li)=>{
     const bx=j=>L+j*bw,xIn=(b,j,t)=>bx(j)+PAD+((b.offset+t)/b.cell)*(bw-2*PAD);
     let gap=Infinity;line.forEach((b,j)=>{const xs=b.events.filter(e=>!e.cont).map(e=>xIn(b,j,e.start));for(let k=1;k<xs.length;k++)gap=Math.min(gap,xs[k]-xs[k-1])});
-    const R=Math.max(7,Math.min(12,gap/2-1)),FS=R+1;
+    const R=Math.max(8,Math.min(12,gap/2-1)),FS=Math.max(11,R+1);
     const endX=bx(line.length),lastLine=li===lines.length-1;
     let h=`<svg viewBox="0 0 ${W.toFixed(1)} ${H}" role="img" aria-label="${line.length>1?'Bars '+line[0].n+' to '+line[line.length-1].n:'Bar '+line[0].n}">`;
     // grid: strings, staff, bar lines, bar number
-    for(let s=1;s<=3;s++)h+=`<text x="2" y="${lineY(s)+4}" font-size="10" fill="var(--muted)">S${s}</text><line x1="${L}" y1="${lineY(s)}" x2="${endX}" y2="${lineY(s)}" stroke="var(--muted)" stroke-opacity=".55" stroke-width="${s===2?1.6:1.1}"/>`;
+    for(let s=1;s<=3;s++)h+=`<text x="2" y="${lineY(s)+4}" font-size="11" fill="var(--muted)">S${s}</text><line x1="${L}" y1="${lineY(s)}" x2="${endX}" y2="${lineY(s)}" stroke="var(--muted)" stroke-opacity=".55" stroke-width="${s===2?1.6:1.1}"/>`;
     if(sheet){for(let k=0;k<5;k++)h+=`<line x1="${L}" y1="${sTop+30+k*7}" x2="${endX}" y2="${sTop+30+k*7}" stroke="${ink}" stroke-opacity=".55" stroke-width="1"/>`;
-      h+=`<text x="1" y="${sBot+6}" font-size="34" fill="${ink}" style="font-family:serif">𝄞</text><text x="9" y="${sBot+20}" font-size="8" fill="${ink}">8</text>`}
+      h+=`<text x="1" y="${sBot+6}" font-size="34" fill="${ink}" style="font-family:serif">𝄞</text><text x="9" y="${sBot+21}" font-size="11" fill="${ink}">8</text>`}
     line.forEach((b,j)=>{const x=bx(j);
       h+=`<line class="bl" x1="${x}" y1="${lineY(1)}" x2="${x}" y2="${lineY(3)}" stroke="var(--muted)" stroke-width="1.2"/>`;
       if(sheet)h+=`<line x1="${x}" y1="${sTop+30}" x2="${x}" y2="${sBot}" stroke="${ink}" stroke-opacity=".7" stroke-width="1"/>`});
@@ -4537,7 +4557,7 @@ function renderStaff(){
     [[lineY(1),lineY(3)]].concat(sheet?[[sTop+30,sBot]]:[]).forEach(([y1,y2])=>{h+=`<line class="bl" x1="${endX}" y1="${y1}" x2="${endX}" y2="${y2}" stroke="var(--muted)" stroke-width="1.2"/>`;if(fin)h+=`<line x1="${endX-4}" y1="${y1}" x2="${endX-4}" y2="${y2}" stroke="var(--muted)" stroke-width="1.2"/>`});
     h+=`<text class="bn" x="2" y="${posY}">${line[0].n}</text>`;
     // marks: sections over the bar where they start
-    line.forEach((b,j)=>b.marks.forEach(m=>{if(m.sec!=null)h+=`<text class="secl" x="${Math.max(bx(j)+2,xIn(b,j,m.start)-R)}" y="11" font-size="10.5">${escH(String(m.sec))}</text>`}));
+    line.forEach((b,j)=>b.marks.forEach(m=>{if(m.sec!=null)h+=`<text class="secl" x="${Math.max(bx(j)+2,xIn(b,j,m.start)-R)}" y="11" font-size="11">${escH(String(m.sec))}</text>`}));
     // notes
     let from=-1,to=-1;
     line.forEach((b,j)=>b.events.forEach(e=>{
@@ -4549,13 +4569,13 @@ function renderStaff(){
       }else{
         if(from<0)from=e.ni;to=e.ni;noteX[e.ni]={li,x};
         const y=lineY(n.s),col=n.f?`var(--f${n.f})`:'var(--surface)';
-        if(n.showPos)h+=`<text x="${x}" y="${posY}" text-anchor="middle" font-size="10.5" fill="var(--accent)" font-weight="600">[${posTag(n.w)}]</text>`;
+        if(n.showPos)h+=`<text x="${x}" y="${posY}" text-anchor="middle" font-size="11" fill="var(--accent)" font-weight="600">[${posTag(n.w)}]</text>`;
         if(e.dur>1||e.tieOut)all.forEach(a=>{const ey=lineY(a.s);if(xe>x+8)h+=`<line x1="${x+8}" y1="${ey}" x2="${xe}" y2="${ey}" stroke="${a.f?`var(--f${a.f})`:'var(--muted)'}" stroke-width="5" stroke-linecap="round" opacity=".45"/>`});
         const ex=n.ex||[];
         if(ex.length){const ys=all.map(a=>lineY(a.s));h+=`<line x1="${x}" y1="${Math.min(...ys)}" x2="${x}" y2="${Math.max(...ys)}" stroke="var(--muted)" stroke-width="2.5" stroke-linecap="round"/>`}
         ex.forEach(a=>{const yy=lineY(a.s),cc=a.f?`var(--f${a.f})`:'var(--surface)';h+=`<circle cx="${x}" cy="${yy}" r="${R}" fill="${cc}" ${a.f?'':'stroke="var(--muted)" stroke-width="1.5"'}/><text x="${x}" y="${yy+FS/3}" text-anchor="middle" font-size="${FS}" font-weight="600" fill="${a.f?'var(--fx)':'var(--fg)'}" pointer-events="none">${a.f}</text>`});
         h+=`<g class="nt" data-i="${e.ni}" style="cursor:pointer"><circle class="c" cx="${x}" cy="${y}" r="${R}" fill="${col}" ${n.f?'':'stroke="var(--muted)" stroke-width="1.5"'}/><text x="${x}" y="${y+FS/3}" text-anchor="middle" font-size="${FS}" font-weight="600" fill="${n.f?'var(--fx)':'var(--fg)'}" pointer-events="none">${n.f}</text></g>`;
-        if(names)h+=`<text class="nn" x="${x}" y="${lineY(3)+28}" text-anchor="middle" font-size="9.5">${so(n.m)}${oct(n.m)}</text>`;
+        if(names)h+=`<text class="nn" x="${x}" y="${lineY(3)+28}" text-anchor="middle" font-size="11">${so(n.m)}${oct(n.m)}</text>`;
       }
       if(sheet){ // noteheads on the same grid: written an octave up, flats, no beams
         const hs=all.map(a=>({...writtenDia(a.m)})),y=d=>sBot-(d-30)*3.5,hx=e.cont?bx(j)+PAD*1.4:x,dur=e.dur;
@@ -4576,7 +4596,7 @@ function renderStaff(){
     // slides between notes on the same line
     line.forEach(b=>b.events.forEach(e=>{if(e.cont)return;const i=e.ni,n=staffNotes[i],nx=staffNotes[i+1],p=noteX[i],c=noteX[i+1];
       if(!n||!n.sl||!nx||nx.s!==n.s||!c||c.li!==li)return;const y0=lineY(n.s);
-      h+=`<path d="M${p.x+R-1} ${y0-3} L${c.x-R+1} ${y0-3+(nx.m>n.m?-6:6)}" stroke="var(--accent)" stroke-width="2.4" fill="none" stroke-linecap="round"/><text x="${(p.x+c.x)/2}" y="${y0-12}" text-anchor="middle" font-size="8.5" font-weight="600" fill="var(--accent)">sl.</text>`}));
+      h+=`<path d="M${p.x+R-1} ${y0-3} L${c.x-R+1} ${y0-3+(nx.m>n.m?-6:6)}" stroke="var(--accent)" stroke-width="2.4" fill="none" stroke-linecap="round"/><text x="${(p.x+c.x)/2}" y="${y0-12}" text-anchor="middle" font-size="11" font-weight="600" fill="var(--accent)">sl.</text>`}));
     h+='</svg>';
     const wrap=document.createElement('div');wrap.className='staff-row';wrap.innerHTML=h;
     const btn=document.createElement('button');btn.className='rp';btn.innerHTML=ICO(player.on&&player.row===staffRows.length?'stop':'play');btn.setAttribute('aria-label','Play line '+(li+1));
@@ -4774,7 +4794,7 @@ function startTone(s){
 function renderTuner(){
   const el=$('tunerStrings');el.innerHTML='';
   [3,2,1].forEach(s=>{const b=document.createElement('button');b.dataset.s=s;b.setAttribute('aria-pressed',mic?micLock===s:holdStr===s);
-    b.innerHTML=`<span class="lbl">String ${s}</span><b>${nm(tuning[s])}</b><span class="msg">${so(tuning[s])} · ${freq(tuning[s]).toFixed(1)} Hz</span>`;
+    b.innerHTML=`<span class="lbl">String ${s}</span><b>${nm(tuning[s])}</b><span class="msg">${freq(tuning[s]).toFixed(1)} Hz</span>`;
     b.onclick=()=>{if(mic){micLock=micLock===s?null:s;micLockMsg();renderTuner();return} // while listening: tune only this string
       if(holdStr===s){stopTone()}else startTone(s);renderTuner()};el.appendChild(b)});
 }
@@ -4792,7 +4812,7 @@ function pitchYIN(x,sr){ // x: mono frame. Returns Hz or null
   const a=d[best-1],b=d[best],c=d[best+1],den=a-2*b+c;const tb=den?best+0.5*(a-c)/den:best;
   return sr/tb;
 }
-function micLockMsg(){$('mtLock').textContent=micLock?`Tuning string ${micLock} only (${nm(tuning[micLock])}). Tap it again to go back to nearest string.`:'Picks the nearest string. Tap a string below to tune only that one.'}
+function micLockMsg(){$('mtLock').textContent=micLock?`Tuning string ${micLock} only (${nm(tuning[micLock])}). Tap it again for the nearest string`:'Picks the nearest string; tap one below to tune only that one'}
 async function startMic(){
   const c=ac(),m=$('micMsg');if(!c){m.textContent='This browser has no audio support.';return}
   if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia){m.className='msg err';m.textContent='This browser can\'t use the microphone here. Try the page in Chrome, or tune by ear with the strings below.';return}
@@ -4808,7 +4828,7 @@ async function startMic(){
   const loop=()=>{if(!mic)return;mic.raf=requestAnimationFrame(loop);if(++mic.tick%2)return;micFrame()};loop();
 }
 function stopMic(){if(!mic)return;cancelAnimationFrame(mic.raf);try{mic.src.disconnect()}catch(e){}mic.stream.getTracks().forEach(t=>t.stop());mic=null;micLock=null;
-  icoText($('micBtn'),'microphone','Listen');$('micBtn').setAttribute('aria-pressed','false');$('mtRead').hidden=true;$('micMsg').className='msg';$('micMsg').textContent='Uses your microphone. Nothing is recorded or sent anywhere.';
+  icoText($('micBtn'),'microphone','Listen');$('micBtn').setAttribute('aria-pressed','false');$('mtRead').hidden=true;$('micMsg').className='msg';$('micMsg').textContent='Uses the microphone; nothing is recorded or sent';
   document.querySelectorAll('#tunerStrings button.hit').forEach(b=>b.classList.remove('hit'));renderTuner()}
 function micFrame(){
   const {an,F,buf,x,sr}=mic;an.getFloatTimeDomainData(buf);
@@ -4827,7 +4847,7 @@ function showReading(mm,hz){
   const nd=$('mtNeedle'),say=$('mtSay');
   document.querySelectorAll('#tunerStrings button').forEach(b=>b.classList.remove('hit'));
   if(mm==null){$('mtNote').textContent='–';$('mtHz').textContent='pluck a string';nd.style.left='50%';nd.className='mt-needle';say.className='mt-say';say.innerHTML='&nbsp;';return}
-  const r=Math.round(mm);$('mtNote').textContent=nm(r)+oct(r);$('mtHz').textContent=hz.toFixed(1)+' Hz · '+so(r);
+  const r=Math.round(mm);$('mtNote').textContent=nm(r)+oct(r);$('mtHz').textContent=hz.toFixed(1)+' Hz';
   const s=tunerTarget(mm);
   if(s==null){nd.style.left='50%';nd.className='mt-needle';say.className='mt-say';say.textContent='Not near any string in '+tuningName(tuning)+'.';return}
   const btn=document.querySelector('#tunerStrings button[data-s="'+s+'"]');if(btn)btn.classList.add('hit');
@@ -5010,7 +5030,7 @@ function drawRoll(){
   if(!an.notes||!an.notes.length||$('anResult').hidden)return;const F=fitCanvas($('roll'));if(!F)return;const {g,w,h}=F;
   const ms=an.notes.map(x=>x[0]),lo=Math.min(...ms)-1,hi=Math.max(...ms)+1,t0=an.notes[0][2],t1=an.notes[an.notes.length-1][2]+an.notes[an.notes.length-1][3];
   g.clearRect(0,0,w,h);g.strokeStyle=cssv('--line');g.lineWidth=1;
-  for(let p=lo;p<=hi;p++){const y=h-(p-lo+.5)/(hi-lo+1)*h;if(p%12===9||p%12===4){g.beginPath();g.moveTo(0,y);g.lineTo(w,y);g.stroke();g.fillStyle=cssv('--muted');g.font='10px '+cssv('--mono');g.fillText(nm(p)+oct(p),3,y-2)}}
+  for(let p=lo;p<=hi;p++){const y=h-(p-lo+.5)/(hi-lo+1)*h;if(p%12===9||p%12===4){g.beginPath();g.moveTo(0,y);g.lineTo(w,y);g.stroke();g.fillStyle=cssv('--muted');g.font='11px '+cssv('--mono');g.fillText(nm(p)+oct(p),3,y-2)}}
   g.fillStyle=cssv('--accent');
   an.notes.forEach(([p,,t,d])=>{const x=(t-t0)/(t1-t0)*(w-36)+32,ww=Math.max(3,d/(t1-t0)*(w-36)-2),y=h-(p-lo+1)/(hi-lo+1)*h;g.fillRect(x,y+1,ww,Math.max(3,h/(hi-lo+1)-2))});
 }
@@ -5031,7 +5051,7 @@ const kb={on:false,offs:{1:0,2:0,3:0},note:''};
 const CQ=[['',[0,4,7]],['m',[0,3,7]],['7',[0,4,7,10]],['m7',[0,3,7,10]],['maj7',[0,4,7,11]],['sus4',[0,5,7]],['sus2',[0,2,7]],['dim',[0,3,6]],['aug',[0,4,8]],['6',[0,4,7,9]],['m6',[0,3,7,9]],['add9',[0,2,4,7]],['5',[0,7]]];
 function chordName(ms){
   const pc=m=>((m%12)+12)%12,pcs=[...new Set(ms.map(pc))],bass=pc(Math.min(...ms));
-  if(pcs.length===1)return NAMES[pcs[0]];
+  if(pcs.length===1)return SOLF[pcs[0]];
   let best=null;
   for(let r=0;r<12;r++)CQ.forEach(([q,iv],qi)=>{const full=iv.map(i=>(r+i)%12);const opts=[full];if(iv.includes(7)&&iv.length>2)opts.push(full.filter((p,i)=>iv[i]!==7));
     opts.forEach((set,oi)=>{if(set.length!==pcs.length||!set.every(p=>pcs.includes(p)))return;
@@ -5042,7 +5062,7 @@ function kbWindow(){const p=[1,2,3].map(st=>kb.offs[st]).filter(o=>o>0);if(!p.le
   for(let w=lo;w>=Math.max(1,hi-3);w--)if(POSNAME[w])return w;return lo}
 function renderKb(){
   const bar=$('kbBar');if(!HOVER&&!kb.on){bar.hidden=true;return}bar.hidden=false;
-  if(!kb.on){bar.innerHTML=`<span class="msg">Play from your keyboard: <kbd>Q</kbd> row = string 1, <kbd>A</kbd> row = string 2, <kbd>\\</kbd> row = string 3. Each key to the right is one half step higher. Keys stay held, so you can build a chord string by string. Hold a key and press another on the same row to slide. The numpad reaches +11 to +13: 7 8 9 for string 1, 4 5 6 for string 2, 1 2 3 for string 3.</span>`;return}
+  if(!kb.on){bar.innerHTML=`<span class="msg"><kbd>Q</kbd><kbd>A</kbd><kbd>\\</kbd> start strings 1–3 · <kbd>7–9</kbd><kbd>4–6</kbd><kbd>1–3</kbd> on the numpad reach +11…+13</span>`;return}
   const ms=[3,2,1].map(st=>tuning[st]+kb.offs[st]),name=chordName(ms),w=kbWindow();
   const fing=st=>kb.offs[st]===0?0:(w>0?kb.offs[st]-w+1:null);
   const tab=(w>0?`<span class="pos">[${posTag(w)}]</span>`:w===-1?'<span class="pos">too wide</span>':'<span class="pos">open</span>')+' '+[3,2,1].map(st=>(fing(st)??'•')+'<sup>'+st+'</sup>').join(' ');
@@ -5061,7 +5081,7 @@ addEventListener('keydown',e=>{
   const tg=e.target;if(tg&&((tg.tagName==='INPUT'&&tg.type!=='range')||tg.tagName==='TEXTAREA'||tg.tagName==='SELECT'||tg.isContentEditable))return;
   if(e.ctrlKey||e.metaKey||e.altKey)return;
   const k=KMAP[e.code];
-  if(k){e.preventDefault();if(e.repeat)return;kb.on=true;kb.note='';
+  if(k){e.preventDefault();kbSeen();if(e.repeat)return;kb.on=true;kb.note='';
     const h=kbHeld[k.s];
     if(h.length&&voices[k.s])glide(tuning[k.s]+k.o,0,k.s,0.07);else pluck(tuning[k.s]+k.o,0,k.s);
     kbHeld[k.s]=h.filter(o=>o!==k.o).concat(k.o);kb.offs[k.s]=k.o;renderKb();return}
@@ -5238,7 +5258,7 @@ async function readSheetImages(files){
     return {title:res.title||'',tempo:Number(res.tempo)||null,notes:rows,chords:0,measures:null,readBy:'claude',pages:Math.min(pages,imgs.length),skipped:pages>imgs.length?pages-imgs.length:0};
   }finally{clearInterval(tick);shAbort=null}
 }
-$('shStop').onclick=()=>{importRun++;if(shAbort)shAbort.abort();if(scanStop)scanStop();if(pickResolve){pickResolve=null}$('shPick').hidden=true;$('shBusy').hidden=true;const m=$('shMsg');m.className='msg';m.textContent='Stopped.'};
+$('shStop').onclick=()=>{importRun++;if(shAbort)shAbort.abort();if(scanStop)scanStop();if(pickResolve){pickResolve=null}$('shPick').hidden=true;$('shBusy').hidden=true;const m=$('shMsg');m.className='msg';m.textContent='Stopped'};
 /* ---- in-app sheet reader (no AI): PDF pages and photos are read by OMR in a background worker ---- */
 const SCAN_H=1070; // pages are drawn about this tall, the size the reader is tuned for
 let omrPart="upper",importRun=0,scanStop=null,pickDoc=null,pickFile=null,pickResolve=null,lastScan=null;
@@ -5551,7 +5571,7 @@ function pDraw(tm){
   pPtrs.forEach(pt=>{
     if(pt.zone==='neck'){const p=pXY(aOf(pt.off),lane[pt.s]);const r=Math.max(13,Math.min(24,sp*0.36));
       g.fillStyle='#8A3B2E';g.beginPath();g.arc(p.x,p.y,r,0,7);g.fill();
-      g.fillStyle='#FBF7F1';g.font='600 '+Math.round(r*0.75)+'px '+getComputedStyle(document.body).fontFamily;g.fillText(nm(Math.round(tuning[pt.s]+pt.off)),p.x,p.y+1)}
+      g.fillStyle='#FBF7F1';g.font='600 '+Math.max(11,Math.round(r*0.6))+'px '+getComputedStyle(document.body).fontFamily;g.fillText(nm(Math.round(tuning[pt.s]+pt.off)),p.x,p.y+1)}
     else{const p=pXY(pt.a,pt.c);g.fillStyle='rgba(138,59,46,.22)';g.beginPath();g.arc(p.x,p.y,22,0,7);g.fill()}
   });
 }
@@ -5788,7 +5808,7 @@ function shelfRulerFrame(dt){const b=SH.bar;if(b.tl==null)return false;const e=1
 })();
 /* shelf hear: the first 48 notes, as Transport owner 'shelf' (the ring and the detail sheet's Hear button turn into stop) */
 const RING_PLAY=ICO('play'),RING_STOP=ICO('stop');
-function hearUI(on){const r=$('shRing');r.innerHTML=on?RING_STOP:RING_PLAY;r.setAttribute('aria-label',on?'Stop':'Hear this song');r.setAttribute('aria-pressed',on);icoText($('dtHear'),on?'stop':'play',on?'Stop':'Hear it / угуу')}
+function hearUI(on){const r=$('shRing');r.innerHTML=on?RING_STOP:RING_PLAY;r.setAttribute('aria-label',on?'Stop':'Hear this song');r.setAttribute('aria-pressed',on);icoText($('dtHear'),on?'stop':'play',on?'Stop':'Hear it')}
 function hearItem(it){if(!it||!it.n)return;const f=itemFit(it);const sh=f.ok?f.lo-Math.min(...it.n.map(x=>x[0])):0;const spb=60/Number((it.src&&it.src.tempo)||$('tempo').value||90);const sw=!!(it.src&&it.src.swing);
   Transport.start('shelf',T=>{T.onStop(()=>hearUI(false));hearUI(true);
     let b=0;it.n.slice(0,48).forEach(([p,d])=>{pluck(p+sh,0.05+(sw?swT(b):b)*spb,'sh');b+=d});
@@ -5809,7 +5829,7 @@ function originOf(d,r){d.style.transformOrigin=r?`${r.left+r.width/2}px ${r.top+
 function openDetail(){
   const it=shelfCur();if(!it||!$('detail').hidden)return;dtItem=it;SH.T=Math.round(SH.T);
   const f=itemFit(it);
-  $('dtSub').textContent=(it.by||'')+(it.kind==='saved'?' / ыр':' / күү');$('dtTitle').textContent=it.title;
+  $('dtSub').textContent=it.by||'';$('dtTitle').textContent=it.title;
   const secs=[...new Set((it.n||[]).map(x=>x[2]).filter(Boolean))];
   $('dtMeta').textContent=[plural(it.n?it.n.length:0,'note'),f.ok?`${nm(f.lo)}${oct(f.lo)}–${nm(f.hi)}${oct(f.hi)}`:null,f.ok?(f.folded?'simplified to fit':f.moves?plural(f.moves,'position change'):'one position')+' in '+tuningName(tuning):null,secs.length?plural(secs.length,'section'):null].filter(Boolean).join(' / ');
   $('dtSyn').textContent=it.desc||'';
@@ -7328,6 +7348,12 @@ function navMenu(open,focus=true){const n=$('knav'),t=$('navTog');if(!n)return;c
   $('main').inert=open;n.querySelector('.knav-brand').inert=open;lockScroll();
   if(focus)try{(open?$('navMenu').querySelector('a'):t).focus({preventScroll:true})}catch(e){}}
 $('navTog').onclick=()=>navMenu();
+/* ⋯ menu beside the six sections: Show intro lives here on a laptop (in the phone menu it sits at the foot of the list) */
+function navMoreSet(open){const b=$('navMore'),p=$('navMorePop');if(!b)return;p.hidden=!open;b.setAttribute('aria-expanded',open)}
+$('navMore').onclick=e=>{e.stopPropagation();const open=$('navMorePop').hidden;navMoreSet(open);if(open)try{$('navMorePop').querySelector('a').focus({preventScroll:true})}catch(_){}};
+$('navMorePop').addEventListener('click',()=>navMoreSet(false));
+addEventListener('click',e=>{if(!e.target.closest('.knav-more'))navMoreSet(false)});
+addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('navMorePop').hidden){navMoreSet(false);try{$('navMore').focus()}catch(_){}}});
 /* Skip to content: focus the current screen's content in place; following href="#main" would leave the route (→ Songs) */
 document.querySelector('a.skip').addEventListener('click',e=>{e.preventDefault();const m=$('main');try{m.focus({preventScroll:true})}catch(_){m.focus()}});
 $('knav').addEventListener('click',e=>{const l=e.target.closest('a');if(l)navMenu(false,l.getAttribute('href')===location.hash)}); // same screen: focus back to the toggle
