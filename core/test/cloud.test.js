@@ -317,3 +317,138 @@ test('create(): offline at start with a stored session keeps the cached account'
   assert.strictEqual((await api.ready).id, uid);
   assert.deepStrictEqual((await api.listMine()).map(s => s.title), ['Cached']);
 });
+
+/* ---------- review fixes ---------- */
+test('limits count new rows only: shelves can be edited with 3, a song can be edited at the 500 limit', async () => {
+  const api = await signedIn({ storage: mem() });
+  const errs = []; api.onError(e => errs.push(e.message));
+  const a = await api.upsertSong(song(C.uuid(), 'A', [60]));
+  const three = await api.shelves.put([{ id: C.uuid(), name: 'One', order: 0, songIds: [] }, { id: C.uuid(), name: 'Two', order: 1, songIds: [] }, { id: C.uuid(), name: 'Three', order: 2, songIds: [] }]);
+  const next = three.map((s, i) => i === 1 ? { ...s, name: 'Kuu', songIds: [a.id] } : s);
+  await api.shelves.put(next);
+  assert.deepStrictEqual((await api.shelves.get()).map(s => s.name + ':' + s.songIds.length), ['One:0', 'Kuu:1', 'Three:0']);
+  // a fourth shelf made on another device is refused by the server
+  await assert.rejects(api.fake.backend.shelvesPut([...next, { id: C.uuid(), name: 'Four', order: 2, songIds: [] }].map(s => ({ id: s.id, name: s.name, ord: s.order, song_ids: s.songIds }))), /MAX_SHELVES/);
+  // 500 songs: saving one of them again works, a 501st does not
+  const uid = api.user().id, srv = api.fake.server;
+  while (srv.songs.filter(r => r.owner === uid).length < 500) srv.songs.push({ ...srv.songs[0], id: C.uuid(), title: 'Filler' });
+  await api.upsertSong({ ...a, title: 'A, edited' });
+  assert.strictEqual(srv.songs.find(r => r.id === a.id).title, 'A, edited');
+  assert.deepStrictEqual(errs, []);
+  await assert.rejects(api.upsertSong(song(C.uuid(), 'One too many', [61])), /MAX_SONGS/);
+  assert.strictEqual(errs.length, 1);
+});
+test('sending the outbox twice is harmless', async () => {
+  const st = mem();
+  const api = await signedIn({ storage: st });
+  const errs = []; api.onError(e => errs.push(e.message));
+  const [row] = api.fake.seed(OTHER, [song(C.uuid(), 'Kara Jorgo', [62, 64, 66])]);
+  const [hit] = await api.search({ q: 'jorgo' });
+  const gone = await api.upsertSong(song(C.uuid(), 'Gone', [61]));
+  api.fake.offline = true;
+  const s = await api.upsertSong(song(C.uuid(), 'Mine', [60]));
+  await api.deleteSong(gone.id);
+  await api.shelves.put([{ id: C.uuid(), name: 'My songs', order: 0, songIds: [s.id] }]);
+  const fav = await api.favs.add(hit);
+  await api.report(row.id, 'spam');
+  const box = get(st, C.OUTBOX);
+  assert.deepStrictEqual(box.map(e => e.kind + ':' + e.op), ['song:put', 'song:del', 'shelves:put', 'fav:put', 'report:put']);
+  api.fake.offline = false; await api.flush();
+  const srv = api.fake.server, uid = api.user().id;
+  const snap = () => JSON.stringify([srv.songs.filter(r => r.owner === uid).map(r => [r.id, r.title]), srv.shelves.map(r => [r.id, r.name, r.song_ids]),
+    srv.favourites.map(f => f.id), srv.reports.map(r => [r.song_id, r.reason])]);
+  const once = snap();
+  assert.deepStrictEqual(JSON.parse(once)[0], [[s.id, 'Mine']]);
+  // the answers to the first send were lost: everything is sent again, twice
+  for (const round of ['again', 'third']) {
+    st.setItem(C.OUTBOX, JSON.stringify(box.map((e, i) => ({ ...e, seq: round + i }))));
+    const r = await api.flush();
+    assert.strictEqual(r.pending, 0);
+    assert.deepStrictEqual(r.failed, []);
+  }
+  assert.deepStrictEqual(errs, []);
+  assert.strictEqual(snap(), once);
+  assert.deepStrictEqual(srv.favourites.map(f => f.id), [fav.id]);
+  assert.strictEqual(srv.reports.length, 1);
+});
+test('a sign-out that did not come from this page (expired session, another tab) wipes the account from the device', async () => {
+  const st = mem({ 'komuz-songs': [song('s1', 'Guest song', [62])] });
+  const before = st.getItem('komuz-songs');
+  const api = await signedIn({ storage: st });
+  const uid = api.user().id, seen = [];
+  api.onAuth(u => seen.push(u ? u.id : null));
+  await api.upsertSong(song(C.uuid(), 'Account song', [64]));
+  api.fake.offline = true;
+  await api.upsertSong(song(C.uuid(), 'Waiting', [65]));
+  assert.strictEqual(api.pending(), 1);
+  api.fake.expire();
+  assert.strictEqual(api.user(), null);
+  assert.strictEqual(seen[seen.length - 1], null);
+  assert.ok(!get(st, C.CACHE).users[uid], 'account cache gone');
+  assert.deepStrictEqual(get(st, C.OUTBOX).filter(e => e.uid === uid), []);
+  assert.strictEqual(st.getItem('komuz-songs'), before);
+});
+test('guest songs added or changed after the first sign-in are merged on the next one', async () => {
+  const st = mem();
+  const api = await signedIn({ storage: st });
+  const g1 = song('s1', 'Kara Jorgo', [62, 64, 66]);
+  const r1 = await api.syncGuest({ songs: [g1], shelves: [{ id: 'sh1', name: 'My songs', order: 0, songIds: ['s1'] }] });
+  assert.strictEqual(r1.summary.text, 'Added 1 song from this device');
+  await api.signOut(); await api.signInGoogle();
+  // nothing new: nothing to say
+  const r2 = await api.syncGuest({ songs: [g1], shelves: [{ id: 'sh1', name: 'My songs', order: 0, songIds: ['s1'] }] });
+  assert.strictEqual(r2.first, false);
+  assert.strictEqual(r2.summary, null);
+  assert.strictEqual(r2.songs.length, 1);
+  // a new guest song, and the first one changed
+  const g1b = { ...song('s1', 'Kara Jorgo', [62, 64, 66, 67]), updated: 5 }, g2 = song('s2', 'Mash Botoy', [57, 59, 61]);
+  await api.signOut(); await api.signInGoogle();
+  const r3 = await api.syncGuest({ songs: [g1b, g2], shelves: [{ id: 'sh1', name: 'My songs', order: 0, songIds: ['s1', 's2'] }] });
+  assert.strictEqual(r3.summary.added, 1);
+  assert.strictEqual(r3.summary.updated, 1);
+  assert.strictEqual(r3.summary.text, 'Added 1 song from this device');
+  const mine = await api.listMine();
+  assert.deepStrictEqual(mine.map(s => s.title).sort(), ['Kara Jorgo', 'Mash Botoy']);
+  assert.strictEqual(mine.find(s => s.title === 'Kara Jorgo').mel.length, 4, 'the changed guest song updated its account copy');
+  assert.strictEqual(mine.find(s => s.title === 'Kara Jorgo').id, r1.songs[0].id, 'same account song');
+  const sh = await api.shelves.get();
+  assert.strictEqual(sh.length, 1);
+  assert.deepStrictEqual(sh[0].songIds.slice().sort(), mine.map(s => s.id).sort());
+  // only a change: "Updated"
+  await api.signOut(); await api.signInGoogle();
+  const r4 = await api.syncGuest({ songs: [g1b, { ...g2, mel: g1b.mel, updated: 9 }], shelves: [] });
+  assert.strictEqual(r4.summary.text, 'Updated 1 song from this device');
+});
+test('a song merged from the device and then deleted from the account is not added again', async () => {
+  const api = await signedIn({ storage: mem() });
+  const guest = { songs: [song('s1', 'Kara Jorgo', [62, 64, 66]), song('s2', 'Mash Botoy', [57, 59])], shelves: [] };
+  const r1 = await api.syncGuest(guest);
+  await api.deleteSong(r1.songs.find(s => s.title === 'Kara Jorgo').id);
+  await api.signOut(); await api.signInGoogle();
+  const r2 = await api.syncGuest(guest);
+  assert.strictEqual(r2.summary, null);
+  assert.deepStrictEqual((await api.listMine()).map(s => s.title), ['Mash Botoy']);
+  // not even when the guest copy changes later
+  await api.signOut(); await api.signInGoogle();
+  const r3 = await api.syncGuest({ songs: [{ ...guest.songs[0], updated: 50 }, guest.songs[1]], shelves: [] });
+  assert.strictEqual(r3.summary, null);
+  assert.deepStrictEqual((await api.listMine()).map(s => s.title), ['Mash Botoy']);
+});
+test('a merged guest copy that is newer keeps the account song shared', async () => {
+  const api = await signedIn({ storage: mem() });
+  const a = await api.upsertSong({ ...song(C.uuid(), 'Kara Jorgo', [62, 64, 66]), visibility: 'shared' });
+  await api.syncGuest({ songs: [{ ...song('s1', 'Kara Jorgo', [62, 64, 66]), updated: 99, desc: 'newer' }], shelves: [] });
+  const row = api.fake.server.songs.find(r => r.id === a.id);
+  assert.strictEqual(row.data.desc, 'newer');
+  assert.strictEqual(row.visibility, 'shared');
+});
+test('after a server error the outbox is tried again by itself', async () => {
+  const api = await signedIn({ storage: mem(), retryDelays: [10, 10, 10] });
+  api.fake.down = true; // online, but the server answers 5xx
+  const r = await api.upsertSong(song(C.uuid(), 'Later', [60]));
+  assert.strictEqual(api.pending(), 1);
+  api.fake.down = false;
+  await new Promise(res => setTimeout(res, 80));
+  assert.strictEqual(api.pending(), 0);
+  assert.deepStrictEqual(api.fake.server.songs.map(x => x.id), [r.id]);
+});

@@ -4,7 +4,7 @@
 
    KCloud.create({url, anonKey, client?, storage?, online?, redirectTo?}) -> api   (Supabase; the client library is
      imported from jsDelivr only on first use, unless `client` is given)
-   KCloud.fake({storage?, online?, user?, persist?}) -> api + api.fake               (in memory, for tests and the
+   KCloud.fake({storage?, offline?, user?, persist?}) -> api + api.fake               (in memory, for tests and the
      page's localhost-only ?fakecloud=1 switch; persist: true keeps its "server" in storage key komuz-fakecloud)
 
    api: ready (promise), signInGoogle(), signOut(), user(), onAuth(cb) -> unsubscribe, onError(cb),
@@ -16,8 +16,11 @@
    tuning_name (Do-Re-Mi, as the page names tunings), ease, ease_version, visibility}.
    Offline: every write goes to the outbox (storage komuz-outbox; one entry per kind+id, the last write wins and
    keeps the first one's place) and the account cache (storage komuz-cloud-cache, per user) at once, then the outbox
-   is sent in order whenever we are online (on each write, on the browser's `online` event and on sign-in). Reads of
-   your own data come from the server when online and nothing is waiting to be sent, else from the cache. */
+   is sent in order whenever we are online (on each write, on the browser's `online` event and on sign-in; after a
+   network or server error it is tried again after 5 s, 30 s, then every 2 min). Sending an entry twice is harmless.
+   Reads of your own data come from the server when online and nothing is waiting to be sent, else from the cache.
+   A sign-out the page did not ask for (expired session, signed out in another tab) wipes the account's cache and
+   outbox from the device just like signOut(). */
 (function(root){
 'use strict';
 
@@ -165,6 +168,8 @@ function core(be, o) {
       const e = mine(u.id)[0]; if (!e) break;
       try { await send(e); } catch (err) {
         if (isNet(err)) break;
+        // already there (the answer to an earlier send was lost): done
+        if (err && err.code === '23505' && (e.kind === 'fav' || e.kind === 'report')) { drop(e); res.sent++; continue; }
         drop(e); res.failed.push({ entry: e, error: err });
         errSubs.forEach(f => { try { f(err, e); } catch (x) {} });
         continue;
@@ -174,7 +179,18 @@ function core(be, o) {
     res.pending = mine(u.id).length;
     return res;
   }
-  function flush() { const p = chain.then(doFlush, doFlush); chain = p.catch(() => {}); return p; }
+  // what could not be sent (network down, server error) is tried again: after 5 s, 30 s, then every 2 min
+  const delays = Array.isArray(o.retryDelays) ? o.retryDelays : [5000, 30000, 120000];
+  let retryN = 0, retryT = null;
+  const retryStop = () => { if (retryT) { clearTimeout(retryT); retryT = null; } };
+  function retryPlan(res) {
+    retryStop();
+    if (!user || !res.pending || !delays.length) { retryN = 0; return; }
+    if (res.sent) retryN = 0;
+    retryT = setTimeout(() => { retryT = null; flush(); }, delays[Math.min(retryN++, delays.length - 1)]);
+    if (retryT && typeof retryT.unref === 'function') retryT.unref();
+  }
+  function flush() { const p = chain.then(doFlush, doFlush).then(r => { retryPlan(r); return r; }); chain = p.catch(() => {}); return p; }
 
   const need = () => { if (!user) throw appErr('NOT_SIGNED_IN', 'Sign in first'); return user; };
   async function write(kind, id, op, payload, cacheFn) {
@@ -215,6 +231,8 @@ function core(be, o) {
   be.auth.onChange((u, ev) => {
     // offline the library may fail to refresh the token: keep the account until it really signs out
     if (!u && user && ev !== 'SIGNED_OUT') return;
+    // signed out from elsewhere (expired session, another tab): the account leaves this device as with signOut()
+    if (!u && user) localSignOut(user);
     setUser(u);
   });
   const ready = (async () => {
@@ -228,7 +246,8 @@ function core(be, o) {
   })();
   if (G.addEventListener && o.listenOnline !== false) try { G.addEventListener('online', () => { flush(); }); } catch (e) {}
 
-  async function localSignOut(u) {
+  function localSignOut(u) {
+    retryStop(); retryN = 0;
     st.set(OUTBOX, box().filter(x => x.uid !== u.id));
     cacheWipe(u.id);
     st.remove(AUTH_KEY); st.remove(AUTH_KEY + '-code-verifier');
@@ -251,7 +270,7 @@ function core(be, o) {
       const u = user; if (!u) return { dropped: 0 };
       if (online()) { try { await flush(); } catch (e) {} }
       const dropped = mine(u.id).length;
-      await localSignOut(u);
+      localSignOut(u);
       try { await be.auth.signOut(); } catch (e) {}
       if (user) { user = null; notify(); }
       return { dropped };
@@ -296,34 +315,60 @@ function core(be, o) {
     async review(songId, action) { need(); if (action !== 'approve' && action !== 'remove') throw appErr('BAD_ACTION'); onlineOnly(); await be.review(songId, action); },
     async pin(songId, on) { need(); onlineOnly(); await be.pin(songId, !!on); },
     /* removes the account with its songs, shelves, favourites and reports, then signs out on this device */
-    async deleteAccount() { const u = need(); onlineOnly(); await be.deleteAccount(); await localSignOut(u); try { await be.auth.signOut(); } catch (e) {} if (user) { user = null; notify(); } },
+    async deleteAccount() { const u = need(); onlineOnly(); await be.deleteAccount(); localSignOut(u);
+      const all = st.get(MERGED); if (all && !Array.isArray(all)) { delete all[u.id]; st.set(MERGED, all); }
+      try { await be.auth.signOut(); } catch (e) {} if (user) { user = null; notify(); } },
 
-    /* after sign-in: the first time this account signs in on this device, the guest library (local = {songs, shelves})
-       is merged into the account (KLib.merge: no duplicates, at most 3 shelves); guest ids become uuids in the account
-       copy. The guest library itself is not changed. -> {first, songs, shelves, favs, summary} */
+    /* after every sign-in: the guest library on the device (local = {songs, shelves}) is merged into the account.
+       Storage keeps, per account, guest id -> {id: the account song, updated}; a guest song is merged when it is new
+       (KLib.merge: no duplicates by id or title + notes, at most 3 shelves) or changed since the last merge (its
+       account copy is updated). A song merged before and since deleted from the account is never added again. The
+       guest library itself is not changed.
+       -> {first, songs, shelves, favs, summary: null | {added, merged, updated, moved, note, text, failed}} */
     async syncGuest(local) {
       const u = need();
       const songs = await api.listMine(), shelves = await api.shelves.get(), favs = await api.favs.list();
-      const done = st.get(MERGED) || [];
-      if (done.includes(u.id)) return { first: false, songs, shelves, favs, summary: null };
+      const all = st.get(MERGED), store = all && typeof all === 'object' && !Array.isArray(all) ? all : {};
+      const first = !store[u.id], map = { ...(store[u.id] || {}) };
       local = local || {};
-      const ids = new Map();
-      const lsongs = (local.songs || []).filter(s => s && typeof s === 'object').map(s => {
-        const id = isUuid(s.id) ? s.id : uuid(); if (s.id != null) ids.set(s.id, id); return { ...clone(s), id }; });
-      const lshelves = (local.shelves || []).filter(s => s && (s.songIds || []).length)
-        .map(s => ({ ...s, id: uuid(), songIds: s.songIds.map(x => ids.get(x)).filter(Boolean) }));
-      const m = L.merge({ songs: lsongs, shelves: lshelves, favs: [] }, { songs, shelves, favs: [] });
       const acc = new Map(songs.map(s => [s.id, s]));
-      let failed = 0;
-      for (const s of m.songs) {
-        const a = acc.get(s.id);
-        if (a && (s.updated || 0) <= (a.updated || 0)) continue;
-        try { await api.upsertSong(s); } catch (e) { failed++; }
+      // the guest copy has no visibility: a shared account song stays shared
+      const keep = (a, s) => a && a.visibility === 'shared' && !s.visibility ? { ...s, visibility: 'shared' } : s;
+      const fresh = [], ids = new Map();
+      let updated = 0, failed = 0, wrote = false;
+      for (const s of (local.songs || []).filter(x => x && typeof x === 'object')) {
+        const gid = s.id == null ? null : String(s.id), e = gid ? map[gid] : null, at = s.updated || 0;
+        if (!e) { const id = isUuid(s.id) ? s.id : uuid(); if (gid) ids.set(s.id, id); fresh.push({ g: gid, song: { ...clone(s), id } }); continue; }
+        if (at <= (e.updated || 0)) continue;
+        map[gid] = { id: e.id, updated: at };
+        const a = acc.get(e.id);
+        if (!a || at <= (a.updated || 0)) continue; // deleted from the account, or the account copy is newer
+        try { await api.upsertSong(keep(a, { ...clone(s), id: e.id })); updated++; wrote = true; } catch (err) { failed++; }
       }
-      let out;
-      try { out = await api.shelves.put(m.shelves); } catch (e) { out = rekeyShelves(m.shelves); }
-      done.push(u.id); st.set(MERGED, done);
-      return { first: true, songs: api.cached().songs, shelves: out, favs, summary: { ...m.summary, failed } };
+      let sum = { added: 0, merged: 0, moved: [], note: '', text: '' }, out = shelves;
+      if (fresh.length) {
+        const lshelves = (local.shelves || []).filter(x => x && Array.isArray(x.songIds))
+          .map(x => ({ ...x, id: uuid(), songIds: x.songIds.map(y => ids.get(y)).filter(Boolean) })).filter(x => x.songIds.length);
+        const m = L.merge({ songs: fresh.map(x => x.song), shelves: lshelves, favs: [] }, { songs, shelves, favs: [] });
+        sum = m.summary;
+        for (const s of m.songs) {
+          const a = acc.get(s.id);
+          if (a && (s.updated || 0) <= (a.updated || 0)) continue;
+          try { await api.upsertSong(keep(a, s)); wrote = true; } catch (err) { failed++; }
+        }
+        try { out = await api.shelves.put(m.shelves); } catch (err) { out = rekeyShelves(m.shelves); }
+        wrote = true;
+        const got = new Set(m.songs.map(x => x.id));
+        for (const x of fresh) {
+          if (!x.g) continue;
+          const id = got.has(x.song.id) ? x.song.id : (m.songs.find(y => L.songKey(y) === L.songKey(x.song)) || {}).id;
+          if (id) map[x.g] = { id, updated: x.song.updated || 0 };
+        }
+      }
+      store[u.id] = map; st.set(MERGED, store);
+      const text = sum.text || (updated ? 'Updated ' + updated + ' song' + (updated === 1 ? '' : 's') + ' from this device' : '');
+      const any = sum.added || sum.merged || updated || sum.note;
+      return { first, songs: wrote ? api.cached().songs : songs, shelves: out, favs, summary: any ? { ...sum, updated, failed, text } : null };
     },
   };
   return api;
@@ -384,7 +429,7 @@ function supabaseBackend(o) {
       if (rows.length) await q(c => c.from('shelves').upsert(rows));
     },
     favsList: () => q(c => c.from('favourites').select('id,song_id,snapshot,from_user,from_name,from_updated,updated_at')),
-    favInsert: row => q(c => c.from('favourites').insert(row)),
+    favInsert: row => q(c => c.from('favourites').upsert(row, { onConflict: 'id', ignoreDuplicates: true })),
     favDelete: id => q(c => c.from('favourites').delete().eq('id', id)),
     search: p => q(c => c.rpc('search_songs', p)),
     recommended: lim => q(c => c.rpc('recommended', { lim })),
@@ -423,10 +468,10 @@ function fake(o) {
   const fresh = () => ({ profiles: {}, songs: [], shelves: [], favourites: [], reports: [], session: null, clock: 0 });
   const db = (o.persist && st.get(FAKE_KEY)) || fresh();
   const save = () => { if (o.persist) st.set(FAKE_KEY, db); };
-  let offline = !!o.offline;
+  let offline = !!o.offline, down = false; // down: online, but the server answers with an error
   const subs = [], log = []; // log: the writes that reached the "server", in order (tests)
   const emit = (u, ev) => subs.forEach(cb => cb(u, ev));
-  const chk = () => { if (offline) throw netErr(); };
+  const chk = () => { if (offline || down) throw netErr(); };
   const ts = () => { db.clock = Math.max(Date.now(), (db.clock || 0) + 1); return new Date(db.clock).toISOString(); };
   const me = () => { if (!db.session) throw appErr('42501', 'not signed in'); return db.session; };
   const userOf = uid => { const p = db.profiles[uid]; return p ? { id: uid, name: p.display_name, firstName: p.display_name.split(/\s+/)[0], avatar: p.avatar_url, email: p.email || null } : null; };
@@ -486,6 +531,7 @@ function fake(o) {
     async favsList() { chk(); return clone(mineRows('favourites', me())); },
     async favInsert(row) {
       chk(); const uid = me();
+      if (db.favourites.some(f => f.id === row.id)) return; // on conflict (id) do nothing
       if (row.song_id && db.favourites.some(f => f.owner === uid && f.song_id === row.song_id)) throw appErr('23505', 'already a favourite');
       limit('favourites', uid, 1000, 'MAX_FAVOURITES');
       db.favourites.push({ ...clone(row), owner: uid, updated_at: ts() }); log.push('fav:put:' + row.id); save();
@@ -537,12 +583,15 @@ function fake(o) {
       delete db.profiles[uid]; db.session = null; save(); emit(null, 'SIGNED_OUT');
     },
   };
-  const api = core(be, { storage: o.storage, online: () => !offline, hasSession: () => !!db.session, listenOnline: false });
+  const api = core(be, { storage: o.storage, online: () => !offline, hasSession: () => !!db.session, listenOnline: false, retryDelays: o.retryDelays });
   api.fake = {
     get offline() { return offline; },
     /* going back online sends the outbox, as the browser's `online` event does */
     set offline(v) { offline = !!v; if (!offline) api.flush(); },
-    server: db, log,
+    get down() { return down; }, set down(v) { down = !!v; },
+    /* the session ends without this page asking (expired, signed out in another tab) */
+    expire() { db.session = null; save(); emit(null, 'SIGNED_OUT'); },
+    server: db, log, backend: be,
     addUser,
     setAdmin(uid, on) { if (db.profiles[uid]) db.profiles[uid].is_admin = !!on; save(); },
     /* seed(user, songs, {shared, pinned, ageDays}) -> rows: songs owned by someone else (shared by default) */

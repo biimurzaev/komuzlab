@@ -211,11 +211,15 @@ create trigger favourites_touch before insert or update on public.favourites
   for each row execute function public.touch_updated_at();
 
 -- Per-person limits: 3 shelves, 500 songs, 1000 favourites (not for admins or the project owner).
+-- BEFORE INSERT triggers also fire for an upsert (insert ... on conflict do update) of a row that is already there,
+-- before the conflict is seen. Saving an existing row again must not count as a new one, so those pass straight through.
 create or replace function public.owner_limit() returns trigger
 language plpgsql set search_path = ''
 as $$
-declare lim int := tg_argv[0]::int; n int;
+declare lim int := tg_argv[0]::int; n int; found boolean;
 begin
+  execute format('select exists (select 1 from public.%I where id = $1)', tg_table_name) into found using new.id;
+  if found then return new; end if;   -- an upsert of an existing row: not a new one
   if public.is_privileged() and tg_table_name <> 'shelves' then return new; end if;
   perform pg_advisory_xact_lock(hashtextextended('komuz-' || tg_table_name || ':' || new.owner::text, 0));
   execute format('select count(*) from public.%I where owner = $1', tg_table_name) into n using new.owner;
