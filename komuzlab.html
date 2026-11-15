@@ -442,6 +442,8 @@ details.edit[open] summary::before{transform:rotate(45deg)}
 .lmenu button:hover,.lmenu label:hover{background:var(--hover)}
 .lmenu button:disabled{opacity:.45;cursor:not-allowed;background:none}
 .lmenu .danger{color:var(--danger)}
+.lmenu .mchk i{flex:none;width:16px;height:16px;border:1px solid var(--line-strong);border-radius:var(--radius);background:var(--surface)}
+.lmenu .mchk[aria-checked="true"] i{background:var(--accent) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M4 8.5l2.5 2.5L12 5.5' fill='none' stroke='%23FBF7F1' stroke-width='2'/%3E%3C/svg%3E") center/14px no-repeat;border-color:var(--accent)}
 .lmenu hr{margin:var(--space-50) 0;border:0;border-top:1px solid var(--line)}
 .lmenu .mh{padding:var(--space-50) var(--space-100);color:var(--muted);font-size:12px;line-height:16px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 /* Save song, folded into the song bar on Play and Chords */
@@ -4036,6 +4038,8 @@ KLAB[1][12]='n8';KLAB[1][13]='n9';KLAB[2][11]='n4';KLAB[2][12]='n5';KLAB[2][13]=
 const LO=44,HI=59; // La♭2 (≈104 Hz) to Si3 (≈247 Hz): Si is the safe maximum (a string snapped at Do)
 let tuning={1:52,2:57,3:50};
 function normT(t){if(!t)return t;t={...t};while(Math.max(t[1],t[2],t[3])>HI&&Math.min(t[1],t[2],t[3])-12>=LO-2){t[1]-=12;t[2]-=12;t[3]-=12}return t}
+/* the tuning you play in: never a string above HI (a remembered Do4 would snap a string); else the nearest safe tuning */
+function safeT(t){t=normT(t);if(!t||Math.max(t[1],t[2],t[3])<=HI)return t;let best=null,bd=Infinity;for(const c of allTunings()){const d=dist(c,t);if(d<bd){bd=d;best=c}}return {...best}}
 let tabTuning=null;
 let view='chords';
 let neckMarks=[]; // {s,off,f}
@@ -4899,11 +4903,12 @@ function lsGet(k){try{return JSON.parse(localStorage.getItem(k)||'null')}catch(e
 function lsSet(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}
 function currentSong(title){const tt={...(tabTuning||tuning)};const mel=songMel||KCore.melFromTab($('tabInput').value,tt);
   const shown=!shownAsWritten&&convToks;return {swing:player.swing,title,tuning:{...tuning},chords:$('chordInput').value,chordPins,tab:shown?convToks.map(tokText).join(' '):$('tabInput').value,tabTuning:shown?{...tuning}:tt,mel:melPack(mel),oct:octMiss?(lastGood?curOct:null):songOct,chordMode,updated:Date.now()}}
-function openSaved(sg,opts={}){chordPins=sg.chordPins||{};songScore=sg.score&&sg.score.bars&&sg.score.bars.length?sg.score:null;songTs=sg.ts||null;songPickup=sg.pickup||0;songMel=sg.mel&&sg.mel.length?melUnpack(sg.mel):null;lastGoodKey='';curOct=0;songOct=sg.oct??null;chordMode=sg.chordMode||'melody';lastGood=null;setSwing(sg.swing);if(sg.tempo){$('tempo').value=sg.tempo;$('tempoVal').textContent=sg.tempo}tuning=normT(sg.tuning);tabTuning=normT(sg.tabTuning||sg.tuning);$('chordInput').value=sg.chords||'';$('tabInput').value=sg.tab||'';$('songTitle').value=sg.title;selChord=0;selShape=null;refresh();if(!opts.stay)setView(sg.tab&&!sg.chords?'tabs':'chords');saveDraft()}
+function openSaved(sg,opts={}){chordPins=sg.chordPins||{};songScore=sg.score&&sg.score.bars&&sg.score.bars.length?sg.score:null;songTs=sg.ts||null;songPickup=sg.pickup||0;songMel=sg.mel&&sg.mel.length?melUnpack(sg.mel):null;lastGoodKey='';curOct=0;songOct=sg.oct??null;chordMode=sg.chordMode||'melody';lastGood=null;setSwing(sg.swing);if(sg.tempo){$('tempo').value=sg.tempo;$('tempoVal').textContent=sg.tempo}tuning=safeT(sg.tuning);tabTuning=normT(sg.tabTuning||sg.tuning);$('chordInput').value=sg.chords||'';$('tabInput').value=sg.tab||'';$('songTitle').value=sg.title;selChord=0;selShape=null;refresh();if(!opts.stay)setView(sg.tab&&!sg.chords?'tabs':'chords');saveDraft()}
 async function removeSong(sg){
-  songs=songs.filter(x=>x!==sg);if(sg.id&&shelves){shelves=KLib.setSongShelves(shelves,sg.id,[]);shelvesSave()}renderSongs();
-  if(store&&sg.id){try{await store.doc(sg.id).delete()}catch(e){$('libNote').textContent='Could not delete from your account. Try again.'}}
-  else lsSet('komuz-songs',songs);
+  songs=songs.filter(x=>x!==sg);renderSongs();
+  const offShelves=()=>{if(sg.id&&shelves&&shelves.some(x=>x.songIds.includes(sg.id))){shelves=KLib.setSongShelves(shelves,sg.id,[]);shelvesSave();renderSongs()}};
+  if(store&&sg.id){try{await store.doc(sg.id).delete();offShelves()}catch(e){$('libNote').textContent='Could not delete from your account. Try again.'}}
+  else{lsSet('komuz-songs',songs);offShelves()}
 }
 /* song-pure:start (DOM-free, tested from core/test/song-save.test.js) */
 /* the doc a save writes over ex: ex's fields the save does not set (score, scorePrint, tempo, by, desc…) are kept,
@@ -4941,7 +4946,7 @@ $('saveSong').onclick=async()=>{
 };
 async function initStore(){
   songs=lsGet('komuz-songs')||[];if(ensureIds(songs))lsSet('komuz-songs',songs);
-  if(shelvesInit(songs,lsGet('komuz-shelves')))shelvesSave();renderSongs();
+  {const raw=lsGet('komuz-shelves');if(shelvesInit(songs,raw)||JSON.stringify(raw)!==JSON.stringify(shelves))shelvesSave()}renderSongs();
   try{
     if(!window.claude||!window.claude.use)return;
     const [db,user]=await Promise.all([window.claude.use('db'),window.claude.use('user')]);
@@ -4953,7 +4958,11 @@ async function initStore(){
     // the collection holds the songs (ids s…) and one 'shelves' doc
     store.onSnapshot(snap=>{clearTimeout(timer);$('libNote').textContent='';songsDocs=true;
       songs=snap.docs.filter(d=>d.id.startsWith('s')&&d.id!=='shelves').map(d=>({...d.data(),id:d.id}));
-      const sd=snap.docs.find(d=>d.id==='shelves');if(shelvesInit(songs,sd?(sd.data()||{}).list:null))shelvesSave();renderSongs()},
+      const sd=snap.docs.find(d=>d.id==='shelves'),sv=sd?(sd.data()||{}):null,ok=sv&&shelvesValid(sv.list);
+      if(ok){shelves=ok;shelvesAt=sv.updated||0;shelvesRemote={list:ok,updated:shelvesAt}}
+      else if(!shelvesRemote){shelvesInit(songs,null); // defaults in memory: written on your first shelf action, or now if the server says there is no doc
+        if(snap.metadata&&snap.metadata.fromCache===false)shelvesSave()}
+      renderSongs()},
       err=>{clearTimeout(timer);$('libNote').className='msg err';$('libNote').textContent='Could not load saved songs ('+err.code+').'});
   }catch(e){}
 }
@@ -5682,7 +5691,7 @@ function coverArt(item,pid){
 const RM=matchMedia('(prefers-reduced-motion: reduce)');
 const FIT={};
 function itemFit(it){
-  const key=it.key+'|'+tuningKey(tuning);if(FIT[key])return FIT[key];
+  const key=it.key+'|'+((it.src&&it.src.updated)||'')+'|'+tuningKey(tuning);if(FIT[key])return FIT[key];
   let res={ok:false};
   if(it.n&&it.n.length){const sg={title:it.title,n:it.n.map(x=>[x[0],x[1]])};let f=fitSong(sg,tuning,{keepKey:it.kind==='saved'||!!(it.src&&it.src.keep)});let fold=false;
     let high=false;if(!f){MELW=9;f=fitSong(sg,tuning,{keepKey:!!(it.src&&it.src.keep)});MELW=6;high=!!f}
@@ -5703,12 +5712,30 @@ const shelfList=()=>(shelves||[]).slice().sort((a,b)=>(a.order||0)-(b.order||0))
 function ensureIds(list){let ch=false;list.forEach((s,i)=>{if(s&&!s.id){s.id='s'+Date.now().toString(36)+i.toString(36);ch=true}});return ch}
 /* stored: the shelves found in storage (null: none yet). True when new shelves were made (the caller saves them):
    a new library gets one shelf, "My songs", holding the songs saved so far */
-function shelvesInit(list,stored){
-  if(Array.isArray(stored)&&stored.length){shelves=stored;return false}
+/* stored shelves, cleaned: bad entries dropped, ids unique, at most 3, orders 0..n-1; null when nothing usable is left */
+function shelvesValid(list){if(!Array.isArray(list))return null;const seen=new Set(),out=[];
+  list.forEach(s=>{if(!s||typeof s.id!=='string'||!s.id||seen.has(s.id))return;seen.add(s.id);
+    out.push({id:s.id,name:String(typeof s.name==='string'&&s.name.trim()?s.name:'Shelf').slice(0,40),order:Number(s.order)||0,songIds:[...new Set((Array.isArray(s.songIds)?s.songIds:[]).filter(x=>typeof x==='string'&&x))]})});
+  return out.length?out.sort((a,b)=>a.order-b.order).slice(0,KLib.MAX_SHELVES).map((s,i)=>({...s,order:i})):null}
+function shelvesInit(list,stored){const ok=shelvesValid(stored);
+  if(ok){shelves=ok;return false}
   shelves=KLib.newShelves();shelves[0].songIds=list.filter(s=>s.id).map(s=>s.id);return true}
-function shelvesSave(){
-  if(store){try{Promise.resolve(store.doc('shelves').set({list:shelves,updated:Date.now()})).catch(()=>{$('libNote').textContent='Could not save your shelves. Try again.'})}catch(e){}}
-  else lsSet('komuz-shelves',shelves)}
+/* the account's shelves doc as last seen (null: none yet) and the 'updated' ours are based on */
+let shelvesRemote=null,shelvesAt=0;
+/* a newer doc than ours was written elsewhere: keep our layout, add the songs it has on the same shelves */
+function shelvesUnion(ours,theirs){const t=new Map((theirs||[]).map(s=>[s.id,s]));
+  return ours.map(s=>{const o=t.get(s.id);return o?{...s,songIds:[...new Set([...s.songIds,...o.songIds])]}:s})}
+async function shelvesSave(){
+  // ids of songs that are gone are dropped (once the song list has loaded)
+  if(!store||songsDocs){const have=new Set(songs.map(x=>x.id));shelves=shelves.map(s=>({...s,songIds:s.songIds.filter(id=>have.has(id))}))}
+  if(!store){lsSet('komuz-shelves',shelves);return}
+  try{
+    const ref=store.doc('shelves');
+    if(typeof ref.get==='function'){try{const d=await ref.get(),v=d&&(typeof d.data==='function'?d.data():d);const l=v&&shelvesValid(v.list);if(l)shelvesRemote={list:l,updated:v.updated||0}}catch(e){}}
+    if(shelvesRemote&&shelvesRemote.updated>shelvesAt)shelves=shelvesUnion(shelves,shelvesRemote.list);
+    const now=Date.now();shelvesAt=now;shelvesRemote={list:shelves,updated:now};
+    await ref.set({list:shelves,updated:now});
+  }catch(e){$('libNote').textContent='Could not save your shelves. Try again.'}}
 function shelvesSet(next){shelves=next;shelvesSave();renderSongs()}
 /* a new song goes onto the first shelf (unless it is on one already) */
 function shelfAddNew(id){if(!id||!shelves||shelves.some(s=>s.songIds.includes(id)))return;const f=shelfList()[0];if(!f)return;
@@ -5725,10 +5752,10 @@ const stripCache=new WeakMap();
 function stripOf(sg,t){if(stripCache.has(sg))return stripCache.get(sg);let r=null;try{r=KLib.strip(sg,t||sg.tuning,KCore)}catch(e){}stripCache.set(sg,r);return r}
 /* the mini neck: 15 columns from the lowest open string, light columns where the neck has its marks, the song's range shaded */
 const STRIP_MARKS=[2,4,5,7,9,13];
-function neckStrip(r){const C=15,cw=6,W=C*cw,H=16;
+function neckStrip(r){const C=15,cw=8,W=C*cw,H=20;
   let h=`<svg class="nstrip" viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" aria-hidden="true"><rect width="${W}" height="${H}" rx="4" fill="var(--wood)"/>`;
   STRIP_MARKS.forEach(c=>{h+=`<rect x="${c*cw}" width="${cw}" height="${H}" fill="#fff" opacity=".7"/>`});
-  if(r){const lo=Math.max(0,Math.min(C-1,r.lo)),hi=Math.max(lo,Math.min(C-1,r.hi));h+=`<rect x="${lo*cw+1}" y="5" width="${(hi-lo+1)*cw-2}" height="6" rx="3" fill="var(--ink)"/>`}
+  if(r){const lo=Math.max(0,Math.min(C-1,r.lo)),hi=Math.max(lo,Math.min(C-1,r.hi));h+=`<rect x="${lo*cw+1}" y="7" width="${(hi-lo+1)*cw-2}" height="6" rx="3" fill="var(--ink)"/>`}
   return h+'</svg>'}
 /* the built-in melodies as library songs, ranked in the tuning (near yours) where each is easiest */
 let libEase={key:'',list:null};
@@ -5745,10 +5772,15 @@ const libItem=x=>({kind:'lib',key:'lib'+x.i,title:x.src.title,by:x.src.by,desc:x
 let menuFrom=null;
 function menuClose(focus){const m=$('libMenu');if(!m||m.hidden)return;m.hidden=true;m.innerHTML='';
   if(menuFrom){menuFrom.setAttribute('aria-expanded','false');if(focus&&menuFrom.isConnected)menuFrom.focus({preventScroll:true})}menuFrom=null}
-function menuOpen(from,build){menuClose();const m=$('libMenu');menuFrom=from;from.setAttribute('aria-expanded','true');build(m);m.hidden=false;
+function menuOpen(from,build,swap){const m=$('libMenu');if(!swap&&menuFrom===from&&!m.hidden){menuClose();return}menuClose();menuFrom=from;from.setAttribute('aria-expanded','true');build(m);m.hidden=false;
   const r=from.getBoundingClientRect(),w=m.offsetWidth,h=m.offsetHeight;
   const x=Math.max(16,Math.min(r.right-w,innerWidth-w-16));let y=r.bottom+4;if(y+h>innerHeight-16)y=Math.max(16,r.top-h-4);
-  m.style.left=x+'px';m.style.top=y+'px';const f=m.querySelector('button:not(:disabled),input');if(f)f.focus({preventScroll:true})}
+  m.style.left=x+'px';m.style.top=y+'px';const f=menuItems()[0];if(f)f.focus({preventScroll:true})}
+const menuItems=()=>[...$('libMenu').querySelectorAll('[role^="menuitem"]:not(:disabled)')];
+$('libMenu').addEventListener('keydown',e=>{const it=menuItems();if(!it.length)return;const i=it.indexOf(document.activeElement);let j=null;
+  if(e.key==='ArrowDown')j=(i+1)%it.length;else if(e.key==='ArrowUp')j=(i-1+it.length)%it.length;else if(e.key==='Home')j=0;else if(e.key==='End')j=it.length-1;else if(e.key==='Tab'){menuClose();return}
+  if(j!=null){e.preventDefault();it[j].focus()}});
+$('libMenu').addEventListener('focusout',()=>setTimeout(()=>{const m=$('libMenu'),a=document.activeElement;if(!m.hidden&&!m.contains(a)&&a!==menuFrom&&!m.matches(':hover'))menuClose()},0));
 function menuItem(m,t,fn,o={}){const b=document.createElement('button');b.type='button';b.setAttribute('role','menuitem');b.textContent=t;
   if(o.danger)b.className='danger';if(o.disabled)b.disabled=true;b.onclick=e=>{e.stopPropagation();fn(b)};m.appendChild(b);return b}
 const menuRule=m=>m.appendChild(document.createElement('hr'));
@@ -5759,19 +5791,21 @@ addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('libMenu').hidden){e.prev
 addEventListener('resize',()=>menuClose());
 addEventListener('scroll',()=>menuClose(),{passive:true});
 function songMenu(sg,btn){menuOpen(btn,m=>{
-  menuItem(m,'Add to shelf…',()=>shelfPick(sg,btn));
+  menuItem(m,'Add to shelf…',()=>shelfPick(sg,btn,true));
   menuItem(m,'Details',()=>{menuClose();openDetail(savedItem(sg),btn.closest('.lr'))});
   menuItem(m,'Fix in Write',()=>{menuClose();openInWrite({kind:'saved',src:sg})});
   menuRule(m);
   menuItem(m,'Delete',b=>armed(b,'Delete this song?',()=>{menuClose();removeSong(sg)}),{danger:true})})}
 function libMenu(x,btn){menuOpen(btn,m=>{
+  menuItem(m,'Open',()=>{menuClose();openBuiltin(x)});
   menuItem(m,'Details',()=>{menuClose();openDetail(libItem(x),btn.closest('.lr'))});
   menuItem(m,'Fix in Write',()=>{menuClose();openInWrite({kind:'lib',src:x.src})})})}
-function shelfPick(sg,btn){menuOpen(btn,m=>{const h=document.createElement('div');h.className='mh';h.textContent='Shelves for “'+(sg.title||'Untitled')+'”';m.appendChild(h);
-  shelfList().forEach(s=>{const l=document.createElement('label');l.innerHTML='<input type="checkbox"><span></span>';const c=l.firstChild;
-    c.checked=s.songIds.includes(sg.id);l.lastChild.textContent=s.name;
-    c.onchange=()=>{const ids=shelfList().filter(x=>x.id===s.id?c.checked:x.songIds.includes(sg.id)).map(x=>x.id);shelves=KLib.setSongShelves(shelves,sg.id,ids);shelvesSave();renderShelves()};
-    m.appendChild(l)})})}
+function shelfPick(sg,btn,swap){menuOpen(btn,m=>{const h=document.createElement('div');h.className='mh';h.textContent='Shelves for “'+(sg.title||'Untitled')+'”';m.appendChild(h);
+  shelfList().forEach(s=>{const b=document.createElement('button');b.type='button';b.className='mchk';b.setAttribute('role','menuitemcheckbox');
+    b.setAttribute('aria-checked',s.songIds.includes(sg.id));b.innerHTML='<i aria-hidden="true"></i><span></span>';b.lastChild.textContent=s.name;
+    b.onclick=e=>{e.stopPropagation();const on=b.getAttribute('aria-checked')!=='true';b.setAttribute('aria-checked',on);
+      const ids=shelfList().filter(x=>x.id===s.id?on:x.songIds.includes(sg.id)).map(x=>x.id);shelves=KLib.setSongShelves(shelves,sg.id,ids);shelvesSave();renderShelves()};
+    m.appendChild(b)})},swap)}
 function shelfMenu(s,i,n,btn){menuOpen(btn,m=>{
   menuItem(m,'Rename',()=>{menuClose();shelfRename(s.id)});
   menuItem(m,'Move up',()=>{menuClose();shelvesSet(KLib.moveShelf(shelves,s.id,i-1))},{disabled:i===0});
@@ -5801,15 +5835,20 @@ function savedRow(sg){const e=easeFor(sg);
     level:KLib.levelOf(e.score),strip:stripOf(sg),open:()=>openItem(savedItem(sg)),menu:b=>songMenu(sg,b)})}
 function builtinRow(x){
   return libRow({title:x.src.title,meta:[x.src.by,x.e.tuning?tuningName(x.e.tuning):null].filter(Boolean).join(' · '),
-    level:KLib.levelOf(x.e.score),strip:x.e.tuning?stripOf(x.sg,x.e.tuning):null,open:()=>openItem(libItem(x)),menu:b=>libMenu(x,b)})}
+    level:KLib.levelOf(x.e.score),strip:x.e.tuning?stripOf(x.sg,x.e.tuning):null,open:()=>openBuiltin(x),menu:b=>libMenu(x,b)})}
+/* a built-in opens in the tuning its row names (the one it was ranked in) */
+function openBuiltin(x){if(x.e.tuning&&tuningKey(x.e.tuning)!==tuningKey(tuning)){tuning={...x.e.tuning};renderTuning()}openItem(libItem(x))}
 function listInto(el,rows){el.innerHTML='';el.setAttribute('role','list');rows.forEach(r=>el.appendChild(r))}
 function emptyNote(text,act){const p=document.createElement('div');p.className='lib-empty';const s=document.createElement('p');s.textContent=text;p.appendChild(s);
   if(act){const b=document.createElement('button');b.type='button';b.className='btn ghost small';b.textContent=act.t;b.onclick=act.fn;p.appendChild(b)}return p}
 /* first visit: the 3 to 5 easiest built-in melodies */
 function firstPicks(){const all=libSongs().filter(x=>x.e.tuning).sort((a,b)=>a.e.score-b.e.score),easy=all.filter(x=>x.e.level==='easy');
   return (easy.length>=3?easy:all).slice(0,5)}
+let shelfSig='';
 function renderShelves(){
-  const el=$('shelfRows');if(!el||!shelves)return;el.innerHTML='';const list=shelfList(),byId=new Map(songs.map(s=>[s.id,s]));
+  const el=$('shelfRows');if(!el||!shelves)return;
+  const sig=JSON.stringify([shelves,songs.map(x=>[x.id,x.title,x.artist,x.by])]);if(sig===shelfSig&&!LB.ren&&el.children.length)return;shelfSig=sig;
+  el.innerHTML='';const list=shelfList(),byId=new Map(songs.map(s=>[s.id,s]));
   list.forEach((s,si)=>{const ss=s.songIds.map(id=>byId.get(id)).filter(Boolean).reverse();
     const sec=document.createElement('section');sec.className='shelf';sec.dataset.id=s.id;sec.setAttribute('aria-label',s.name);
     sec.innerHTML=`<div class="shelf-hd"><h2></h2><span class="lbl">${plural(ss.length,'song')}</span><button type="button" class="lr-m" aria-haspopup="menu" aria-expanded="false">${DOTS}</button></div>`;
@@ -7434,7 +7473,7 @@ function refreshView(){
 function refresh(){stopPlay();renderTuning();$('chordSugg').innerHTML='';$('tabSugg').innerHTML='';if(holdStr&&view==='tuner')startTone(holdStr);refreshView();if(kb.on)renderKb();saveDraft()}
 
 const d=lsGet('komuz-draft');
-if(d&&d.tuning){chordPins=d.chordPins||{};songMel=d.mel||null;songScore=d.score||null;songTs=d.ts||null;songPickup=d.pickup||0;songOct=d.oct??null;chordMode=d.chordMode||'melody';tuning=normT(d.tuning);tabTuning=normT(d.tabTuning)||null;$('chordInput').value=d.chords??'Dm Em';$('tabInput').value=d.tab??EXAMPLE;if(d.title)$('songTitle').value=d.title}
+if(d&&d.tuning){chordPins=d.chordPins||{};songMel=d.mel||null;songScore=d.score||null;songTs=d.ts||null;songPickup=d.pickup||0;songOct=d.oct??null;chordMode=d.chordMode||'melody';tuning=safeT(d.tuning);tabTuning=normT(d.tabTuning)||null;$('chordInput').value=d.chords??'Dm Em';$('tabInput').value=d.tab??EXAMPLE;if(d.title)$('songTitle').value=d.title}
 else{$('tabInput').value=EXAMPLE;tabTuning={1:52,2:45,3:50}}
 {const sm=lsGet('komuz-sound');if(sm==='simple'){soundMode='simple';$('sndKomuz').setAttribute('aria-pressed','false');$('sndSimple').setAttribute('aria-pressed','true')}}
 renderKeys();renderTuning();renderNeck();refreshView();renderKb();initStore();
