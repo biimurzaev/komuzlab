@@ -7,6 +7,15 @@ const fs = require('fs'), path = require('path'), crypto = require('crypto');
 const root = path.join(__dirname, '..'), out = path.join(root, 'site');
 const files = { 'index.html': 'komuzlab.html', 'manifest.webmanifest': 'manifest.webmanifest' };
 for (const f of fs.readdirSync(path.join(root, 'icons'))) files['icons/' + f] = 'icons/' + f;
+// site-config.json ({supabaseUrl, supabaseAnonKey}: the public anon key only, never the service key) turns on sign-in
+// and the shared library. It is not in git (copy site-config.example.json); without it the site has no sign-in at all.
+const hasConfig = fs.existsSync(path.join(root, 'site-config.json'));
+if (hasConfig) {
+  const key = String(JSON.parse(fs.readFileSync(path.join(root, 'site-config.json'), 'utf8')).supabaseAnonKey || '');
+  if (/^sb_secret_/.test(key) || /service_role/.test(Buffer.from(key.split('.')[1] || '', 'base64').toString()))
+    throw new Error('site-config.json holds a service key. Use the anon (public) key.');
+  files['site-config.json'] = 'site-config.json';
+}
 
 fs.rmSync(out, { recursive: true, force: true });
 fs.mkdirSync(path.join(out, 'icons'), { recursive: true });
@@ -23,4 +32,4 @@ if (!/const VERSION = 'dev';/.test(sw)) throw new Error('sw.js: VERSION line not
 sw = sw.replace(/const VERSION = 'dev';/, `const VERSION = '${version}';`);
 fs.writeFileSync(path.join(out, 'sw.js'), sw);
 fs.writeFileSync(path.join(out, '.nojekyll'), ''); // serve files as they are
-console.log(`site/ built (${Object.keys(files).length + 1} files, version ${version})`);
+console.log(`site/ built (${Object.keys(files).length + 1} files, version ${version}; ${hasConfig ? 'site-config.json copied: sign-in on' : 'no site-config.json: sign-in off'})`);
