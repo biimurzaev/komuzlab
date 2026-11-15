@@ -452,3 +452,195 @@ test('after a server error the outbox is tried again by itself', async () => {
   assert.strictEqual(api.pending(), 0);
   assert.deepStrictEqual(api.fake.server.songs.map(x => x.id), [r.id]);
 });
+
+/* ---------- shared library: favourites, reports, admin, paging (Task 5) ---------- */
+const U = n => ({ id: '00000000-0000-4000-8000-0000000000b' + n, name: 'Reporter ' + n });
+const sharedIds = async api => (await api.search({})).map(x => x.id);
+test('Review Focus 4: the owner deletes a favourited song: the copy stays playable, the link is dropped', async () => {
+  const api = await signedIn({ storage: mem() }), meU = api.user();
+  const [row] = api.fake.seed(OTHER, [song(C.uuid(), 'Kara Jorgo', [62, 64, 66])]);
+  const [hit] = await api.search({ q: 'jorgo' });
+  const fav = await api.favs.add(hit);
+  await api.shelves.put([{ id: 'sh1', name: 'Kuu', order: 0, songIds: [fav.id] }]);
+  api.fake.as(OTHER); await api.deleteSong(row.id); // the owner, on their own device
+  assert.strictEqual(api.fake.server.songs.length, 0);
+  api.fake.as(meU);
+  assert.deepStrictEqual(await api.favs.check(), { updates: [], dropped: [] }, 'nothing to say: the link went quietly');
+  const [kept] = await api.favs.list();
+  assert.strictEqual(kept.id, fav.id);
+  assert.strictEqual(kept.fromId, null);
+  assert.strictEqual(kept.fromName, 'Aibek Uulu', 'still "from Aibek Uulu"');
+  assert.deepStrictEqual(kept.mel, hit.song.mel);
+  assert.deepStrictEqual(kept.tuning, DAD);
+  assert.deepStrictEqual((await api.shelves.get())[0].songIds, [fav.id], 'still on its shelf');
+  assert.deepStrictEqual(await api.search({ q: 'jorgo' }), []);
+});
+test('a favourite whose original is unpublished keeps playing and loses its link', async () => {
+  const api = await signedIn({ storage: mem() });
+  const s = song(C.uuid(), 'Mash Botoy', [57, 59, 61]);
+  api.fake.seed(OTHER, [s]);
+  const fav = await api.favs.add((await api.search({ q: 'mash' }))[0]);
+  api.fake.seed(OTHER, [s], { shared: false }); // the owner stops sharing
+  assert.deepStrictEqual(await api.favs.check(), { updates: [], dropped: [fav.id] });
+  const [kept] = await api.favs.list();
+  assert.strictEqual(kept.fromId, null);
+  assert.deepStrictEqual(kept.mel, s.mel);
+  assert.strictEqual(api.fake.server.favourites[0].song_id, null);
+  assert.deepStrictEqual(await api.favs.check(), { updates: [], dropped: [] });
+});
+test('update available: the original is newer than the copy; one refresh takes it', async () => {
+  const api = await signedIn({ storage: mem() }), meU = api.user();
+  const id = C.uuid();
+  api.fake.seed(OTHER, [song(id, 'Kara Jorgo', [62, 64, 66])]);
+  const fav = await api.favs.add((await api.search({ q: 'jorgo' }))[0]);
+  assert.deepStrictEqual(await api.favs.check(), { updates: [], dropped: [] });
+  // a new ease score alone is not an update
+  api.fake.as(OTHER); await api.fake.backend.songEase(id, 2.5, 1); api.fake.as(meU);
+  assert.deepStrictEqual((await api.favs.check()).updates, []);
+  // the owner fixes a note
+  api.fake.seed(OTHER, [song(id, 'Kara Jorgo', [62, 64, 67])]);
+  assert.deepStrictEqual(await api.favs.check(), { updates: [fav.id], dropped: [] });
+  assert.deepStrictEqual((await api.favs.list())[0].mel.map(n => n.p[0]), [62, 64, 66], 'the copy does not change by itself');
+  const got = await api.favs.refresh(fav.id);
+  assert.strictEqual(got.id, fav.id);
+  assert.strictEqual(got.fromId, id);
+  assert.deepStrictEqual(got.mel.map(n => n.p[0]), [62, 64, 67]);
+  assert.ok(got.fromUpdated > fav.fromUpdated);
+  assert.deepStrictEqual((await api.favs.list())[0].mel.map(n => n.p[0]), [62, 64, 67]);
+  assert.deepStrictEqual(await api.favs.check(), { updates: [], dropped: [] });
+  // offline there is nothing to compare with
+  api.fake.offline = true;
+  await assert.rejects(api.favs.check(), e => e.code === 'OFFLINE');
+  await assert.rejects(api.favs.refresh(fav.id), e => e.code === 'OFFLINE');
+});
+test('a favourite made offline and refreshed later: the insert is sent before the change', async () => {
+  const api = await signedIn({ storage: mem() });
+  const id = C.uuid();
+  api.fake.seed(OTHER, [song(id, 'Kara Jorgo', [62, 64, 66])]);
+  const [hit] = await api.search({ q: 'jorgo' });
+  api.fake.offline = true;
+  const fav = await api.favs.add(hit);
+  api.fake.offline = false; await api.flush();
+  api.fake.seed(OTHER, [song(id, 'Kara Jorgo', [62, 64, 68])]);
+  await api.favs.refresh(fav.id);
+  assert.deepStrictEqual(api.fake.log.filter(x => /^fav/.test(x)), ['fav:put:' + fav.id, 'fav:upd:' + fav.id]);
+  assert.deepStrictEqual(api.fake.server.favourites[0].snapshot.mel.map(n => n.p[0]), [62, 64, 68]);
+});
+test('reports: three people hide a song; the owner cannot report it; one report per person', async () => {
+  const api = await signedIn({ storage: mem() });
+  const [row] = api.fake.seed(OTHER, [song(C.uuid(), 'Kara Jorgo', [62, 64, 66])]);
+  api.fake.as(U(1)); await api.report(row.id, 'Spam');
+  await api.report(row.id, 'Spam again'); // sent twice: counts once, no error
+  assert.strictEqual(api.fake.server.reports.length, 1);
+  api.fake.as(U(2)); await api.report(row.id, 'Wrong notes: bar 3');
+  assert.deepStrictEqual(await sharedIds(api), [row.id], 'two reports: still listed');
+  api.fake.as(OTHER);
+  await assert.rejects(api.report(row.id, 'Other'), e => e.code === '42501');
+  api.fake.as(U(3)); await api.report(row.id, 'Not a komuz tune');
+  assert.deepStrictEqual(await sharedIds(api), [], 'three open reports: hidden until the admin looks');
+  assert.strictEqual(api.fake.server.songs[0].hidden, true);
+  assert.deepStrictEqual(api.fake.server.reports.map(r => r.reason), ['Spam', 'Wrong notes: bar 3', 'Not a komuz tune']);
+  // a report made offline is sent later
+  const [two] = api.fake.seed(OTHER, [song(C.uuid(), 'Mash Botoy', [57, 59, 61])]);
+  api.fake.offline = true; await api.report(two.id, 'Offensive');
+  assert.strictEqual(api.pending(), 1);
+  api.fake.offline = false; await api.flush();
+  assert.strictEqual(api.fake.server.reports.filter(r => r.song_id === two.id).length, 1);
+});
+test('admin: only the admin sees the queue, reviews and pins', async () => {
+  const api = await signedIn({ storage: mem() }), meU = api.user();
+  const [bad, good] = api.fake.seed(OTHER, [{ ...song(C.uuid(), 'Kara Jorgo', [62, 64, 66]), ease: { score: 5, version: 1 } },
+    { ...song(C.uuid(), 'Күү', [57, 59]), ease: { score: 7, version: 1 } }]);
+  for (const n of [1, 2, 3]) { api.fake.as(U(n)); await api.report(bad.id, 'Spam'); }
+  api.fake.as(meU);
+  // not the admin
+  assert.strictEqual(await api.isAdmin(), false);
+  await assert.rejects(api.admin.list(), e => e.code === '42501');
+  await assert.rejects(api.review(bad.id, 'approve'), e => e.code === '42501');
+  await assert.rejects(api.pin(good.id, true), e => e.code === '42501');
+  await assert.rejects(api.admin.recomputeEase(() => ({ score: 1, version: 1 })), e => e.code === '42501');
+  assert.strictEqual(api.fake.server.songs.find(s => s.id === bad.id).hidden, true);
+  assert.strictEqual(api.fake.server.songs.find(s => s.id === good.id).pinned, false);
+  // the admin
+  api.fake.setAdmin(meU.id, true);
+  assert.strictEqual(await api.isAdmin(), true);
+  let l = await api.admin.list();
+  assert.deepStrictEqual(l.queue.map(x => x.id), [bad.id]);
+  assert.strictEqual(l.queue[0].hidden, true);
+  assert.strictEqual(l.queue[0].reports.length, 3);
+  assert.strictEqual(l.queue[0].reports[0].reason, 'Spam');
+  assert.strictEqual(l.queue[0].uploaderName, 'Aibek Uulu');
+  assert.ok(Array.isArray(l.queue[0].song.mel), 'the admin can open it');
+  assert.deepStrictEqual(l.pinned, []);
+  await api.review(bad.id, 'approve');
+  assert.deepStrictEqual((await sharedIds(api)).sort(), [bad.id, good.id].sort());
+  assert.ok(api.fake.server.reports.every(r => r.status === 'done'));
+  assert.deepStrictEqual((await api.admin.list()).queue, []);
+  await api.pin(good.id, true);
+  assert.deepStrictEqual(titles(await api.recommended(5)), ['Күү', 'Kara Jorgo'], 'pinned first, though it is harder');
+  assert.deepStrictEqual((await api.admin.list()).pinned.map(x => x.id), [good.id]);
+  await api.pin(good.id, false);
+  assert.deepStrictEqual((await api.admin.list()).pinned, []);
+  await api.review(bad.id, 'remove');
+  assert.deepStrictEqual(await sharedIds(api), [good.id]);
+  assert.strictEqual(api.fake.server.songs.find(s => s.id === bad.id).visibility, 'private');
+  await assert.rejects(api.review(bad.id, 'burn'), e => e.code === 'BAD_ACTION');
+  // a guest is nobody's admin
+  await api.signOut();
+  assert.strictEqual(await api.isAdmin(), false);
+});
+test('admin: recompute ease re-scores songs with an old version, everyone\'s, without touching their dates', async () => {
+  const api = await signedIn({ storage: mem() }), meU = api.user();
+  api.fake.setAdmin(meU.id, true);
+  const mineOld = await api.upsertSong({ ...song(C.uuid(), 'Mine', [60, 62]), ease: { score: 9, version: 0 } });
+  const rows = api.fake.seed(OTHER, [
+    { ...song(C.uuid(), 'Old score', [62, 64, 66]), ease: { score: 9, version: 0 } },
+    song(C.uuid(), 'No score', [57, 59]),
+    { ...song(C.uuid(), 'Current', [57, 59, 61]), ease: { score: 4, version: 1 } },
+    { ...song(C.uuid(), 'Cannot be scored', [57]), ease: { score: 9, version: 0 } }]);
+  const before = new Map(api.fake.server.songs.map(s => [s.id, s.updated_at]));
+  const seen = [];
+  const res = await api.admin.recomputeEase(s => { seen.push(s.title); if (/Cannot/.test(s.title)) throw new Error('no fit'); return { score: s.mel.length, version: 1 }; }, 1);
+  assert.deepStrictEqual(seen.slice().sort(), ['Cannot be scored', 'Mine', 'No score', 'Old score']);
+  assert.deepStrictEqual(res, { checked: 4, updated: 3, failed: 1 });
+  const by = t => api.fake.server.songs.find(s => s.title === t);
+  assert.deepStrictEqual([by('Old score').ease, by('Old score').ease_version], [3, 1]);
+  assert.deepStrictEqual([by('No score').ease, by('No score').ease_version], [2, 1]);
+  assert.deepStrictEqual([by('Mine').ease, by('Mine').ease_version], [2, 1]);
+  assert.strictEqual(by('Current').ease, 4);
+  assert.strictEqual(by('Cannot be scored').ease_version, 0);
+  assert.ok(api.fake.server.songs.every(s => s.updated_at === before.get(s.id)), 'nobody gets an "Update available" from a new score');
+  assert.strictEqual((await api.listMine()).find(s => s.id === mineOld.id).ease.score, 2);
+  assert.strictEqual(rows.length, 4);
+});
+test('search paging: 20 a page, asking for one more tells whether there is a next page', async () => {
+  const api = C.fake({ storage: mem() }); await api.ready;
+  api.fake.seed(OTHER, Array.from({ length: 45 }, (_, i) => ({ ...song(C.uuid(), 'Tune ' + String(i + 1).padStart(2, '0'), [60 + i % 5]), ease: { score: 1 + i / 10, version: 1 } })));
+  const PAGE = 20, got = [];
+  const sizes = [];
+  for (let off = 0; ; off += PAGE) {
+    const rows = await api.search({ limit: PAGE + 1, offset: off });
+    sizes.push(rows.length);
+    got.push(...rows.slice(0, PAGE));
+    if (rows.length <= PAGE) break;
+  }
+  assert.deepStrictEqual(sizes, [21, 21, 5]);
+  assert.strictEqual(got.length, 45);
+  assert.strictEqual(new Set(got.map(x => x.id)).size, 45, 'no song twice');
+  assert.deepStrictEqual(titles(got).slice(0, 3), ['Tune 01', 'Tune 02', 'Tune 03']);
+  assert.strictEqual(titles(got)[44], 'Tune 45');
+  assert.deepStrictEqual(await api.search({ limit: PAGE + 1, offset: 60 }), []);
+  assert.strictEqual((await api.search({ q: 'tune', level: 'easy', limit: PAGE + 1 })).length, 20, 'filters page too');
+});
+test('create(): the admin and favourite checks ask Supabase the way the schema allows', async () => {
+  const me = { id: C.uuid(), email: 'a@example.com', user_metadata: { full_name: 'Admin' } };
+  const client = stubClient(me);
+  const api = C.create({ client, storage: mem(), online: () => true, listenOnline: false });
+  await api.ready;
+  assert.strictEqual(await api.isAdmin(), false); // the stand-in answers null
+  assert.ok(client.calls.some(c => c.rpc === 'is_admin'));
+  await api.pin('abc', true);
+  const pin = client.calls.find(c => c.table === 'songs' && c.ops[0][0] === 'update');
+  assert.deepStrictEqual(pin.ops, [['update', { pinned: true }], ['eq', 'id', 'abc']]);
+  assert.deepStrictEqual(await api.favs.check(), { updates: [], dropped: [] });
+});
