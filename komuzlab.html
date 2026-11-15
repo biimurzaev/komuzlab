@@ -1,6 +1,6 @@
 <!doctype html><html lang="en"><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>KomuzLab</title>
-<meta name="description" content="KomuzLab reads, plays and writes music for the three string komuz: song shelf, komuz tab, sheet music editor, chord shapes, tuner and import from sheet music or recordings.">
+<meta name="description" content="KomuzLab reads, plays and writes music for the three string komuz: a song library with shelves, komuz tab, sheet music editor, chord shapes, tuner and import from sheet music or recordings.">
 <meta property="og:title" content="KomuzLab">
 <meta property="og:description" content="Read, play and write komuz music: tab, sheet music, chords and a tuner in one page.">
 <meta name="theme-color" content="#F4EDE3">
@@ -371,55 +371,84 @@ details.edit[open] summary::before{transform:rotate(45deg)}
 .wr-syms input[type=text]{flex:1 1 9em;min-width:0;width:auto;padding:var(--space-50) var(--space-75)}
 .chip.wr-dy{font-family:var(--font)}
 
-/* ---------- songs: the shelf ---------- */
-.shelf-hero{--cy:calc(var(--H)/2 + 50px);position:relative;z-index:1;padding-bottom:var(--space-400);overflow:hidden;user-select:none;-webkit-user-select:none}
-.sh-probe{position:absolute;height:var(--H);width:1px;visibility:hidden}
-.sh-arc{position:relative;height:calc(var(--H) + 100px);perspective:1400px;perspective-origin:50% 50%;touch-action:pan-y;outline:none;cursor:grab}
-.sh-arc:focus-visible{box-shadow:inset 0 0 0 2px var(--accent);border-radius:var(--radius-2xl)}
-.sh-stage{position:absolute;left:50%;top:50%;width:0;height:0;transform-style:preserve-3d}
-.tape{position:absolute;left:0;top:0;width:0;height:0;transform-style:preserve-3d;will-change:transform}
-.tape .face{position:absolute;top:calc(var(--H)/-2);height:var(--H);backface-visibility:hidden;-webkit-backface-visibility:hidden;border-radius:var(--radius-sm);overflow:hidden}
-.tape .face::after{content:"";position:absolute;inset:0;background:#000;opacity:var(--shade,0);pointer-events:none}
-.tape .sp{box-shadow:inset 0 0 0 1px rgba(42,33,28,.18)}
-.tape .cv{box-shadow:0 34px 60px -30px rgba(42,33,28,.6)}
-.tape .cv svg{display:block;width:100%;height:100%}
-.sp-in{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;padding:16% 0 12%;gap:8%;color:var(--sp-fg)}
-.sp-in .mot{width:62%;aspect-ratio:1;flex:none}
-.sp-in .tt{flex:1;min-height:0;writing-mode:vertical-rl;font-size:14px;line-height:20px;font-weight:600;overflow:hidden;white-space:nowrap;text-overflow:clip} /* Body 4 on a phone spine */
-@media (min-width:768px) and (min-height:640px){.sp-in .tt{font-size:20px;line-height:28px}} /* Heading 6 on a desktop spine */
-.sh-floor{position:absolute;left:50%;top:calc(var(--H)/2 + 50px + var(--H)*.47);width:min(80vw,calc(var(--H)*3));height:calc(var(--H)*.12);transform:translate(-50%,-50%);background:rgba(42,33,28,.16);border-radius:50%;filter:blur(24px);pointer-events:none}
-.sh-ring{position:absolute;z-index:4;width:44px;height:44px;padding:0;border-radius:50%;border:1px solid var(--accent);background:rgba(251,247,241,.88);color:var(--accent);display:grid;place-items:center;transform:translate(-50%,-50%) scale(var(--rs,0));transition:background-color var(--t-color) var(--ease),color var(--t-color) var(--ease)}
-.sh-ring:hover{background:var(--accent);color:var(--on-accent)}
-.sh-ring:active{transform:translate(-50%,-50%) scale(calc(var(--rs,0) * .98))}
-.sh-ring .ic{width:16px;height:16px}
-.sh-cap{position:relative;display:grid;justify-items:center;gap:var(--space-75);margin-top:var(--space-200);padding-left:var(--space-200);padding-right:var(--space-200)}
-.sh-mask{position:relative;overflow:hidden;width:min(80vw,640px);text-align:center}
-.sh-mask>span{display:block}
-.sh-mask>span+span{position:absolute;left:0;right:0;top:0}
-.sh-t{color:var(--ink);min-height:40px}
-.sh-s{color:var(--accent);min-height:16px}
-.sh-rule{width:16px;height:1px;background:var(--accent)}
-.sh-y{color:var(--muted);min-height:16px}
-.sh-arw{position:absolute;top:-2px;width:44px;height:44px;padding:0;border:0;border-radius:var(--radius-full);background:transparent;color:var(--accent);display:grid;place-items:center;left:calc(50% - min(19vw,250px) - 22px);transition:background-color var(--t-color) var(--ease),transform var(--t-color) var(--ease)}
-.sh-arw.r{left:calc(50% + min(19vw,250px) - 22px)}
-.sh-arw:hover{background:var(--accent-soft)}
-.sh-arw .ic{width:24px;height:24px}
-.sh-info{display:inline-flex;align-items:center;gap:var(--space-75);min-height:44px;padding:0 var(--space-100);border:0;border-radius:var(--radius-lg);background:transparent;color:var(--accent);transition:background-color var(--t-color) var(--ease),transform var(--t-color) var(--ease)}
-.sh-info:hover{background:var(--accent-soft)}
-.sh-info .ic{width:16px;height:16px}
-.sh-ruler{position:relative;height:48px;margin:var(--space-300) max(var(--space-400),env(safe-area-inset-right,0px)) 0 max(var(--space-400),env(safe-area-inset-left,0px));cursor:default}
-.sh-ruler .ln{position:absolute;left:0;right:0;top:12px;height:1px;background:var(--accent);opacity:.75}
-.sh-ruler .tk{position:absolute;top:12px;width:1px;background:var(--accent)}
-.sh-ruler .yl{position:absolute;top:28px;color:var(--accent);transform:translateX(-50%);white-space:nowrap}
-.sh-ruler .reach{position:absolute;top:6px;height:13px;background:var(--accent-soft);border:1px solid rgba(138,59,46,.5);border-radius:var(--radius-sm)}
-.sh-ruler .bar{position:absolute;top:9px;height:7px;background:var(--accent);border-radius:var(--radius)}
-.sh-ruler .bar.over{background:var(--danger)}
-.sh-ruler .rcap{position:absolute;right:0;top:-16px;color:var(--muted)}
-.sh-add{display:grid;justify-items:center;gap:var(--space-100);margin-top:var(--space-300);padding-left:var(--space-200);padding-right:var(--space-200);text-align:center}
-.sh-add .msg{max-width:52ch;margin:0}
-@media (min-width:768px){.sh-t{font-size:48px;line-height:48px;min-height:48px}.sh-arw{top:2px}} /* Heading 2 on a wide screen */
-@media (max-width:767px){.sh-t{font-size:30px;line-height:36px;min-height:36px}.sh-arw{top:auto;bottom:-8px;left:var(--space-50)}.sh-arw.r{left:auto;right:var(--space-50)}.sh-ruler{margin-left:var(--space-200);margin-right:var(--space-200)}.sh-ruler .yl.odd{display:none}}
-
+/* ---------- songs: the library (search, tabs, shelf rows of covers, the song list) ---------- */
+.lib-wrap{max-width:960px}
+.lib-head{flex-wrap:nowrap}
+.lib-search{position:relative}
+.lib-search .ic{position:absolute;left:12px;top:50%;width:16px;height:16px;transform:translateY(-50%);color:var(--muted);pointer-events:none}
+.lib-search input{width:100%;min-height:44px;padding:var(--space-75) var(--space-100) var(--space-75) 36px;background:var(--surface);color:var(--ink);border:1px solid var(--line-strong);border-radius:var(--radius-lg);font:inherit;font-size:16px;line-height:24px;-webkit-appearance:none;appearance:none}
+.lib-search input:hover{border-color:var(--ink)}
+.lib-search input::placeholder{color:var(--muted);opacity:1}
+.lib-tabs{display:flex;gap:var(--space-300);border-bottom:1px solid var(--line)}
+.lib-tabs button{min-height:44px;padding:0;border:0;background:none;color:var(--muted);font:inherit;font-size:16px;line-height:24px;font-weight:500;cursor:pointer;box-shadow:inset 0 -2px 0 transparent;transition:color var(--t-color) var(--ease),box-shadow var(--t-color) var(--ease)}
+.lib-tabs button:hover{color:var(--ink)}
+.lib-tabs button[aria-selected="true"]{color:var(--ink);box-shadow:inset 0 -2px 0 var(--accent)}
+#libMsg:empty,#libNote:empty{display:none}
+.lib,#libMine,#libShared,#shelfRows{display:flex;flex-direction:column;gap:var(--space-400)}
+#libShared{gap:var(--space-200)}
+.lib-first,.lib-all{display:flex;flex-direction:column;gap:var(--space-100)}
+.lib-first h2,.lib-allhead h2,.shelf-hd h2{font-size:20px;line-height:28px;font-weight:600}
+.lib-allhead{display:flex;align-items:baseline;gap:var(--space-100)}
+.lib-newshelf{align-self:flex-start;margin-top:calc(var(--space-200) * -1)}
+.lib-filt{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:var(--space-75)}
+.lib-filt select{min-width:0;width:100%;min-height:40px}
+/* a shelf: its name and ⋯, then a row of small books */
+.shelf{display:flex;flex-direction:column;gap:var(--space-75)}
+.shelf-hd{display:flex;align-items:center;gap:var(--space-100);min-height:40px}
+.shelf-hd h2{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.shelf-hd .lbl{flex:none}
+.shelf-hd .lr-m{margin-left:auto}
+.shelf-hd .shelf-name{flex:1;max-width:320px;font-size:16px}
+.shelf-empty{margin:0;padding:var(--space-200);border:1px dashed var(--line-strong);border-radius:var(--radius-xl);color:var(--muted);font-size:14px;line-height:20px}
+.covs{display:flex;gap:var(--space-200);overflow-x:auto;overscroll-behavior-x:contain;scroll-snap-type:x mandatory;scroll-padding-inline:var(--space-50);padding:var(--space-75) var(--space-50) var(--space-200);margin:0 calc(var(--space-50) * -1);scrollbar-width:thin;scrollbar-color:var(--line-strong) transparent}
+.cov{flex:none;width:96px;display:flex;flex-direction:column;gap:var(--space-75);padding:0;border:0;background:none;color:var(--ink);text-align:left;font:inherit;cursor:pointer;scroll-snap-align:start;perspective:640px;border-radius:var(--radius)}
+.cov .bk{position:relative;display:block;aspect-ratio:474/900;border-radius:2px var(--radius) var(--radius) 2px;overflow:hidden;background:var(--paper);transform:rotateY(-14deg);transform-origin:left center;box-shadow:0 1px 0 rgba(42,33,28,.12),6px 10px 18px -10px rgba(42,33,28,.55);transition:transform var(--t-layout) var(--ease),box-shadow var(--t-layout) var(--ease)}
+.cov .bk svg{display:block;width:100%;height:100%}
+.cov .bk::before{content:"";position:absolute;inset:0 auto 0 0;width:9%;background:linear-gradient(90deg,rgba(42,33,28,.38),rgba(42,33,28,.08) 70%,rgba(255,255,255,.18));pointer-events:none}
+.cov:hover .bk,.cov:focus-visible .bk{transform:rotateY(0) translateY(-4px);box-shadow:0 1px 0 rgba(42,33,28,.12),0 14px 22px -12px rgba(42,33,28,.55)}
+.cov .ct{font-size:14px;line-height:20px;font-weight:500;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.cov.more .bk{display:grid;place-items:center;background:var(--raised);border:1px solid var(--line-strong);transform:none;box-shadow:none;font-weight:600}
+.cov.more .bk::before{display:none}
+.cov.more .ct{color:var(--muted)}
+@media (min-width:768px){.cov{width:112px}}
+/* list rows: title, artist and tuning; the mini neck and level; ⋯ */
+.lib-list{display:flex;flex-direction:column;background:var(--surface);border:1px solid var(--line);border-radius:var(--radius-xl)}
+.lr{display:flex;align-items:center;gap:var(--space-50);padding-right:var(--space-75);border-bottom:1px solid var(--line)}
+.lr:last-child{border-bottom:0}
+.lr-open{flex:1;min-width:0;display:flex;align-items:center;gap:var(--space-200);min-height:64px;padding:var(--space-100) var(--space-100) var(--space-100) var(--space-200);border:0;background:none;color:inherit;font:inherit;text-align:left;cursor:pointer;border-radius:var(--radius-lg);transition:background-color var(--t-color) var(--ease)}
+.lr:first-child .lr-open{border-top-left-radius:var(--radius-xl)}
+.lr:last-child .lr-open{border-bottom-left-radius:var(--radius-xl)}
+.lr-open:hover{background:var(--hover)}
+.lr-t{flex:1;min-width:0;display:flex;flex-direction:column}
+.lr-t b{font-size:16px;line-height:24px;font-weight:500;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.lr-t span{font-size:14px;line-height:20px;color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.lr-x{flex:none;display:flex;align-items:center;gap:var(--space-100)}
+.lr-x .lv{width:52px;font-size:12px;line-height:16px;font-weight:500;color:var(--muted)}
+.nstrip{display:block;flex:none}
+.lr-m{flex:none;display:grid;place-items:center;width:36px;height:36px;padding:0;border:0;border-radius:var(--radius-lg);background:transparent;color:var(--muted);cursor:pointer;transition:background-color var(--t-color) var(--ease),color var(--t-color) var(--ease)}
+.lr-m:hover,.lr-m[aria-expanded="true"]{background:var(--hover);color:var(--ink)}
+.lr-m .ic{width:18px;height:18px;fill:currentColor}
+.lib-empty{display:flex;flex-wrap:wrap;align-items:center;gap:var(--space-100);padding:var(--space-200);color:var(--muted);font-size:14px;line-height:20px}
+.lib-soon{padding:var(--space-100) var(--space-200);border:1px solid var(--line);border-radius:var(--radius-xl);background:var(--surface)}
+@media (max-width:640px){
+  .lib-filt{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .lr-open{flex-wrap:wrap;gap:var(--space-50) var(--space-100);padding-left:var(--space-100)}
+  .lr-t{flex-basis:100%}
+  .lr-x .lv{width:auto}
+}
+/* the ⋯ menu */
+.lmenu{position:fixed;z-index:60;min-width:200px;max-width:min(300px,calc(100vw - 32px));display:flex;flex-direction:column;padding:var(--space-50);background:var(--surface);border:1px solid var(--line-strong);border-radius:var(--radius-xl);box-shadow:0 16px 32px -16px rgba(42,33,28,.4)}
+.lmenu button,.lmenu label{display:flex;align-items:center;gap:var(--space-75);min-height:40px;padding:0 var(--space-100);border:0;border-radius:var(--radius-lg);background:none;color:var(--ink);font:inherit;font-size:14px;line-height:20px;text-align:left;cursor:pointer}
+.lmenu button:hover,.lmenu label:hover{background:var(--hover)}
+.lmenu button:disabled{opacity:.45;cursor:not-allowed;background:none}
+.lmenu .danger{color:var(--danger)}
+.lmenu hr{margin:var(--space-50) 0;border:0;border-top:1px solid var(--line)}
+.lmenu .mh{padding:var(--space-50) var(--space-100);color:var(--muted);font-size:12px;line-height:16px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+/* Save song, folded into the song bar on Play and Chords */
+.song-ctx .btn+.btn{margin-left:0}
+.sc-save{flex-basis:100%;display:flex;flex-direction:column;gap:var(--space-75);padding-top:var(--space-100);border-top:1px solid var(--line)}
+.sc-save .btn{margin-left:0}
+.sc-save .msg:empty{display:none}
 /* ---------- song details sheet ---------- */
 .detail{position:fixed;inset:0;z-index:55;background:var(--surface);overflow:auto;overscroll-behavior:contain}
 .dt-close{position:absolute;left:max(var(--space-400),env(safe-area-inset-left,0px));top:var(--space-300);z-index:2}
@@ -642,6 +671,7 @@ body.on-launch .topbar,body.on-launch .skip{display:none}
 <symbol id="i-play-circle" viewBox="0 0 256 256"><path d="M128,24A104,104,0,1,0,232,128,104.11,104.11,0,0,0,128,24Zm0,192a88,88,0,1,1,88-88A88.1,88.1,0,0,1,128,216Zm48.24-94.78-64-40A8,8,0,0,0,100,88v80a8,8,0,0,0,12.24,6.78l64-40a8,8,0,0,0,0-13.56ZM116,153.57V102.43L156.91,128Z"/></symbol>
 <symbol id="i-play" viewBox="0 0 256 256"><path d="M232.4,114.49,88.32,26.35a16,16,0,0,0-16.2-.3A15.86,15.86,0,0,0,64,39.87V216.13A15.94,15.94,0,0,0,80,232a16.07,16.07,0,0,0,8.36-2.35L232.4,141.51a15.81,15.81,0,0,0,0-27ZM80,215.94V40l143.83,88Z"/></symbol>
 <symbol id="i-plus" viewBox="0 0 256 256"><path d="M224,128a8,8,0,0,1-8,8H136v80a8,8,0,0,1-16,0V136H40a8,8,0,0,1,0-16h80V40a8,8,0,0,1,16,0v80h80A8,8,0,0,1,224,128Z"/></symbol>
+<symbol id="i-search" viewBox="0 0 256 256"><path d="M229.66,218.34l-50.07-50.06a88.11,88.11,0,1,0-11.31,11.31l50.06,50.07a8,8,0,0,0,11.32-11.32ZM40,112a72,72,0,1,1,72,72A72.08,72.08,0,0,1,40,112Z"/></symbol>
 <symbol id="i-skip-back" viewBox="0 0 256 256"><path d="M199.81,34a16,16,0,0,0-16.24.43L64,109.23V40a8,8,0,0,0-16,0V216a8,8,0,0,0,16,0V146.77l119.57,74.78A15.95,15.95,0,0,0,208,208.12V47.88A15.86,15.86,0,0,0,199.81,34ZM192,208,64.16,128,192,48.07Z"/></symbol>
 <symbol id="i-skip-forward" viewBox="0 0 256 256"><path d="M200,32a8,8,0,0,0-8,8v69.23L72.43,34.45A15.95,15.95,0,0,0,48,47.88V208.12a16,16,0,0,0,24.43,13.43L192,146.77V216a8,8,0,0,0,16,0V40A8,8,0,0,0,200,32ZM64,207.93V48.05l127.84,80Z"/></symbol>
 <symbol id="i-sliders-horizontal" viewBox="0 0 256 256"><path d="M40,88H73a32,32,0,0,0,62,0h81a8,8,0,0,0,0-16H135a32,32,0,0,0-62,0H40a8,8,0,0,0,0,16Zm64-24A16,16,0,1,1,88,80,16,16,0,0,1,104,64ZM216,168H199a32,32,0,0,0-62,0H40a8,8,0,0,0,0,16h97a32,32,0,0,0,62,0h17a8,8,0,0,0,0-16Zm-48,24a16,16,0,1,1,16-16A16,16,0,0,1,168,192Z"/></symbol>
@@ -672,52 +702,48 @@ body.on-launch .topbar,body.on-launch .skip{display:none}
 <main id="main" tabindex="-1">
 <section data-screen="launch" aria-label="Welcome to KomuzLab" hidden><div class="kl-launch" id="klLaunch"></div></section>
 <section data-screen="songs" aria-label="Songs" hidden>
-  <h1 class="sr-only">Songs</h1>
-<section class="shelf-hero" id="shelf" aria-label="Song shelf">
-  <div class="sh-probe" id="shProbe"></div>
-  <div class="sh-floor" aria-hidden="true"></div>
-  <div class="sh-arc" id="shArc" tabindex="0" aria-label="Songs. Use the arrow keys to browse, Enter to open, I for details.">
-    <div class="sh-stage" id="shStage"></div>
-  </div>
-  <button class="sh-ring" id="shRing" aria-label="Hear this song"><svg class="ic" aria-hidden="true"><use href="#i-play"/></svg></button>
-  <div class="sh-cap">
-    <button class="sh-arw" id="shPrev" aria-label="Previous song"><svg class="ic" aria-hidden="true"><use href="#i-arrow-left"/></svg></button>
-    <div class="sh-mask sh-t" id="capT"></div>
-    <button class="sh-arw r" id="shNext" aria-label="Next song"><svg class="ic" aria-hidden="true"><use href="#i-arrow-right"/></svg></button>
-    <div class="sh-mask sh-s" id="capS"></div>
-    <span class="sh-rule"></span>
-    <div class="sh-mask sh-y" id="capY"></div>
-    <button class="sh-info" id="shInfo" aria-label="About this song"><svg class="ic" aria-hidden="true"><use href="#i-info"/></svg><span>Details</span></button>
-  </div>
-  <div class="sh-ruler" id="shRuler" aria-hidden="true"></div>
-  <div class="sh-add">
-    <label class="btn" for="shelfFile" id="shAddBtn"><svg class="ic" aria-hidden="true"><use href="#i-plus"/></svg><span>Add a song from sheet music / ноталар</span></label>
+<div class="wrap lib-wrap">
+  <div class="scr-head lib-head">
+    <h1 class="scr-ttl">Songs</h1>
+    <label class="btn ghost small" for="shelfFile" id="shAddBtn" title="A PDF or photo of printed music, a MusicXML or a MIDI file"><svg class="ic" aria-hidden="true"><use href="#i-plus"/></svg><span>Add song</span></label>
     <input type="file" id="shelfFile" accept="image/*,.heic,.pdf,application/pdf,.musicxml,.xml,.mxl,.mid,.midi" multiple hidden>
-    <div class="row" id="shAddBusy" hidden><span class="msg" id="shAddBusyText">Reading…</span><button class="btn ghost small" id="shAddStop">Stop</button></div>
-    <p class="msg" id="shAddMsg">Choose a PDF or a photo of printed music (or a MusicXML or MIDI file). KomuzLab reads the melody itself and writes it as a komuz tab. PDFs and photos open in the lab first, so you can pick the pages and listen before saving.</p>
   </div>
-</section>
-<div class="wrap">
-  <!-- SONGS -->
-  <section class="panel" id="v-songs" hidden>
-    <div>
-      <h2>Saved songs</h2>
-      <p class="sub" id="saveWhere">Saves the tuning, chords and tab you have now.</p>
+  <div class="row" id="shAddBusy" hidden><span class="msg" id="shAddBusyText">Reading…</span><button class="btn ghost small" id="shAddStop">Stop</button></div>
+  <p class="msg" id="shAddMsg" hidden></p>
+  <div class="lib-search"><svg class="ic" aria-hidden="true"><use href="#i-search"/></svg><input type="search" id="libQ" placeholder="Search by title, artist or source" autocomplete="off" aria-label="Search songs"></div>
+  <div class="lib-tabs" role="tablist" aria-label="Library">
+    <button type="button" role="tab" id="tabMine" aria-selected="true" aria-controls="libMine">My library</button>
+    <button type="button" role="tab" id="tabShared" aria-selected="false" aria-controls="libShared" tabindex="-1">Shared library</button>
+  </div>
+  <p class="msg" id="libMsg"></p>
+  <section class="lib" id="v-songs" hidden>
+    <div id="libMine" role="tabpanel" aria-labelledby="tabMine">
+      <div class="lib-first" id="libFirst" hidden>
+        <div><h2>Start with these</h2><p class="sub">Easy melodies to begin with. Open one, then save it to keep it in your library.</p></div>
+        <div class="lib-list" id="firstList"></div>
+      </div>
+      <div id="shelfRows"></div>
+      <button type="button" class="btn ghost small lib-newshelf" id="shelfNew"><svg class="ic" aria-hidden="true"><use href="#i-plus"/></svg><span>New shelf</span></button>
+      <div class="lib-all">
+        <div class="lib-allhead"><h2>All my songs</h2><span class="lbl" id="allCount"></span></div>
+        <div class="lib-filt">
+          <select id="fShelf" aria-label="Shelf"></select>
+          <select id="fTune" aria-label="Tuning"></select>
+          <select id="fLevel" aria-label="Level"><option value="">Any level</option><option value="easy">Easy</option><option value="medium">Medium</option><option value="hard">Hard</option></select>
+          <select id="fSort" aria-label="Sort"><option value="recent">Recent</option><option value="az">A–Z</option><option value="ease">Easiest first</option></select>
+        </div>
+        <p class="msg" id="libNote"></p>
+        <div class="lib-list" id="songList"></div>
+        <button type="button" class="btn ghost small" id="libMore" hidden>Show more</button>
+      </div>
     </div>
-    <div class="row">
-      <input type="text" id="songTitle" placeholder="Song name" autocomplete="off" style="flex:1;min-width:0" aria-label="Song name">
-      <button class="btn" id="saveSong">Save</button>
+    <div id="libShared" role="tabpanel" aria-labelledby="tabShared" hidden>
+      <p class="sub lib-soon">Sign in to share — coming soon. Until then, these are the melodies that come with KomuzLab.</p>
+      <div class="lib-list" id="libList"></div>
     </div>
-    <p class="msg" id="songMsg"></p>
-    <div id="songList"></div>
-    <div class="divided">
-      <h2>Melodies to try</h2>
-      <p class="sub">Public domain tunes, melody only. Opening one writes it as a tab, fingered for your current tuning.</p>
-    </div>
-    <p class="msg" id="libMsg"></p>
-    <div id="libList"></div>
   </section>
 </div>
+<div class="lmenu" id="libMenu" role="menu" hidden></div>
 </section>
 
 <section data-screen="play" class="wrap" aria-label="Play" hidden>
@@ -725,7 +751,16 @@ body.on-launch .topbar,body.on-launch .skip{display:none}
   <div data-slot="ctx"><div class="song-ctx" id="songCtx">
     <div class="sc-it"><span class="lbl">Song</span><b id="ctxTitle">Untitled song</b></div>
     <div class="sc-it"><span class="lbl">Tuning</span><b id="ctxTune"></b></div>
+    <button type="button" class="btn ghost small" id="ctxSaveTog" aria-expanded="false" aria-controls="ctxSave">Save song</button>
     <a class="btn ghost small" href="#/tune" id="ctxChange">Change tuning</a>
+    <div class="sc-save" id="ctxSave" hidden>
+      <p class="sub" id="saveWhere">Saves the tuning, chords and tab you have now.</p>
+      <div class="row">
+        <input type="text" id="songTitle" placeholder="Song name" autocomplete="off" style="flex:1;min-width:0" aria-label="Song name">
+        <button class="btn" id="saveSong">Save</button>
+      </div>
+      <p class="msg" id="songMsg"></p>
+    </div>
   </div></div>
   <!-- TABS (first, right under the song bar; the neck follows, folded on phones) -->
   <section class="panel" id="v-tabs" hidden>
@@ -4778,14 +4813,6 @@ function openLib(sg,opts={}){const prevSong={songMel,songOct,chordMode,lastGood,
   }
   setView('tabs');saveDraft();return true;
 }
-function renderLib(){
-  const el=$('libList');el.innerHTML='';
-  LIB.forEach(sg=>{const r=document.createElement('div');r.className='song';
-    r.innerHTML=`<div class="t"><b></b><span>${sg.by} · ${sg.n.length} notes</span></div>`;r.querySelector('b').textContent=sg.title;
-    const b=document.createElement('button');b.className='btn small';b.textContent='Open';
-    b.onclick=()=>{b.textContent='…';setTimeout(()=>{openLib(sg);b.textContent='Open'},20)};
-    r.appendChild(b);el.appendChild(r)});
-}
 
 /* ---------- tuner ---------- */
 let holdOsc=null,holdStr=null,pluckTimer=null,toneMode='hold';
@@ -4873,24 +4900,9 @@ function lsSet(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}
 function currentSong(title){const tt={...(tabTuning||tuning)};const mel=songMel||KCore.melFromTab($('tabInput').value,tt);
   const shown=!shownAsWritten&&convToks;return {swing:player.swing,title,tuning:{...tuning},chords:$('chordInput').value,chordPins,tab:shown?convToks.map(tokText).join(' '):$('tabInput').value,tabTuning:shown?{...tuning}:tt,mel:melPack(mel),oct:octMiss?(lastGood?curOct:null):songOct,chordMode,updated:Date.now()}}
 function openSaved(sg,opts={}){chordPins=sg.chordPins||{};songScore=sg.score&&sg.score.bars&&sg.score.bars.length?sg.score:null;songTs=sg.ts||null;songPickup=sg.pickup||0;songMel=sg.mel&&sg.mel.length?melUnpack(sg.mel):null;lastGoodKey='';curOct=0;songOct=sg.oct??null;chordMode=sg.chordMode||'melody';lastGood=null;setSwing(sg.swing);if(sg.tempo){$('tempo').value=sg.tempo;$('tempoVal').textContent=sg.tempo}tuning=normT(sg.tuning);tabTuning=normT(sg.tabTuning||sg.tuning);$('chordInput').value=sg.chords||'';$('tabInput').value=sg.tab||'';$('songTitle').value=sg.title;selChord=0;selShape=null;refresh();if(!opts.stay)setView(sg.tab&&!sg.chords?'tabs':'chords');saveDraft()}
-function renderSongs(){if(typeof shelfSync==='function')shelfSync();
-  const el=$('songList');el.innerHTML='';
-  if(!songs.length){el.innerHTML='<p class="msg">No songs yet. Name what you have now and tap Save. It keeps the tuning, chords and tab together.</p>';return}
-  songs.slice().sort((a,b)=>b.updated-a.updated).forEach(sg=>{
-    const r=document.createElement('div');r.className='song';
-    r.innerHTML=`<div class="t"><b></b><span>${tuningName(sg.tuning)}${sg.chords?' · '+sg.chords.replace(/[<>&]/g,''):''}</span></div>`;
-    r.querySelector('b').textContent=sg.title;
-    const open=document.createElement('button');open.className='btn small';open.textContent='Open';
-    open.onclick=()=>openSaved(sg);
-    const _unused=()=>{tuning=normT(sg.tuning);tabTuning=normT(sg.tabTuning||sg.tuning);$('chordInput').value=sg.chords||'';$('tabInput').value=sg.tab||'';$('songTitle').value=sg.title;selChord=0;selShape=null;refresh();setView(sg.tab&&!sg.chords?'tabs':'chords');saveDraft()};
-    const del=document.createElement('button');del.className='btn ghost small';del.textContent='Delete';
-    del.onclick=()=>{if(del.dataset.armed){removeSong(sg)}else{del.dataset.armed=1;del.textContent='Sure?';setTimeout(()=>{del.dataset.armed='';del.textContent='Delete'},3000)}};
-    r.append(open,del);el.appendChild(r);
-  });
-}
 async function removeSong(sg){
-  songs=songs.filter(x=>x!==sg);renderSongs();
-  if(store&&sg.id){try{await store.doc(sg.id).delete()}catch(e){$('songMsg').textContent='Could not delete from your account. Try again.'}}
+  songs=songs.filter(x=>x!==sg);if(sg.id&&shelves){shelves=KLib.setSongShelves(shelves,sg.id,[]);shelvesSave()}renderSongs();
+  if(store&&sg.id){try{await store.doc(sg.id).delete()}catch(e){$('libNote').textContent='Could not delete from your account. Try again.'}}
   else lsSet('komuz-songs',songs);
 }
 /* song-pure:start (DOM-free, tested from core/test/song-save.test.js) */
@@ -4909,10 +4921,15 @@ async function songPut(st,list,ex,data){
 /* exIn: the saved song to update (null: a new one); left out, it is the song with the same title */
 async function saveSongData(data,exIn){
   const ex=exIn!==undefined?exIn:songs.find(x=>x.title.toLowerCase()===data.title.toLowerCase());
+  data.ease=easeCalc({...ex,...data});
   const r=await songPut(store,songs,ex,data);
-  if(store){if(!songsDocs){const i=songs.indexOf(ex),sg={...r.doc,id:r.id};if(i>=0)songs[i]=sg;else songs.push(sg);renderSongs()}return 's:'+r.id}
+  if(store){if(!ex)shelfAddNew(r.id);if(!songsDocs){const i=songs.indexOf(ex),sg={...r.doc,id:r.id};if(i>=0)songs[i]=sg;else songs.push(sg);renderSongs()}return 's:'+r.id}
+  if(!r.doc.id)r.doc.id='s'+Date.now().toString(36);
+  if(!ex)shelfAddNew(r.doc.id);
   lsSet('komuz-songs',songs);renderSongs();return 's:'+data.title;
 }
+$('ctxSaveTog').onclick=()=>{const p=$('ctxSave'),open=p.hidden;p.hidden=!open;$('ctxSaveTog').setAttribute('aria-expanded',open);if(open){$('songMsg').textContent='';$('songTitle').focus()}};
+$('songTitle').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();$('saveSong').click()}});
 $('saveSong').onclick=async()=>{
   const title=$('songTitle').value.trim();const m=$('songMsg');
   if(!title){m.className='msg err';m.textContent='Give the song a name first.';return}
@@ -4923,7 +4940,8 @@ $('saveSong').onclick=async()=>{
   catch(e){m.className='msg err';m.textContent='Could not save to your account ('+(e.code||'error')+'). Try again in a moment.'}
 };
 async function initStore(){
-  songs=lsGet('komuz-songs')||[];renderSongs();
+  songs=lsGet('komuz-songs')||[];if(ensureIds(songs))lsSet('komuz-songs',songs);
+  if(shelvesInit(songs,lsGet('komuz-shelves')))shelvesSave();renderSongs();
   try{
     if(!window.claude||!window.claude.use)return;
     const [db,user]=await Promise.all([window.claude.use('db'),window.claude.use('user')]);
@@ -4931,9 +4949,12 @@ async function initStore(){
     const id=await user.id();if(!id)return;
     store=db.collection('data/users/'+id);
     $('saveWhere').textContent='Saved to your account, so the songs are there on any device. Saving keeps the tuning, chords and tab you have now.';
-    const timer=setTimeout(()=>{$('songMsg').textContent='Still loading your songs…'},10000);
-    store.onSnapshot(snap=>{clearTimeout(timer);$('songMsg').textContent='';songsDocs=true;songs=snap.docs.filter(d=>d.id.startsWith('s')).map(d=>({...d.data(),id:d.id}));renderSongs()},
-      err=>{clearTimeout(timer);$('songMsg').className='msg err';$('songMsg').textContent='Could not load saved songs ('+err.code+').'});
+    const timer=setTimeout(()=>{$('libNote').textContent='Still loading your songs…'},10000);
+    // the collection holds the songs (ids s…) and one 'shelves' doc
+    store.onSnapshot(snap=>{clearTimeout(timer);$('libNote').textContent='';songsDocs=true;
+      songs=snap.docs.filter(d=>d.id.startsWith('s')&&d.id!=='shelves').map(d=>({...d.data(),id:d.id}));
+      const sd=snap.docs.find(d=>d.id==='shelves');if(shelvesInit(songs,sd?(sd.data()||{}).list:null))shelvesSave();renderSongs()},
+      err=>{clearTimeout(timer);$('libNote').className='msg err';$('libNote').textContent='Could not load saved songs ('+err.code+').'});
   }catch(e){}
 }
 
@@ -5400,7 +5421,7 @@ async function addSheetAsSong(sh,opts){
   const data={title,tuning:{...r.tabTuning},chords:'',tab:r.tab,tabTuning:{...r.tabTuning},mel:melPack(r.mel),oct:null,chordMode:r.chordMode,updated:Date.now(),tempo:sh.tempo?Math.max(40,Math.min(160,Math.round(sh.tempo/5)*5)):null,
     by:sh.readBy==='claude'?'From a sheet photo':sh.readBy==='scan'?'From a scanned page':'From '+(sh.fileName||'sheet music'),
     desc:`Transcribed in KomuzLab from ${sh.fileName||'sheet music'}${sh.range?' ('+sh.range+')':''}: ${plural(sh.notes.length,'note')}${secs.length?', '+plural(secs.length,'section'):''}${r.folded?', '+plural(r.folded,'note')+' moved an octave to fit':''}.${sh.readBy==='scan'?' Read from the scan in KomuzLab, so check it by ear.':sh.readBy?' Read from a photo, so check it by ear.':''}`};
-  const key=await saveSongData(data);SH.pendingKey=key;shelfSync();return {title,key};
+  const key=await saveSongData(data);return {title,key};
 }
 $('shSave').onclick=async()=>{if(!sheet)return;const b=$('shSave'),m=$('shSaveMsg');b.disabled=true;m.className='msg';m.textContent='Saving…';
   try{const o={};const r=await addSheetAsSong({...sheet,title:$('shTitle').value||sheet.title},o);m.textContent=`Added “${r.title}” to your songs. It's on the shelf now.`}
@@ -5411,15 +5432,14 @@ $('shelfFile').addEventListener('change',async e=>{
   // PDFs and photos are read in the lab's Import screen, so the pages can be chosen and the melody heard before saving
   if(files.some(f=>/^image\//.test(f.type)||/pdf$/i.test(f.type)||/\.(pdf|heic|heif|jpe?g|png|webp)$/i.test(f.name))){
     setView('analyze');$('im-sheet').click();importSheetFiles(files);return}
-  const m=$('shAddMsg'),btn=$('shAddBtn');m.className='msg';btn.hidden=true;$('shAddBusy').hidden=false;$('shAddBusyText').textContent='Opening…';
+  const m=$('shAddMsg'),btn=$('shAddBtn');m.className='msg';m.textContent='';m.hidden=true;btn.hidden=true;$('shAddBusy').hidden=false;$('shAddBusyText').textContent='Opening…';
   try{
     const sh=await readSheetFiles(files,{say:t=>{$('shAddBusyText').textContent=t},busy:t=>{if(t!=null)$('shAddBusyText').textContent=t},busyId:'shAddBusyText'});
     $('shAddBusyText').textContent='Writing it as a komuz tab…';
     const r=await addSheetAsSong(sh,{});
-    m.textContent=`Added “${r.title}” · ${plural(sh.notes.length,'note')}${sh.readBy?' · read from a photo, check it by ear':''}. Click its cover to open it.`;
-    $('shelf').scrollIntoView({behavior:RM.matches?'auto':'smooth'});
+    m.textContent=`Added “${r.title}” · ${plural(sh.notes.length,'note')}${sh.readBy?' · read from a photo, check it by ear':''}. It's on your first shelf.`;
   }catch(err){m.className='msg err';m.textContent=err.message||'Could not read this file.'}
-  $('shAddBusy').hidden=true;btn.hidden=false;
+  $('shAddBusy').hidden=true;btn.hidden=false;m.hidden=!m.textContent;
 });
 $('shAddStop').onclick=()=>{if(shAbort)shAbort.abort()};
 
@@ -5628,7 +5648,7 @@ $('pSp').oninput=()=>{P.sp=Number($('pSp').value);savePlay();pLayout();pKick()};
 $('pN').oninput=()=>{P.N=Number($('pN').value);if(P.S>14-P.N)P.S=14-P.N;savePlay();renderPPos();pKick()};
 [['pReal','real'],['pSnap','snap'],['pNames','names'],['pFlip','flip']].forEach(([id,k])=>$(id).onchange=()=>{P[k]=$(id).checked;savePlay();pLayout();pKick()});
 
-/* ---------- song shelf: a curved arc of spines, the centre one turned to show its cover ---------- */
+/* ---------- song covers: the book art, drawn for each song from its title ---------- */
 function hashStr(t){let h=2166136261;for(const c of String(t)){h^=c.charCodeAt(0);h=Math.imul(h,16777619)}return h>>>0}
 function mulberry(a){return()=>{a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
 const CI='#2A211C',CC='#8A3B2E',CV='#B98232',CR='#F4EDE3';
@@ -5659,189 +5679,226 @@ function coverArt(item,pid){
   o+=`<text x="30" y="862" font-family="Geist,system-ui,sans-serif" font-weight="600" font-size="18" letter-spacing="4" fill="${CI}">КОМУЗ</text><rect x="372" y="840" width="72" height="30" fill="none" stroke="${CI}" stroke-width="2"/><text x="408" y="861" text-anchor="middle" font-family="Geist,system-ui,sans-serif" font-weight="600" font-size="15" letter-spacing="3" fill="${CI}">TAB</text>`;
   return o;
 }
-const SPC=[['#EADFCF','#2A211C'],['#DCCBB5','#2A211C'],['#8A3B2E','#FBF7F1'],['#2E3A63','#FBF7F1'],['#EFE4D6','#8A3B2E'],['#CDB89D','#2A211C'],['#2A211C','#F4EDE3']];
-const SPM=['<circle cx="10" cy="10" r="7.5" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M4 13l4-5 3 3 2-2 3 4" fill="none" stroke="currentColor" stroke-width="1.4"/>',
-  '<circle cx="10" cy="10" r="7.5" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M3 9q7-5 14 0M3 12q7-5 14 0M9 3q-5 7 0 14M12 3q-5 7 0 14" fill="none" stroke="currentColor" stroke-width="1.1"/>',
-  '<ellipse cx="10" cy="13" rx="5" ry="5.5" fill="currentColor"/><rect x="9" y="1" width="2" height="9" fill="currentColor"/>',
-  '<circle cx="10" cy="7" r="4" fill="currentColor"/><path d="M2 14q4-3 8 0t8 0M2 17q4-3 8 0t8 0" fill="none" stroke="currentColor" stroke-width="1.4"/>'];
-const SH={items:[],n:0,s:0,T:0,tapes:[],H:0,ws:0,d:0,gap:0,U:0,P:1400,XS:[],last:0,drag:null,tiltX:0,tiltY:0,mx:-1,my:-1,active:-1,hover:-1,raf:0,wheelT:0,visible:true,fit:{},bar:{l:0,r:0}};
 const RM=matchMedia('(prefers-reduced-motion: reduce)');
-/* shelf-pure:start */
-/* which item a shelf position shows: positions run over three copies of the list and wrap both ways */
-function shelfIdx(s,n){return n>0?((Math.round(s)%n)+n)%n:-1}
-/* shelf-pure:end */
-/* the centred item, also before the first animation frame has run (a background tab runs none) */
-function shelfCur(){return SH.items[SH.active>=0?SH.active:shelfIdx(SH.T,SH.n)]}
-function shelfItems(){
-  // your saved songs first (newest first), then the built-in melodies
-  const a=[],lib=LIB.map((x,i)=>({kind:'lib',key:'lib'+i,title:x.title,by:x.by,desc:x.desc,n:x.n,src:x}));
-  (typeof songs!=='undefined'?songs:[]).slice().sort((x,y)=>(y.updated||0)-(x.updated||0)).forEach(sg=>{const tt=normT(sg.tabTuning||sg.tuning);let n=[];try{n=tabPitches(parseTab(sg.tab||'').toks,tt).map(p=>[p.m,p.d])}catch(e){}
-    a.push({kind:'saved',key:'s:'+(sg.id||sg.title),title:sg.title||'Untitled',by:sg.by||('Saved · '+tuningName(normT(sg.tuning))),desc:sg.desc||(sg.chords?'Your saved song. Chords: '+sg.chords+'.':'Your saved song.'),n,src:sg})});
-  return a.concat(lib);
-}
-function shelfMeasure(){
-  const H=$('shProbe').getBoundingClientRect().height||300;
-  Object.assign(SH,{H,ws:H*142/840,d:H*474/900,gap:H*.035,U:H*(innerWidth<768?1.05:1.3)});
-  const XS=[];let acc=0;for(let u=0;u<=SH.U*3;u+=2){XS.push(acc);acc+=2/(1+Math.pow(u/SH.U,1.6))}SH.XS=XS;
-  SH.tapes.forEach(t=>{t.sp.style.cssText=`width:${SH.ws}px;left:${-SH.ws/2}px;transform:translateZ(${SH.d/2}px);background:${t.col[0]};--sp-fg:${t.col[1]}`;
-    t.cv.style.cssText=`width:${SH.d}px;left:${-SH.d/2}px;transform:rotateY(90deg) translateZ(${SH.ws/2}px)`});
-}
-function shelfBuild(){
-  const items=shelfItems(),hadSaved=SH.items.some(x=>x.kind==='saved');const keep=SH.items.length?SH.items[((Math.round(SH.s)%SH.n)+SH.n)%SH.n]?.key:null;
-  SH.items=items;SH.n=items.length;const st=$('shStage');st.innerHTML='';SH.tapes=[];
-  for(let c=0;c<3;c++)items.forEach((it,i)=>{
-    const v=c*SH.n+i,col=SPC[hashStr(it.title+'s')%SPC.length],el=document.createElement('div');el.className='tape';el.dataset.v=v;
-    el.innerHTML=`<div class="face sp"><div class="sp-in"><svg class="mot" viewBox="0 0 20 20">${SPM[hashStr(it.title)%4]}</svg><div class="tt">${escH(it.title)}</div></div></div><div class="face cv"><svg viewBox="0 0 474 900" preserveAspectRatio="none" aria-hidden="true">${coverArt(it,'c'+v+'_')}</svg></div>`;
-    st.appendChild(el);SH.tapes.push({el,v,i,sp:el.children[0],cv:el.children[1],col,lift:0});
-  });
-  let start=keep?items.findIndex(x=>x.key===keep):-1;if(start<0)start=Math.min(2,SH.n-1);
-  // when your saved songs first arrive, open the shelf on the newest one
-  if(!hadSaved&&items[0]&&items[0].kind==='saved')start=0;
-  if(SH.pendingKey){const pi=items.findIndex(x=>x.key===SH.pendingKey);if(pi>=0){start=pi;SH.pendingKey=null}}
-  SH.s=SH.T=SH.n+start;SH.active=shelfIdx(SH.s,SH.n);shelfCaption(1);shelfMeasure();shelfKick();
-}
-let shelfSyncT=0;function shelfSync(){clearTimeout(shelfSyncT);shelfSyncT=setTimeout(()=>{const k=shelfItems().map(x=>x.key).join('|');if(k!==SH.items.map(x=>x.key).join('|'))shelfBuild()},60)}
-function relV(v){const N3=SH.n*3;let r=((v-SH.s)%N3+N3)%N3;if(r>=N3/2)r-=N3;return r}
-const Bf=r=>Math.abs(r)<1?(r+Math.sin(Math.PI*r)/Math.PI)/2:Math.sign(r)*.5;
-const Ff=r=>r*(SH.ws+SH.gap)+(SH.d-SH.ws+1.4*SH.gap)*Bf(r);
-const sclF=u=>1/(1+Math.pow(Math.abs(u)/SH.U,1.6));
-const xsc=u=>Math.sign(u)*SH.XS[Math.min(SH.XS.length-1,Math.floor(Math.abs(u)/2))];
-const smooth=x=>x*x*(3-2*x);
-function shelfKick(){if(!SH.raf&&SH.visible&&SH.n)SH.raf=requestAnimationFrame(shelfFrame)}
-function shelfFrame(now){
-  SH.raf=0;const dt=Math.min(.05,(now-(SH.last||now))/1000);SH.last=now;
-  const kk=SH.drag&&SH.drag.moved?18:5.2;
-  if(RM.matches)SH.s=SH.T;else SH.s+=(SH.T-SH.s)*(1-Math.exp(-kk*dt));
-  if(Math.abs(SH.T-SH.s)<1e-4)SH.s=SH.T;
-  const L=SH.n*4;if(SH.s>SH.n*8||SH.s<-SH.n*4){const sh=SH.s>0?-L:L;SH.s+=sh;SH.T+=sh;if(SH.drag)SH.drag.T0+=sh}
-  const act=shelfIdx(SH.s,SH.n);
-  if(act!==SH.active){const dir=Math.sign(SH.T-SH.s)||1;SH.active=act;shelfCaption(dir);if(Transport.is('shelf')&&$('detail').hidden)Transport.stop()}
-  // tilt
-  const arc=$('shArc'),ar=arc.getBoundingClientRect(),W=ar.width,cy=ar.height/2;
-  const settled=Math.abs(SH.T-SH.s)<.3&&$('detail').hidden;
-  const onCover=SH.mx>=0&&settled&&Math.abs(SH.mx-W/2)<.55*SH.d&&Math.abs(SH.my-cy)<.55*SH.H;
-  const tY=SH.mx<0?0:onCover?(SH.mx-W/2)/(.55*SH.d)*8:(SH.mx-W/2)/W*4,tX=onCover?-(SH.my-cy)/(SH.H/2)*5:0;
-  const te=1-Math.exp(-7*dt);SH.tiltY+=(tY-SH.tiltY)*te;SH.tiltX+=(tX-SH.tiltX)*te;
-  arc.style.cursor=SH.drag&&SH.drag.moved?'grabbing':onCover?'pointer':'grab';
-  let busy=Math.abs(SH.T-SH.s)>1e-4||Math.abs(tY-SH.tiltY)>.01||Math.abs(tX-SH.tiltX)>.01;
-  SH.tapes.forEach(t=>{
-    const r=relV(t.v),o=smooth(Math.max(0,1-Math.abs(r))),u=Ff(r);
-    if(Math.abs(u)>SH.U*1.95){if(t.el.style.display!=='none')t.el.style.display='none';return}
-    if(t.el.style.display==='none')t.el.style.display='';
-    const want=SH.hover===t.v&&Math.abs(r)>.5?1:0;if(RM.matches)t.lift=want;else{t.lift+=(want-t.lift)*(1-Math.exp(-12*dt));if(Math.abs(want-t.lift)>.005)busy=true}
-    const sc=sclF(u),k=1/sc,H=SH.H;
-    const z=SH.P*(1-k)+o*H*.1,x=xsc(u)*k,y=(H*.5*(1-sc)*.42+o*H*.012-t.lift*H*.05)*k;
-    const ry=Math.sign(u)*Math.min(1,Math.abs(u)/SH.U)*26*(1-o)-90*o+SH.tiltY*o,rx=SH.tiltX*o;
-    t.el.style.transform=`translate3d(${x}px,${y}px,${z}px) rotateX(${rx}deg) rotateY(${ry}deg)`;t.el.style.zIndex=Math.round(3000+z);
-    t.sp.style.setProperty('--shade',Math.min(.6,o*.55+(1-sc)*.32).toFixed(3));t.cv.style.setProperty('--shade',((1-o)*.82).toFixed(3));
-  });
-  // play ring
-  const ring=$('shRing');const rs=$('detail').hidden?smooth(Math.max(0,1-Math.abs(SH.T-SH.s)*3)):0;
-  ring.style.left=(W/2-SH.d/2-6)+'px';ring.style.top=(cy+.36*SH.H)+'px';ring.style.setProperty('--rs',rs.toFixed(3));
-  shelfRulerFrame(dt)&&(busy=true);
-  if(busy||SH.drag)SH.raf=requestAnimationFrame(shelfFrame);else SH.last=0;
-}
+const FIT={};
 function itemFit(it){
-  const key=it.key+'|'+tuningKey(tuning);if(SH.fit[key])return SH.fit[key];
+  const key=it.key+'|'+tuningKey(tuning);if(FIT[key])return FIT[key];
   let res={ok:false};
   if(it.n&&it.n.length){const sg={title:it.title,n:it.n.map(x=>[x[0],x[1]])};let f=fitSong(sg,tuning,{keepKey:it.kind==='saved'||!!(it.src&&it.src.keep)});let fold=false;
     let high=false;if(!f){MELW=9;f=fitSong(sg,tuning,{keepKey:!!(it.src&&it.src.keep)});MELW=6;high=!!f}
     if(!f){f=fitSong(sg,tuning,{fold:true});fold=true}
     if(f){const ms=it.n.map(x=>x[0]+f.sh),R=reachOf(tuning);res={ok:true,high,moves:moves(f.r),folded:f.folded||0,lo:Math.min(...ms),hi:Math.max(...ms),R,notes:it.n.length}}}
-  return SH.fit[key]=res;
+  return FIT[key]=res;
 }
-function capSwap(el,html,dir){
-  const olds=[...el.children];const sp=document.createElement('span');sp.innerHTML=html;el.appendChild(sp);
-  if(RM.matches||!olds.length){olds.forEach(o=>o.remove());return}
-  const opt={duration:500,easing:'cubic-bezier(0.22,1,0.36,1)',fill:'both'};
-  sp.animate([{transform:`translateY(${dir*105}%)`},{transform:'translateY(0)'}],opt);
-  olds.forEach(o=>{const cur=getComputedStyle(o).transform;const a=o.animate([{transform:cur==='none'?'translateY(0)':cur},{transform:`translateY(${-dir*105}%)`}],opt);a.onfinish=()=>o.remove()});
-}
-/* the line under a song on the shelf: how it fits the tuning you have now; a saved song that doesn't fit names its own tuning */
-function capLine(it,f){const n=it.n?it.n.length:0;if(!n)return 'No notes yet';
-  if(f.ok)return `${tuningName(tuning).toUpperCase()} — ${f.folded?'simplified, '+plural(f.folded,'note')+' folded':f.high?'every note, higher up the neck':f.moves?plural(f.moves,'position change'):'one position'} — ${plural(n,'note')}`;
-  const own=it.kind==='saved'&&it.src&&it.src.tuning?normT(it.src.tuning):null;
-  return own&&tuningKey(own)!==tuningKey(tuning)?`Saved in ${tuningName(own).toUpperCase()} — doesn't fit ${tuningName(tuning).toUpperCase()} — ${plural(n,'note')}`:`Doesn't fit ${tuningName(tuning).toUpperCase()} — ${plural(n,'note')}`}
-function shelfCaptionY(){const it=SH.items[SH.active];if(!it)return;const f=itemFit(it);const y=capLine(it,f);$('capY').innerHTML='<span>'+escH(y)+'</span>'}
-function shelfCaption(dir){
-  const it=SH.items[SH.active];if(!it)return;const f=itemFit(it);
-  capSwap($('capT'),escH(it.title),dir);
-  capSwap($('capS'),escH((it.by||'').toUpperCase())+(it.kind==='saved'?' / ыр':' / күү'),dir);
-  const y=capLine(it,f);
-  capSwap($('capY'),escH(y),dir);
-  shelfRulerTarget();
-}
-/* pitch ruler: what the komuz reaches in this tuning, and where the song sits */
-const RU0=44,RU1=72;
-function shelfRuler(){
-  const el=$('shRuler');let h='<div class="ln"></div><div class="reach" id="ruReach"></div><div class="bar" id="ruBar"></div><span class="rcap">Range on the komuz</span>';
-  let k=0;for(let p=RU0;p<=RU1;p++){const maj=p%12===0||p%12===9,l=(p-RU0)/(RU1-RU0)*100;h+=`<i class="tk" style="left:${l}%;height:${maj?13:7}px;opacity:${maj?.75:.4}"></i>`;
-    if(maj){h+=`<span class="yl${k%2?' odd':''}" style="left:${l}%">${nm(p)}${oct(p)}</span>`;k++}}
-  el.innerHTML=h;shelfRulerTarget(true);
-}
-const ruPct=p=>Math.max(0,Math.min(100,(p-RU0)/(RU1-RU0)*100));
-function shelfRulerTarget(jump){
-  const R=reachOf(tuning),rr=$('ruReach');if(!rr)return;rr.style.left=ruPct(R.lo)+'%';rr.style.width=(ruPct(R.hi)-ruPct(R.lo))+'%';
-  const it=SH.items[SH.active];const f=it?itemFit(it):null;
-  SH.bar.tl=f&&f.ok?ruPct(f.lo):0;SH.bar.tr=f&&f.ok?ruPct(f.hi):0;SH.bar.over=!!(f&&f.folded);
-  if(jump||RM.matches){SH.bar.l=SH.bar.tl;SH.bar.r=SH.bar.tr}
-  $('ruBar').classList.toggle('over',SH.bar.over);shelfKick();
-}
-function shelfRulerFrame(dt){const b=SH.bar;if(b.tl==null)return false;const e=1-Math.exp(-14*dt);b.l+=(b.tl-b.l)*e;b.r+=(b.tr-b.r)*e;
-  const bar=$('ruBar');if(bar){bar.style.left=b.l+'%';bar.style.width=Math.max(.6,b.r-b.l)+'%'}return Math.abs(b.tl-b.l)>.05||Math.abs(b.tr-b.r)>.05}
-/* input */
-(function(){
-  const arc=$('shArc');
-  const tapeAt=(x,y)=>{let best=null,bz=-1e9;SH.tapes.forEach(t=>{if(t.el.style.display==='none')return;const o=Math.abs(relV(t.v))<.5;const f=o?t.cv:t.sp;const r=f.getBoundingClientRect();
-    if(x>=r.left&&x<=r.right&&y>=r.top&&y<=r.bottom){const z=Number(t.el.style.zIndex)||0;if(z>bz){bz=z;best=t.v}}});return best};
-  arc.addEventListener('pointerdown',e=>{if(e.button>0)return;SH.drag={x:e.clientX,y:e.clientY,T0:SH.T,moved:false,id:e.pointerId};shelfKick()});
-  arc.addEventListener('pointermove',e=>{const r=arc.getBoundingClientRect();if(e.pointerType==='mouse'){SH.mx=e.clientX-r.left;SH.my=e.clientY-r.top;SH.hover=tapeAt(e.clientX,e.clientY)}
-    const d=SH.drag;if(d&&d.id===e.pointerId){const dx=e.clientX-d.x;if(!d.moved&&Math.abs(dx)>5&&Math.abs(dx)>Math.abs(e.clientY-d.y)){d.moved=true;try{arc.setPointerCapture(e.pointerId)}catch(_){}}
-      if(d.moved)SH.T=d.T0-dx/(SH.ws+SH.gap)}shelfKick()});
-  const up=e=>{const d=SH.drag;if(!d||d.id!==e.pointerId)return;SH.drag=null;
-    if(d.moved){SH.T=Math.round(SH.T)}else if(e.type==='pointerup'){const v=tapeAt(e.clientX,e.clientY);if(v!=null){const r=relV(v);if(Math.abs(r)<.5&&Math.abs(SH.T-SH.s)<.3)openItem();else SH.T=Math.round(SH.T+r)}}
-    shelfKick()};
-  arc.addEventListener('pointerup',up);arc.addEventListener('pointercancel',up);
-  arc.addEventListener('pointerleave',()=>{SH.mx=-1;SH.hover=-1;shelfKick()});
-  arc.addEventListener('wheel',e=>{if(!$('detail').hidden||Math.abs(e.deltaX)<=Math.abs(e.deltaY))return;e.preventDefault();SH.T+=e.deltaX/(SH.ws+SH.gap)*.5;clearTimeout(SH.wheelT);SH.wheelT=setTimeout(()=>{SH.T=Math.round(SH.T);shelfKick()},160);shelfKick()},{passive:false});
-  arc.addEventListener('keydown',e=>{if(e.key==='ArrowLeft'){e.preventDefault();SH.T=Math.round(SH.T)-1;shelfKick()}else if(e.key==='ArrowRight'){e.preventDefault();SH.T=Math.round(SH.T)+1;shelfKick()}else if(e.key==='Enter'){e.preventDefault();openItem()}else if((e.key==='i'||e.key==='I')&&!e.ctrlKey&&!e.metaKey&&!e.altKey){e.preventDefault();openDetail()}});
-  $('shPrev').onclick=()=>{SH.T=Math.round(SH.T)-1;shelfKick()};$('shNext').onclick=()=>{SH.T=Math.round(SH.T)+1;shelfKick()};
-  $('shRing').onclick=()=>{if(Transport.is('shelf'))Transport.stop();else hearItem(shelfCur())};
-  $('shInfo').onclick=()=>openDetail();
-  try{new IntersectionObserver(es=>{SH.visible=es[0].isIntersecting;if(SH.visible)shelfKick()}).observe($('shelf'))}catch(_){}
-  addEventListener('resize',()=>{shelfMeasure();shelfKick()});
-})();
-/* shelf hear: the first 48 notes, as Transport owner 'shelf' (the ring and the detail sheet's Hear button turn into stop) */
-const RING_PLAY=ICO('play'),RING_STOP=ICO('stop');
-function hearUI(on){const r=$('shRing');r.innerHTML=on?RING_STOP:RING_PLAY;r.setAttribute('aria-label',on?'Stop':'Hear this song');r.setAttribute('aria-pressed',on);icoText($('dtHear'),on?'stop':'play',on?'Stop':'Hear it')}
+
+/* ---------- library: shelves, the list of your songs, first-visit picks, the shared (built-in) melodies ----------
+   Shelves (KLib, at most 3) live in localStorage komuz-shelves, or in the claude.ai artifact in the account collection
+   as the doc 'shelves' ({list, updated}). Each song keeps its ease ({score, version}) so lists don't refit it. */
+const LIB_PAGE=50,COV_MAX=24,EASE_NAME={easy:'Easy',medium:'Medium',hard:'Hard'};
+const DOTS='<svg class="ic" viewBox="0 0 256 256" aria-hidden="true"><circle cx="60" cy="128" r="14"/><circle cx="128" cy="128" r="14"/><circle cx="196" cy="128" r="14"/></svg>';
+const LB={tab:'mine',q:'',shelfId:'',tune:'',level:'',sort:'recent',limit:LIB_PAGE,ren:null};
+let shelves=null;
+const shelfList=()=>(shelves||[]).slice().sort((a,b)=>(a.order||0)-(b.order||0));
+/* local songs get an id once, so shelves can point at them */
+function ensureIds(list){let ch=false;list.forEach((s,i)=>{if(s&&!s.id){s.id='s'+Date.now().toString(36)+i.toString(36);ch=true}});return ch}
+/* stored: the shelves found in storage (null: none yet). True when new shelves were made (the caller saves them):
+   a new library gets one shelf, "My songs", holding the songs saved so far */
+function shelvesInit(list,stored){
+  if(Array.isArray(stored)&&stored.length){shelves=stored;return false}
+  shelves=KLib.newShelves();shelves[0].songIds=list.filter(s=>s.id).map(s=>s.id);return true}
+function shelvesSave(){
+  if(store){try{Promise.resolve(store.doc('shelves').set({list:shelves,updated:Date.now()})).catch(()=>{$('libNote').textContent='Could not save your shelves. Try again.'})}catch(e){}}
+  else lsSet('komuz-shelves',shelves)}
+function shelvesSet(next){shelves=next;shelvesSave();renderSongs()}
+/* a new song goes onto the first shelf (unless it is on one already) */
+function shelfAddNew(id){if(!id||!shelves||shelves.some(s=>s.songIds.includes(id)))return;const f=shelfList()[0];if(!f)return;
+  shelves=shelves.map(s=>s.id===f.id?{...s,songIds:[...s.songIds,id]}:s);shelvesSave()}
+/* ease: stored with the song; worked out once for songs saved before it existed, then written back */
+const easeOk=sg=>sg&&sg.ease&&typeof sg.ease.score==='number'&&sg.ease.version===KLib.EASE_VERSION;
+function easeCalc(sg){try{const r=KLib.ease(sg,KCore);return {score:r.score,version:r.version}}catch(e){return {score:9.9,version:KLib.EASE_VERSION}}}
+const easeDirty=new Set();let easeT=0;
+function easeFor(sg){if(easeOk(sg))return sg.ease;sg.ease=easeCalc(sg);easeDirty.add(sg);clearTimeout(easeT);easeT=setTimeout(easeFlush,800);return sg.ease}
+function easeFlush(){const list=[...easeDirty].filter(sg=>songs.includes(sg));easeDirty.clear();if(!list.length)return;
+  if(store)list.forEach(sg=>{if(sg.id)try{Promise.resolve(store.doc(sg.id).set(songDocMerge(sg,{}))).catch(()=>{})}catch(e){}});
+  else lsSet('komuz-songs',songs)}
+const stripCache=new WeakMap();
+function stripOf(sg,t){if(stripCache.has(sg))return stripCache.get(sg);let r=null;try{r=KLib.strip(sg,t||sg.tuning,KCore)}catch(e){}stripCache.set(sg,r);return r}
+/* the mini neck: 15 columns from the lowest open string, light columns where the neck has its marks, the song's range shaded */
+const STRIP_MARKS=[2,4,5,7,9,13];
+function neckStrip(r){const C=15,cw=6,W=C*cw,H=16;
+  let h=`<svg class="nstrip" viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" aria-hidden="true"><rect width="${W}" height="${H}" rx="4" fill="var(--wood)"/>`;
+  STRIP_MARKS.forEach(c=>{h+=`<rect x="${c*cw}" width="${cw}" height="${H}" fill="#fff" opacity=".7"/>`});
+  if(r){const lo=Math.max(0,Math.min(C-1,r.lo)),hi=Math.max(lo,Math.min(C-1,r.hi));h+=`<rect x="${lo*cw+1}" y="5" width="${(hi-lo+1)*cw-2}" height="6" rx="3" fill="var(--ink)"/>`}
+  return h+'</svg>'}
+/* the built-in melodies as library songs, ranked in the tuning (near yours) where each is easiest */
+let libEase={key:'',list:null};
+function libSongs(){const k=tuningKey(tuning);if(libEase.key===k&&libEase.list)return libEase.list;
+  const tunings=[{...tuning},...KLib.COMMON_TUNINGS,...allTunings().filter(t=>dist(t,tuning)<=4)];
+  const list=LIB.map((x,i)=>{const sg={title:x.title,by:x.by,mel:melOf(x.n),updated:LIB.length-i};let e;
+    try{e=KLib.ease(sg,KCore,{tunings})}catch(err){e={score:9.9,level:'hard',tuning:null}}
+    sg.ease={score:e.score,version:KLib.EASE_VERSION};if(e.tuning)sg.tuning=e.tuning;return {sg,src:x,i,e}});
+  libEase={key:k,list};return list}
+function savedItem(sg){const tt=normT(sg.tabTuning||sg.tuning);let n=[];try{n=tabPitches(parseTab(sg.tab||'').toks,tt).map(p=>[p.m,p.d])}catch(e){}
+  return {kind:'saved',key:'s:'+(sg.id||sg.title),title:sg.title||'Untitled',by:sg.artist||sg.by||('Saved · '+tuningName(normT(sg.tuning))),desc:sg.desc||(sg.chords?'Your saved song. Chords: '+sg.chords+'.':'Your saved song.'),n,src:sg}}
+const libItem=x=>({kind:'lib',key:'lib'+x.i,title:x.src.title,by:x.src.by,desc:x.src.desc,n:x.src.n,src:x.src});
+/* ⋯ menus: one floating menu, placed under the button that opened it */
+let menuFrom=null;
+function menuClose(focus){const m=$('libMenu');if(!m||m.hidden)return;m.hidden=true;m.innerHTML='';
+  if(menuFrom){menuFrom.setAttribute('aria-expanded','false');if(focus&&menuFrom.isConnected)menuFrom.focus({preventScroll:true})}menuFrom=null}
+function menuOpen(from,build){menuClose();const m=$('libMenu');menuFrom=from;from.setAttribute('aria-expanded','true');build(m);m.hidden=false;
+  const r=from.getBoundingClientRect(),w=m.offsetWidth,h=m.offsetHeight;
+  const x=Math.max(16,Math.min(r.right-w,innerWidth-w-16));let y=r.bottom+4;if(y+h>innerHeight-16)y=Math.max(16,r.top-h-4);
+  m.style.left=x+'px';m.style.top=y+'px';const f=m.querySelector('button:not(:disabled),input');if(f)f.focus({preventScroll:true})}
+function menuItem(m,t,fn,o={}){const b=document.createElement('button');b.type='button';b.setAttribute('role','menuitem');b.textContent=t;
+  if(o.danger)b.className='danger';if(o.disabled)b.disabled=true;b.onclick=e=>{e.stopPropagation();fn(b)};m.appendChild(b);return b}
+const menuRule=m=>m.appendChild(document.createElement('hr'));
+/* delete buttons ask once: the first tap arms them */
+const armed=(b,label,fn)=>{if(b.dataset.armed){fn();return}b.dataset.armed=1;b.textContent=label};
+addEventListener('click',e=>{if(!e.target.closest('#libMenu'))menuClose()});
+addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('libMenu').hidden){e.preventDefault();menuClose(true)}});
+addEventListener('resize',()=>menuClose());
+addEventListener('scroll',()=>menuClose(),{passive:true});
+function songMenu(sg,btn){menuOpen(btn,m=>{
+  menuItem(m,'Add to shelf…',()=>shelfPick(sg,btn));
+  menuItem(m,'Details',()=>{menuClose();openDetail(savedItem(sg),btn.closest('.lr'))});
+  menuItem(m,'Fix in Write',()=>{menuClose();openInWrite({kind:'saved',src:sg})});
+  menuRule(m);
+  menuItem(m,'Delete',b=>armed(b,'Delete this song?',()=>{menuClose();removeSong(sg)}),{danger:true})})}
+function libMenu(x,btn){menuOpen(btn,m=>{
+  menuItem(m,'Details',()=>{menuClose();openDetail(libItem(x),btn.closest('.lr'))});
+  menuItem(m,'Fix in Write',()=>{menuClose();openInWrite({kind:'lib',src:x.src})})})}
+function shelfPick(sg,btn){menuOpen(btn,m=>{const h=document.createElement('div');h.className='mh';h.textContent='Shelves for “'+(sg.title||'Untitled')+'”';m.appendChild(h);
+  shelfList().forEach(s=>{const l=document.createElement('label');l.innerHTML='<input type="checkbox"><span></span>';const c=l.firstChild;
+    c.checked=s.songIds.includes(sg.id);l.lastChild.textContent=s.name;
+    c.onchange=()=>{const ids=shelfList().filter(x=>x.id===s.id?c.checked:x.songIds.includes(sg.id)).map(x=>x.id);shelves=KLib.setSongShelves(shelves,sg.id,ids);shelvesSave();renderShelves()};
+    m.appendChild(l)})})}
+function shelfMenu(s,i,n,btn){menuOpen(btn,m=>{
+  menuItem(m,'Rename',()=>{menuClose();shelfRename(s.id)});
+  menuItem(m,'Move up',()=>{menuClose();shelvesSet(KLib.moveShelf(shelves,s.id,i-1))},{disabled:i===0});
+  menuItem(m,'Move down',()=>{menuClose();shelvesSet(KLib.moveShelf(shelves,s.id,i+1))},{disabled:i===n-1});
+  menuRule(m);
+  menuItem(m,'Delete shelf',b=>armed(b,'Delete? Its songs stay in your library',()=>{menuClose();shelvesSet(KLib.deleteShelf(shelves,s.id))}),{danger:true,disabled:n<=1})})}
+/* rename in place: the shelf name turns into a field (it survives a redraw while you type) */
+function shelfRename(id){LB.ren={id,value:null};renderShelves()}
+function shelfRenameField(sec,s){const h=sec.querySelector('h2'),inp=document.createElement('input');inp.type='text';inp.className='shelf-name';inp.maxLength=40;
+  inp.value=LB.ren.value!=null?LB.ren.value:s.name;inp.setAttribute('aria-label','Shelf name');h.replaceWith(inp);inp.focus({preventScroll:true});if(LB.ren.value==null)inp.select();
+  const fin=ok=>{if(!inp.isConnected||!LB.ren)return;LB.ren=null;if(ok&&inp.value.trim()&&inp.value.trim()!==s.name)shelvesSet(KLib.renameShelf(shelves,s.id,inp.value));else renderShelves()};
+  inp.oninput=()=>{if(LB.ren)LB.ren.value=inp.value};
+  inp.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();fin(true)}else if(e.key==='Escape'){e.preventDefault();e.stopPropagation();fin(false)}};
+  inp.onblur=()=>fin(true)}
+$('shelfNew').onclick=()=>{if(!shelves||shelves.length>=KLib.MAX_SHELVES)return;const next=KLib.addShelf(shelves,'Shelf '+(shelves.length+1));
+  const nw=next.find(x=>!shelves.some(y=>y.id===x.id));shelves=next;shelvesSave();if(nw)LB.ren={id:nw.id,value:null};renderSongs()};
+/* one row of a list: title, artist or source and tuning, the mini neck and the level; ⋯ for the rest */
+function libRow(o){const r=document.createElement('div');r.className='lr';r.setAttribute('role','listitem');
+  const b=document.createElement('button');b.type='button';b.className='lr-open';
+  b.innerHTML=`<span class="lr-t"><b></b><span></span></span><span class="lr-x">${neckStrip(o.strip)}<span class="lv">${o.level?EASE_NAME[o.level]:''}</span></span>`;
+  b.querySelector('b').textContent=o.title;b.querySelector('.lr-t span').textContent=o.meta;b.onclick=o.open;r.appendChild(b);
+  const m=document.createElement('button');m.type='button';m.className='lr-m';m.innerHTML=DOTS;m.setAttribute('aria-label','More: '+o.title);
+  m.setAttribute('aria-haspopup','menu');m.setAttribute('aria-expanded','false');m.onclick=e=>{e.stopPropagation();o.menu(m)};r.appendChild(m);
+  return r}
+function savedRow(sg){const e=easeFor(sg);
+  return libRow({title:sg.title||'Untitled',meta:[sg.artist||sg.by,sg.tuning?tuningName(normT(sg.tuning)):null].filter(Boolean).join(' · '),
+    level:KLib.levelOf(e.score),strip:stripOf(sg),open:()=>openItem(savedItem(sg)),menu:b=>songMenu(sg,b)})}
+function builtinRow(x){
+  return libRow({title:x.src.title,meta:[x.src.by,x.e.tuning?tuningName(x.e.tuning):null].filter(Boolean).join(' · '),
+    level:KLib.levelOf(x.e.score),strip:x.e.tuning?stripOf(x.sg,x.e.tuning):null,open:()=>openItem(libItem(x)),menu:b=>libMenu(x,b)})}
+function listInto(el,rows){el.innerHTML='';el.setAttribute('role','list');rows.forEach(r=>el.appendChild(r))}
+function emptyNote(text,act){const p=document.createElement('div');p.className='lib-empty';const s=document.createElement('p');s.textContent=text;p.appendChild(s);
+  if(act){const b=document.createElement('button');b.type='button';b.className='btn ghost small';b.textContent=act.t;b.onclick=act.fn;p.appendChild(b)}return p}
+/* first visit: the 3 to 5 easiest built-in melodies */
+function firstPicks(){const all=libSongs().filter(x=>x.e.tuning).sort((a,b)=>a.e.score-b.e.score),easy=all.filter(x=>x.e.level==='easy');
+  return (easy.length>=3?easy:all).slice(0,5)}
+function renderShelves(){
+  const el=$('shelfRows');if(!el||!shelves)return;el.innerHTML='';const list=shelfList(),byId=new Map(songs.map(s=>[s.id,s]));
+  list.forEach((s,si)=>{const ss=s.songIds.map(id=>byId.get(id)).filter(Boolean).reverse();
+    const sec=document.createElement('section');sec.className='shelf';sec.dataset.id=s.id;sec.setAttribute('aria-label',s.name);
+    sec.innerHTML=`<div class="shelf-hd"><h2></h2><span class="lbl">${plural(ss.length,'song')}</span><button type="button" class="lr-m" aria-haspopup="menu" aria-expanded="false">${DOTS}</button></div>`;
+    sec.querySelector('h2').textContent=s.name;const mb=sec.querySelector('.lr-m');mb.setAttribute('aria-label','Shelf options: '+s.name);
+    mb.onclick=e=>{e.stopPropagation();shelfMenu(s,si,list.length,mb)};
+    let row;
+    if(!ss.length){row=document.createElement('p');row.className='shelf-empty';row.textContent='Nothing here yet. In All my songs, use ⋯ and Add to shelf.'}
+    else{row=document.createElement('div');row.className='covs';
+      ss.slice(0,COV_MAX).forEach((sg,i)=>{const b=document.createElement('button');b.type='button';b.className='cov';b.title=sg.title||'Untitled';
+        b.innerHTML=`<span class="bk"><svg viewBox="0 0 474 900" preserveAspectRatio="none" aria-hidden="true">${coverArt({title:sg.title||'Untitled',by:sg.artist||sg.by||''},'c'+si+'_'+i+'_')}</svg></span><span class="ct"></span>`;
+        b.querySelector('.ct').textContent=sg.title||'Untitled';b.onclick=()=>openItem(savedItem(sg));row.appendChild(b)});
+      if(ss.length>COV_MAX){const b=document.createElement('button');b.type='button';b.className='cov more';b.innerHTML=`<span class="bk"><span>All ${ss.length}</span></span><span class="ct">See the list</span>`;
+        b.onclick=()=>{LB.shelfId=s.id;LB.limit=LIB_PAGE;renderAll();$('songList').closest('.lib-all').scrollIntoView({behavior:RM.matches?'auto':'smooth'})};row.appendChild(b)}}
+    sec.appendChild(row);el.appendChild(sec);
+    if(LB.ren&&LB.ren.id===s.id)shelfRenameField(sec,s)});
+  $('shelfNew').hidden=list.length>=KLib.MAX_SHELVES}
+function renderAll(){
+  const el=$('songList');if(!el||!shelves)return;
+  const sl=shelfList();if(LB.shelfId&&!sl.some(s=>s.id===LB.shelfId))LB.shelfId='';
+  $('fShelf').innerHTML='<option value="">All shelves</option>'+sl.map(s=>`<option value="${escH(s.id)}">${escH(s.name)}</option>`).join('');$('fShelf').value=LB.shelfId;
+  const tk=new Map();songs.forEach(s=>{const t=KLib.normTuning(s.tuning);if(t)tk.set(tuningKey(t),t)});if(LB.tune&&!tk.has(LB.tune))LB.tune='';
+  $('fTune').innerHTML='<option value="">All tunings</option>'+[...tk].map(([k,t])=>`<option value="${k}">${escH(tuningName(t))}</option>`).join('');$('fTune').value=LB.tune;
+  $('fLevel').value=LB.level;$('fSort').value=LB.sort;
+  if(LB.level||LB.sort==='ease')songs.forEach(easeFor);
+  const res=KLib.searchLocal(songs,{q:LB.q,shelfId:LB.shelfId,tuning:LB.tune?tk.get(LB.tune):null,level:LB.level,sort:LB.sort},shelves);
+  $('allCount').textContent=!songs.length?'':res.length===songs.length?plural(songs.length,'song'):res.length+' of '+songs.length;
+  $('libMore').hidden=res.length<=LB.limit;$('libMore').textContent='Show more ('+(res.length-LB.limit)+')';
+  if(!res.length){el.innerHTML='';el.removeAttribute('role');
+    const lib=LB.q?KLib.searchLocal(libSongs().map(x=>x.sg),{q:LB.q}):[];
+    let note;
+    if(lib.length)note=emptyNote(`Nothing in your library matches. The shared library has ${plural(lib.length,'match')}.`,{t:'Show them',fn:()=>libTab('shared')});
+    else if(LB.q)note=emptyNote('No songs match “'+LB.q+'”.');
+    else if(songs.length)note=emptyNote('No songs match these filters.',{t:'Clear filters',fn:()=>{Object.assign(LB,{shelfId:'',tune:'',level:''});renderAll()}});
+    else note=emptyNote('No songs yet. Save one from Play, or use Add song to read sheet music.');
+    el.appendChild(note);return}
+  listInto(el,res.slice(0,LB.limit).map(savedRow))}
+function renderShared(){const el=$('libList');if(!el)return;const all=libSongs(),by=new Map(all.map(x=>[x.sg,x]));
+  const res=KLib.searchLocal(all.map(x=>x.sg),{q:LB.q,sort:'ease'}).map(sg=>by.get(sg));
+  if(!res.length){el.innerHTML='';el.removeAttribute('role');el.appendChild(emptyNote('No melodies match “'+LB.q+'”.'));return}
+  listInto(el,res.map(builtinRow))}
+const renderLib=()=>{if(LB.tab==='shared')renderShared()};
+function renderSongs(){
+  if(!shelves||!$('libMine'))return;
+  if(LB.tab==='shared'){renderShared();return}
+  const none=!songs.length,first=none&&!LB.q;
+  $('libFirst').hidden=!first;if(first)listInto($('firstList'),firstPicks().map(builtinRow));
+  $('shelfRows').hidden=none;$('shelfNew').hidden=none;$('libMine').querySelector('.lib-all').hidden=first;
+  $('libMine').querySelector('.lib-filt').hidden=none;
+  if(!none)renderShelves();renderAll()}
+function libTab(t){LB.tab=t;menuClose();const mine=t==='mine';
+  [['tabMine',mine],['tabShared',!mine]].forEach(([id,on])=>{const b=$(id);b.setAttribute('aria-selected',on);b.tabIndex=on?0:-1});
+  $('libMine').hidden=!mine;$('libShared').hidden=mine;renderSongs()}
+$('tabMine').onclick=()=>libTab('mine');$('tabShared').onclick=()=>libTab('shared');
+document.querySelector('.lib-tabs').addEventListener('keydown',e=>{if(e.key!=='ArrowLeft'&&e.key!=='ArrowRight')return;e.preventDefault();const t=LB.tab==='mine'?'shared':'mine';libTab(t);$(t==='mine'?'tabMine':'tabShared').focus()});
+{let qT=0;$('libQ').addEventListener('input',()=>{clearTimeout(qT);qT=setTimeout(()=>{LB.q=$('libQ').value.trim();LB.limit=LIB_PAGE;renderSongs()},150)})}
+$('fShelf').onchange=()=>{LB.shelfId=$('fShelf').value;LB.limit=LIB_PAGE;renderAll()};
+$('fTune').onchange=()=>{LB.tune=$('fTune').value;LB.limit=LIB_PAGE;renderAll()};
+$('fLevel').onchange=()=>{LB.level=$('fLevel').value;LB.limit=LIB_PAGE;renderAll()};
+$('fSort').onchange=()=>{LB.sort=$('fSort').value;renderAll()};
+$('libMore').onclick=()=>{LB.limit+=LIB_PAGE;renderAll()};
+
+/* Hear: the first 48 notes, as Transport owner 'shelf' (the detail sheet's Hear button turns into stop) */
+function hearUI(on){icoText($('dtHear'),on?'stop':'play',on?'Stop':'Hear it')}
 function hearItem(it){if(!it||!it.n)return;const f=itemFit(it);const sh=f.ok?f.lo-Math.min(...it.n.map(x=>x[0])):0;const spb=60/Number((it.src&&it.src.tempo)||$('tempo').value||90);const sw=!!(it.src&&it.src.swing);
   Transport.start('shelf',T=>{T.onStop(()=>hearUI(false));hearUI(true);
     let b=0;it.n.slice(0,48).forEach(([p,d])=>{pluck(p+sh,0.05+(sw?swT(b):b)*spb,'sh');b+=d});
     T.timer(()=>T.end(),(0.05+(sw?swT(b):b)*spb)*1000+150)})}
-/* one tap on the centred book: open the song on the Play screen (#/play); a saved song with only chords opens in Chords */
-function openItem(it){it=it||shelfCur();if(!it||!it.src)return;SH.T=Math.round(SH.T);Transport.stop();
-  // openSaved is told to stay, so this tap adds exactly one history entry (Songs → Play or Chords) and Back returns to Songs
-  if(it.kind==='lib')openLib(it.src);else openSaved(it.src,{stay:true});
-  setView(openView(it.kind,it.src));
-  shelfKick()}
-/* detail sheet: grows out of the cover */
+/* open a song on the Play screen (#/play); a saved song with only chords opens in Chords */
+function openItem(it){if(!it||!it.src)return;Transport.stop();menuClose();
+  // openSaved is told to stay, so this adds exactly one history entry (Songs → Play or Chords) and Back returns to Songs
+  if(it.kind==='lib'){if(openLib(it.src)===false)return}else openSaved(it.src,{stay:true});
+  setView(openView(it.kind,it.src))}
+/* detail sheet: grows out of the row it was opened from */
 const BLOTS=[[150,330,0],[340,600,120],[250,120,220],[90,760,300],[400,250,360],[260,860,420],[230,470,180]];
-let dtItem=null,dtRaf=0;
-function coverRect(){const t=SH.tapes.find(t=>Math.abs(relV(t.v))<.5&&t.el.style.display!=='none');return t?t.cv.getBoundingClientRect():null}
+let dtItem=null,dtRaf=0,dtFrom=null;
+const fromRect=()=>dtFrom&&dtFrom.isConnected?dtFrom.getBoundingClientRect():null;
 const EASE='cubic-bezier(0.22,1,0.36,1)';
-/* the sheet grows out of the centred cover: its transform origin sits on the cover */
 function originOf(d,r){d.style.transformOrigin=r?`${r.left+r.width/2}px ${r.top+r.height/2+d.scrollTop}px`:'50% 40%'}
-function openDetail(){
-  const it=shelfCur();if(!it||!$('detail').hidden)return;dtItem=it;SH.T=Math.round(SH.T);
+function openDetail(it,from){
+  if(!it||!$('detail').hidden)return;dtItem=it;dtFrom=from||null;
   const f=itemFit(it);
   $('dtSub').textContent=it.by||'';$('dtTitle').textContent=it.title;
   const secs=[...new Set((it.n||[]).map(x=>x[2]).filter(Boolean))];
-  $('dtMeta').textContent=[plural(it.n?it.n.length:0,'note'),f.ok?`${nm(f.lo)}${oct(f.lo)}–${nm(f.hi)}${oct(f.hi)}`:null,f.ok?(f.folded?'simplified to fit':f.moves?plural(f.moves,'position change'):'one position')+' in '+tuningName(tuning):null,secs.length?plural(secs.length,'section'):null].filter(Boolean).join(' / ');
+  $('dtMeta').textContent=[plural(it.n?it.n.length:0,'note'),f.ok?`${nm(f.lo)}${oct(f.lo)}–${nm(f.hi)}${oct(f.hi)}`:null,f.ok?(f.folded?'simplified to fit':f.moves?plural(f.moves,'position change'):'one position')+' in '+tuningName(tuning):null,secs.length?plural(secs.length,'section'):null].filter(Boolean).join(' · ');
   $('dtSyn').textContent=it.desc||'';
   $('dtArt').innerHTML=`<svg width="474" height="900" viewBox="0 0 474 900">${coverArt(it,'dp_')}</svg>`;
   const g=$('dtBlots');g.innerHTML=BLOTS.map(([x,y])=>`<circle cx="${x}" cy="${y}" r="0" fill="#fff"/>`).join('');
   const d=$('detail');d.hidden=false;d.scrollTop=0;lockScroll();
-  const r=coverRect(),fast=RM.matches;
+  const r=fromRect(),fast=RM.matches;
   d.getAnimations().forEach(a=>a.cancel());
   originOf(d,r);
   d.animate(fast?[{opacity:0},{opacity:1}]:[{opacity:0,transform:'scale(.94)'},{opacity:1,transform:'none'}],{duration:fast?300:500,easing:EASE,fill:'both'});
@@ -5849,13 +5906,13 @@ function openDetail(){
   const cs=[...g.children],t0=performance.now()-(fast?5000:0);cancelAnimationFrame(dtRaf);
   const step=now=>{let more=false;cs.forEach((c,i)=>{const e=Math.max(0,Math.min(1,(now-t0-200-BLOTS[i][2])/1250));c.setAttribute('r',(720*(1-Math.pow(1-e,3))).toFixed(1));if(e<1)more=true});if(more&&!d.hidden)dtRaf=requestAnimationFrame(step)};
   dtRaf=requestAnimationFrame(step);
-  setTimeout(()=>$('dtClose').focus({preventScroll:true}),fast?0:500);shelfKick();
+  setTimeout(()=>$('dtClose').focus({preventScroll:true}),fast?0:500);
 }
 function closeDetail(after){
-  const d=$('detail');if(d.hidden)return;const r=coverRect();
+  const d=$('detail');if(d.hidden)return;const r=fromRect();
   originOf(d,r);
   const a=d.animate(RM.matches?[{opacity:1},{opacity:0}]:[{opacity:1,transform:'none'},{opacity:0,transform:'scale(.94)'}],{duration:after?1:RM.matches?300:500,easing:EASE,fill:'both'});
-  a.onfinish=()=>{d.hidden=true;d.getAnimations().forEach(x=>x.cancel());lockScroll();cancelAnimationFrame(dtRaf);if(after)after();else $('shArc').focus({preventScroll:true});shelfKick()};
+  a.onfinish=()=>{d.hidden=true;d.getAnimations().forEach(x=>x.cancel());lockScroll();cancelAnimationFrame(dtRaf);if(after)after();else{const b=dtFrom&&dtFrom.isConnected&&dtFrom.querySelector('.lr-m');if(b)b.focus({preventScroll:true})}};
 }
 /* leaving the Songs screen (a link, Back): the sheet goes at once, no animation, focus left to the router */
 function dropDetail(){const d=$('detail');if(d.hidden)return;d.getAnimations().forEach(x=>x.cancel());d.hidden=true;cancelAnimationFrame(dtRaf);lockScroll()}
@@ -7020,7 +7077,7 @@ function wrClosePops(){
 /* ---------- Write: open a song, save it ---------- */
 /* a saved song's key in wr.songId: its id, or its title for browser-only songs saved before songs had ids */
 const wrDocKey=sg=>sg.id||('t:'+String(sg.title||'').toLowerCase());
-const wrFindDoc=k=>k?songs.find(sg=>wrDocKey(sg)===k)||null:null;
+const wrFindDoc=k=>k?songs.find(sg=>wrDocKey(sg)===k)||(String(k).startsWith('t:')&&songs.find(sg=>'t:'+String(sg.title||'').toLowerCase()===k))||null:null;
 const wrByTitle=t=>t?songs.find(x=>String(x.title||'').toLowerCase()===t.toLowerCase())||null:null;
 /* a saved doc's notes: its mel, else read from its tab */
 function wrDocMel(doc){
@@ -7329,7 +7386,7 @@ function showScreen(r,mode,init){
     scrollTo(0,0);
   }
   showView(routeToView(r));ctxUpdate();
-  if(changed&&r==='songs'){shelfMeasure();shelfKick()}
+  if(changed){menuClose();const tog=$('ctxSaveTog');tog.hidden=r==='write';if(r==='write'){$('ctxSave').hidden=true;tog.setAttribute('aria-expanded','false')}}
   if(mode)openPlayMode();else closePlayMode();
 }
 function replaceRoute(h,kl){routeSeen=h;try{history.replaceState({kl},'',h)}catch(e){location.replace(h)}}
@@ -7374,14 +7431,13 @@ function refreshView(){
   else if(view==='tuner'){renderTuner();showOnNeck([1,2,3].map(s=>({s,off:0,f:'○'})),null,'Open strings')}
   else {renderSongs();showOnNeck([],null,'Neck')}
 }
-function refresh(){stopPlay();if(SH.n){shelfRulerTarget();const it=SH.items[SH.active];if(it){const y=$('capY');shelfCaptionY()}}renderTuning();$('chordSugg').innerHTML='';$('tabSugg').innerHTML='';if(holdStr&&view==='tuner')startTone(holdStr);refreshView();if(kb.on)renderKb();saveDraft()}
+function refresh(){stopPlay();renderTuning();$('chordSugg').innerHTML='';$('tabSugg').innerHTML='';if(holdStr&&view==='tuner')startTone(holdStr);refreshView();if(kb.on)renderKb();saveDraft()}
 
 const d=lsGet('komuz-draft');
 if(d&&d.tuning){chordPins=d.chordPins||{};songMel=d.mel||null;songScore=d.score||null;songTs=d.ts||null;songPickup=d.pickup||0;songOct=d.oct??null;chordMode=d.chordMode||'melody';tuning=normT(d.tuning);tabTuning=normT(d.tabTuning)||null;$('chordInput').value=d.chords??'Dm Em';$('tabInput').value=d.tab??EXAMPLE;if(d.title)$('songTitle').value=d.title}
 else{$('tabInput').value=EXAMPLE;tabTuning={1:52,2:45,3:50}}
 {const sm=lsGet('komuz-sound');if(sm==='simple'){soundMode='simple';$('sndKomuz').setAttribute('aria-pressed','false');$('sndSimple').setAttribute('aria-pressed','true')}}
-renderKeys();renderLib();renderTuning();renderNeck();refreshView();renderKb();initStore();
-shelfBuild();shelfRuler();
+renderKeys();renderTuning();renderNeck();refreshView();renderKb();initStore();
 addEventListener('hashchange',()=>onRoute(false));onRoute(true);
 /* ---------- Hum: hum a tune with a metronome, live pitch line (transcription after Stop: next step) ---------- */
 /* hum-pure:start — metronome, blink, count-in and calibration maths for the Hum window. No DOM, no audio.
