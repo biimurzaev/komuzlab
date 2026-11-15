@@ -167,7 +167,50 @@ test('merge: favourite objects deduped by song id', () => {
   assert.deepStrictEqual(m.favs.map(f => f.songId).sort(), ['s1', 's2', 's3']);
 });
 
+test('merge: extra shelves with no songs to move give no note; a second merge of the same data gives none', () => {
+  const local = { songs: [song('g1', 'One', [50])], shelves: shelvesOf(['Kuu', 'Pop', 'Empty'], [['g1'], [], []]), favs: [] };
+  const account = { songs: [song('a1', 'Four', [55])], shelves: shelvesOf(['My songs', 'Anime', 'Kuu'], [['a1'], [], []]).map(s => ({ ...s, id: 'A' + s.id })), favs: [] };
+  const m = L.merge(local, account);
+  assert.strictEqual(m.summary.note, '');
+  assert.deepStrictEqual(m.summary.moved, []);
+  const local2 = { songs: [song('g1', 'One', [50]), song('g2', 'Two', [52])], shelves: shelvesOf(['Kuu', 'Pop', 'Rock'], [['g1'], ['g2'], []]), favs: [] };
+  const acc2 = { songs: [song('a1', 'Four', [55])], shelves: shelvesOf(['My songs', 'Anime', 'Modern'], [['a1'], [], []]).map(s => ({ ...s, id: 'A' + s.id })), favs: [] };
+  const m1 = L.merge(local2, acc2);
+  assert.match(m1.summary.note, /Kuu/);
+  assert.match(m1.summary.note, /Pop/);
+  assert.doesNotMatch(m1.summary.note, /Rock/);
+  const m2 = L.merge(local2, m1);
+  assert.strictEqual(m2.summary.note, '');
+  assert.strictEqual(m2.songs.length, 3);
+});
+test('merge: favourites follow deduped song ids', () => {
+  const a = song('a1', 'Kara Jorgo', [50, 52], { updated: 5 });
+  const g = song('g9', 'Kara Jorgo', [50, 52], { updated: 3 });
+  const m = L.merge({ songs: [g], shelves: [], favs: ['g9', { songId: 'g9' }] }, { songs: [a], shelves: [], favs: ['a1'] });
+  assert.deepStrictEqual(m.favs, ['a1']);
+});
+test('merge: newer local content replacing an account song still dedupes a later local copy of it', () => {
+  const a = song('x', 'Old', [50], { updated: 1 });
+  const g1 = song('x', 'New', [52], { updated: 9 });
+  const g2 = song('g2', 'new', [52], { updated: 2 });
+  const m = L.merge({ songs: [g1, g2], shelves: shelvesOf(['My songs'], [['g2']]), favs: [] }, { songs: [a], shelves: [], favs: [] });
+  assert.strictEqual(m.songs.length, 1);
+  assert.deepStrictEqual(m.shelves[0].songIds, ['x']);
+});
+test('merge: titles that differ only by accents are the same song', () => {
+  const m = L.merge({ songs: [song('g', 'Frere Jacques', [50])], shelves: [], favs: [] }, { songs: [song('a', 'Frère Jacques', [50])], shelves: [], favs: [] });
+  assert.strictEqual(m.songs.length, 1);
+});
+
 /* ---------- searchLocal ---------- */
+test('searchLocal: a stored ease from another formula version is recomputed', () => {
+  const att = { ...byTitle('Attack'), id: 'att', ease: { score: 0.1, level: 'easy', version: 0 } };
+  const att2 = { ...byTitle('Attack'), id: 'att2', ease: 0.1, easeVersion: 0 };
+  assert.deepStrictEqual(ids(L.searchLocal([att, att2], { level: 'easy' }, [])), []);
+  assert.deepStrictEqual(ids(L.searchLocal([att, att2], { level: 'hard' }, [])).sort(), ['att', 'att2']);
+  const cur = { id: 'c', title: 'c', ease: { score: 0.1, version: L.EASE_VERSION } };
+  assert.deepStrictEqual(ids(L.searchLocal([cur], { level: 'easy' }, [])), ['c']);
+});
 const S = [
   { id: '1', title: 'Kara Jorgo', artist: 'Traditional', tuning: DAD, ease: 2, updated: 3 },
   { id: '2', title: 'Ode to Joy', by: 'Beethoven', tuning: { 1: 52, 2: 57, 3: 50 }, ease: 1, updated: 9 },
