@@ -248,3 +248,29 @@ test('komuzlab.html embeds core/library.js as <script id="klib"> after the other
   assert.ok(i > h && h > 0);
   assert.ok(html.includes('<script id="klib">\n' + src + '\n</script>'));
 });
+
+/* ---------- fold: Cyrillic to Latin, same rules as norm() in supabase/schema.sql ---------- */
+test('fold: Kyrgyz Cyrillic and accents fold to one Latin spelling', () => {
+  assert.strictEqual(L.fold('Кара Жорго'), 'kara jorgo');
+  assert.strictEqual(L.fold('Күү'), 'kuu');
+  assert.strictEqual(L.fold('Küü'), 'kuu');
+  assert.strictEqual(L.fold('Чоң Ырыс щёлк Юя Цэ ъь й'), 'chon yrys shyolk yuya tse  y');
+  const C = [{ id: 'c1', title: 'Кара Жорго' }, { id: 'c2', title: 'Күү' }, { id: 'l1', title: 'Kara Jorgo' }];
+  assert.deepStrictEqual(ids(L.searchLocal(C, { q: 'жорго', sort: 'az' }, [])).sort(), ['c1', 'l1']);
+  assert.deepStrictEqual(ids(L.searchLocal(C, { q: 'jorgo' }, [])).sort(), ['c1', 'l1']);
+  assert.deepStrictEqual(ids(L.searchLocal(C, { q: 'kuu' }, [])), ['c2']);
+  assert.strictEqual(L.songKey({ title: 'Кара Жорго', tab: '0 2' }), L.songKey({ title: 'kara jorgo', tab: '0 2' }));
+});
+test('fold matches norm() in supabase/schema.sql letter by letter', () => {
+  const sql = require('fs').readFileSync(require('path').join(__dirname, '..', '..', 'supabase', 'schema.sql'), 'utf8');
+  const fn = sql.slice(sql.indexOf('create or replace function public.norm'), sql.indexOf('prefix_tsquery'));
+  const tr = fn.match(/'([^'a-z]{20,})',\s*'([a-z]{20,})'\)/);
+  assert.ok(tr, 'translate(...) found in norm()');
+  const from = [...tr[1]], to = [...tr[2]];
+  for (let i = 0; i < from.length; i++) {
+    assert.strictEqual(to[i] || '', L.fold(from[i]), 'char ' + from[i] + ' at ' + i);
+  }
+  const reps = [...fn.matchAll(/'([^'\sa-z])', '([a-z]+)'\)/g)];
+  assert.strictEqual(reps.length, 14);
+  for (const [, c, out] of reps) assert.strictEqual(out, L.fold(c), 'replace ' + c);
+});

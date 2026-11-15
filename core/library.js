@@ -136,7 +136,14 @@ function setSongShelves(shelves, songId, shelfIds) {
 }
 
 /* ---------- merge (guest library into the account) ---------- */
-const fold = s => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
+/* fold: one spelling for search and dedupe. Kyrgyz/Russian Cyrillic is written in Latin letters first ("Кара Жорго"
+   -> "kara jorgo", "Күү" -> "kuu"), then accents go ("Küü" -> "kuu"). Same rules as norm() in supabase/schema.sql. */
+const CYR_MULTI = { 'ё': 'yo', 'ч': 'ch', 'ш': 'sh', 'щ': 'sh', 'ю': 'yu', 'я': 'ya', 'ц': 'ts' };
+const CYR_FROM = 'абвгдежзийклмнңоөпрстуүфхыэъь', CYR_TO = 'abvgdejziyklmnnooprstuufhye';
+const CYR_RE = new RegExp('[' + Object.keys(CYR_MULTI).join('') + CYR_FROM + ']', 'g');
+const fold = s => String(s || '').toLowerCase()
+  .replace(CYR_RE, c => CYR_MULTI[c] || CYR_TO[CYR_FROM.indexOf(c)] || '')
+  .normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
 function songKey(s) {
   const title = fold(s.title).trim();
   const mel = unpack(s.mel);
@@ -226,6 +233,6 @@ function searchLocal(songs, opts, shelves) {
 }
 
 const KLib = { MAX_SHELVES, EASE_VERSION, DEFAULT_TUNING, COMMON_TUNINGS, normTuning, sameTuning, levelOf, ease, strip,
-  newShelves, addShelf, renameShelf, moveShelf, deleteShelf, setSongShelves, merge, songKey, searchLocal };
+  newShelves, addShelf, renameShelf, moveShelf, deleteShelf, setSongShelves, merge, songKey, searchLocal, fold };
 if (typeof module !== 'undefined' && module.exports) module.exports = KLib; else root.KLib = KLib;
 })(typeof self !== 'undefined' ? self : this);
