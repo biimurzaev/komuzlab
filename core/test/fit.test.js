@@ -23,15 +23,55 @@ test('reaches 13 and 14 frets above the open string when needed, never more',()=
   const r14=K.fitMelody(mel([57,62,66,71]),t,{oct:0});assert.ok(r14.toks);
   const r15=K.fitMelody(mel([57,62,66,72]),t,{oct:0});assert.equal(r15.toks,null)});
 
-test('a tune wider than the tuning reaches still gets a tab with fold: only the out-of-reach notes move by octaves',()=>{
-  const m=mel([50,55,62,69,74,81,57]);
-  assert.equal(K.fitMelody(m,DAD).toks,null);
-  const r=K.fitMelody(m,DAD,{fold:true});
-  assert.ok(r.toks,'gets a tab');assert.ok(r.folded>=1&&r.folded<=2,'folded '+r.folded);
-  const s=sounding(r,DAD),want=m.map(x=>x[0][0]+12*r.oct);
-  assert.equal(s.length,want.length);
-  s.forEach((p,i)=>{assert.equal(((p-want[i])%12+12)%12,0,'same note name at '+i);});
-  assert.equal(s.filter((p,i)=>p!==want[i]).length,r.folded);
-});
-test('fold changes nothing when the tune fits',()=>{const m=mel([57,59,62,64]);
-  const a=K.fitMelody(m,DAD),b=K.fitMelody(m,DAD,{fold:true});assert.deepEqual(b.toks,a.toks);assert.ok(!b.folded)});
+
+test('fold is gone: a tune wider than the tuning gets no silent octave moves',()=>{
+  const m=mel([50,55,62,69,74,81,57]);const r=K.fitMelody(m,DAD,{fold:true});
+  assert.equal(r.toks,null);assert.equal(r.folded,undefined)});
+test('Auto keeps the written octave whenever it fits, even when a shift would be easier',()=>{
+  const m=mel([62,66,69,71,69,66,62,64,66,67,69]);
+  const r=K.fitMelody(m,DAD,{});assert.ok(r.toks);assert.equal(r.oct,0);
+  assert.deepEqual(sounding(r,DAD),m.map(x=>x[0][0]))});
+test('recommendations: every written-octave fit ranks before any octave shift',()=>{
+  // a tune that only the top of the neck plays as written, but that an octave lower sits in first position
+  const m=mel([59,62,66,71,69,66,64,71,73,71,69,66,64,62,59,61,62,66,71]);
+  const recs=K.recommendTunings(m,{cur:DAD});assert.ok(recs.length>=3);
+  assert.equal(recs[0].oct,0,'first pick plays it as written');
+  const firstShift=recs.findIndex(x=>x.oct!==0);
+  if(firstShift>=0)assert.ok(recs.slice(firstShift).every(x=>x.oct!==0),'no written-octave fit after a shift');
+  recs.filter(x=>x.oct===0).forEach(x=>assert.ok(K.fitMelody(m,x.t,{oct:0}).toks,'fits as written: '+JSON.stringify(x.t)))});
+test('recommendations: a high tune gets a string at Si (59), never above',()=>{
+  const m=mel([62,66,69,71,73,71,69,66,64,62]);
+  const recs=K.recommendTunings(m,{cur:DAD});assert.ok(recs.length);
+  recs.forEach(x=>assert.ok(Math.max(x.t[1],x.t[2],x.t[3])<=59,JSON.stringify(x.t)));
+  assert.equal(recs[0].oct,0);assert.equal(Math.max(recs[0].t[1],recs[0].t[2],recs[0].t[3]),59);
+  // outer strings above Si-flat only when nothing else works: the first pick keeps them at 58 or below
+  assert.ok(Math.max(recs[0].t[1],recs[0].t[3])<=58)});
+test('recommendations: ranking is fast enough for a 200-note song',()=>{
+  const ps=[];let p=57;for(let i=0;i<200;i++){p=50+((p-50+[2,-1,3,-2,1,-3][i%6])%22+22)%22;ps.push(p)}
+  const t0=Date.now();K.recommendTunings(mel(ps).map((x,i)=>[x[0],i%3?0.5:1,null,false]),{cur:DAD});assert.ok(Date.now()-t0<1500)});
+test('fingerCost matches finger',()=>{
+  const ps=[57,59,62,64,66,69,71,69,66,64,62,59,57,55,52,50,52,55,57];
+  [DAD,EAE,{1:55,2:59,3:50}].forEach(t=>{const a=K.finger(ps.map(m=>({ps:[m],d:1})),t);assert.ok(Math.abs(a.cost-K.fingerCost(ps,ps.map(()=>false),t))<1e-9)})});
+test('partial fit marks exactly the out-of-reach notes and keeps every duration',()=>{
+  const m=[[[57],1,null,false],[[59],0.5,null,false],[[74],1.5,null,false],[[62],1,null,false],[[76],2,null,false],[[60],0.25,null,false]];
+  assert.equal(K.fitMelody(m,DAD,{oct:0}).toks,null);
+  const r=K.fitMelody(m,DAD,{oct:0,partial:true});
+  assert.ok(r.toks);assert.equal(r.oct,0);
+  assert.deepEqual(r.missing.map(x=>x.i),[2,4]);assert.deepEqual(r.missing.map(x=>x.m),[74,76]);
+  const ev=r.toks.filter(k=>K.isNote(k)||k.miss);assert.equal(ev.length,m.length);
+  assert.deepEqual(ev.map(k=>k.d),m.map(x=>x[1]));
+  assert.deepEqual(ev.map(k=>k.miss?k.m:K.pitchOf(DAD,k,k.w)),m.map(x=>x[0][0]));
+  assert.equal(K.tokText(ev[2]),'','misses never reach tab text');
+  assert.ok(!K.parseTab(r.toks.map(K.tokText).join(' ')).errs.length)});
+test('partial fit changes nothing when the tune fits',()=>{const m=mel([57,59,62,64]);
+  const a=K.fitMelody(m,DAD),b=K.fitMelody(m,DAD,{partial:true});assert.deepEqual(b.toks,a.toks);assert.deepEqual(b.missing,[])});
+test('partial Auto takes the octave with the fewest misses and names their section',()=>{
+  const m=[[[50],1,'Verse',false],[[57],1,null,false],[[62],1,'Chorus',false],[[74],1,null,false],[[79],1,null,false]];
+  const r=K.fitMelody(m,DAD,{partial:true});assert.equal(r.oct,0);
+  assert.deepEqual(r.missing.map(x=>[x.i,x.sec]),[[3,'Chorus'],[4,'Chorus']])});
+test('secOct shifts only the sections with that label',()=>{
+  const m=[[[50],1,'Verse',false],[[57],1,null,false],[[74],1,'Chorus',false],[[76],1,null,false],[[55],1,'Verse',false],[[79],1,'Chorus',false]];
+  assert.deepEqual(K.shiftSections(m,{Chorus:-1}).map(x=>x[0][0]),[50,57,62,64,55,67]);
+  const r=K.fitMelody(m,DAD,{oct:0,secOct:{Chorus:-1}});assert.ok(r.toks,'fits once the chorus is an octave lower');
+  assert.deepEqual(sounding(r,DAD),[50,57,62,64,55,67]);
+  assert.deepEqual(K.fitMelody(m,DAD,{oct:0,partial:true}).missing.map(x=>x.i),[2,3,5])});

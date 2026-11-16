@@ -272,6 +272,7 @@ kbd{font-family:var(--mono);border:1px solid var(--line-strong);border-radius:va
 .tab-out .pos{background:var(--paper);border:1px solid var(--line);border-radius:var(--radius-md);padding:var(--space-25) var(--space-50);margin:0 var(--space-25);color:var(--muted)}
 .tab-out .sec{display:inline-block;color:var(--accent);border:1px solid var(--accent);border-radius:var(--radius-md);padding:0 var(--space-50);margin:0 var(--space-50)}
 .tab-out .slm{color:var(--accent)}
+#secOctRow .chip .x{color:var(--muted);margin-left:2px}
 .shapes{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:var(--space-75)}
 .shape{text-align:left;border:1px solid var(--line-strong);background:var(--surface);border-radius:var(--radius-xl);padding:var(--space-100);display:flex;flex-direction:column;gap:var(--space-25);min-width:0;transition:background-color var(--t-color) var(--ease),border-color var(--t-color) var(--ease),transform var(--t-color) var(--ease)}
 .shape:hover{background:var(--accent-soft)}
@@ -322,7 +323,10 @@ details.edit summary{cursor:pointer;list-style:none;display:flex;align-items:cen
 details.edit summary::-webkit-details-marker{display:none}
 details.edit summary::before{content:"";width:8px;height:8px;border-right:2px solid var(--muted);border-bottom:2px solid var(--muted);transform:rotate(-45deg);transition:transform var(--t-color) var(--ease)}
 details.edit[open] summary::before{transform:rotate(45deg)}
-#tabRec{border:1px solid var(--accent);background:var(--accent-soft);border-radius:var(--radius-xl);padding:var(--space-100);display:flex;flex-direction:column;gap:var(--space-75)}
+#tabRec,.miss-box{border:1px solid var(--line);background:var(--surface);border-radius:var(--radius-xl);padding:var(--space-100);display:flex;flex-direction:column;gap:var(--space-75)}
+.miss-box .msg{color:var(--ink)}
+.miss-box .sugg-row{background:var(--paper)}
+.tab-out .miss{display:inline-block;color:var(--danger);border:1px dashed var(--danger);border-radius:var(--radius-md);padding:0 var(--space-50);margin:0 var(--space-25);font-size:12px;line-height:16px;font-weight:600}
 #tabRec .msg{color:var(--ink)}
 #lineInfo{flex:1;text-align:center}
 #octVal{min-width:2.5em;text-align:center}
@@ -842,6 +846,12 @@ body.on-launch .topbar,body.on-launch .skip{display:none}
       <p class="sub" id="staffSub"></p>
       <p class="msg" id="fitNote" hidden></p>
     </div>
+    <div class="miss-box" id="missBox" hidden>
+      <p class="msg" id="missText"></p>
+      <div class="row" id="missOpts"></div>
+      <div class="lbl" id="missRecLbl" hidden>Tunings that fit</div>
+      <div class="sugg" id="missRecs"></div>
+    </div>
     <div class="player">
       <button class="btn" id="playTab" aria-label="Play"><svg class="ic" aria-hidden="true"><use href="#i-play"/></svg><span>Play</span></button>
       <label class="tempo"><span class="lbl">Tempo</span><input type="range" id="tempo" min="40" max="160" step="5" value="90"><span id="tempoVal" class="mono">90</span></label>
@@ -862,6 +872,7 @@ body.on-launch .topbar,body.on-launch .skip{display:none}
       <button class="chip" id="chMel" aria-pressed="true">Melody only</button>
       <button class="chip" id="chTog" aria-pressed="false">Play together</button></span>
     </div>
+    <div class="row" id="secOctRow" hidden><span class="lbl">Moved</span></div>
     <div class="row" id="secRow" hidden><span class="lbl">Sections</span></div>
     <div class="row" id="lineCtl" hidden>
       <button class="btn ghost small" id="prevLine" aria-label="Previous line"><svg class="ic" aria-hidden="true"><use href="#i-skip-back"/></svg><span>Previous</span></button>
@@ -1800,24 +1811,29 @@ function parseTab(txt){
   return {toks:out,errs};
 }
 function noteText(n){return n.f+SUP[n.s]}
-function tokText(t){if(t.sec!=null)return '{'+String(t.sec).replace(/[{}]/g,'')+'}';if(t.pos!=null)return '['+posTag(t.pos)+']';
+function tokText(t){if(t.miss)return '';if(t.sec!=null)return '{'+String(t.sec).replace(/[{}]/g,'')+'}';if(t.pos!=null)return '['+posTag(t.pos)+']';
   return [t,...(t.extra||[])].map(noteText).join('+')+durSuf(t.d)+(t.sl?'/':'')}
 /* sounding pitch of a fretted/open note in window w */
 const pitchOf=(t,n,w)=>t[n.s]+(n.f===0?0:w+n.f-1);
 
 /* ---------- fingering ----------
-   events: [{ps:[pitches], d, sl}], melody note = highest pitch. Returns {cost, toks|null}. */
+   events: [{ps:[pitches], d, sl}], melody note = highest pitch. Returns {cost, toks|null}.
+   opts.partial: a note no string reaches becomes a miss token {miss:true,m,d} (its time kept) instead of failing; miss = event indices.
+   opts.abort: give up (aborted) once every path costs at least this much. */
 function finger(events,t,opts){
-  opts=opts||{};const maxW=Math.min(MAXW,opts.maxW||MAXW),chords=!!opts.chords;
+  opts=opts||{};const maxW=Math.min(MAXW,opts.maxW||MAXW),chords=!!opts.chords,partial=!!opts.partial;
   const W=[];for(let w=1;w<=maxW;w++)W.push(w);
   const n=events.length;if(!n)return {cost:0,toks:[]};
   const INF=1e9;
   const mel=events.map(e=>Math.max(...e.ps));
   const opt=mel.map(m=>{const o=[];for(let s=1;s<=3;s++){const off=m-t[s];if(off===0)o.push({s,off:0});else if(off>=1&&off<=maxW+3)o.push({s,off})}return o});
-  if(opt.some(o=>!o.length))return {cost:INF,toks:null};
+  const miss=[];opt.forEach((o,i)=>{if(!o.length)miss.push(i)});
+  if(miss.length&&!partial)return {cost:INF,toks:null,miss};
+  const lim=opts.abort||INF;
   const high=w=>(w>5?0.8:0)+(w>7?1.5:0)+(w>9?3:0)+(w>10?3:0); // windows 10–11 only when nothing lower fits
   let prev=W.map(w=>({c:Math.abs(w-2)*0.15+(POSNAME[w]?0:0.4),bk:null}));const trail=[];
   for(let i=0;i<n;i++){
+    if(!opt[i].length){const cur=prev.map((p,wi)=>({c:p.c,bk:wi,op:null}));trail.push(cur);prev=cur;continue} // a miss: the hand stays where it was
     const cur=W.map(()=>({c:INF,bk:null,op:null}));
     W.forEach((w,wi)=>{opt[i].forEach(op=>{
       if(op.off>0&&(op.off<w||op.off>w+3))return;
@@ -1831,6 +1847,7 @@ function finger(events,t,opts){
         if(c<cur[wi].c)cur[wi]={c,bk:pwi,op};
       })})});
     trail.push(cur);prev=cur;
+    if(lim<INF){let mn=INF;for(const x of cur)if(x.c<mn)mn=x.c;if(mn>=lim)return {cost:INF,toks:null,miss,aborted:true}} // costs only grow: stop once past the bound
   }
   let bi=0;prev.forEach((p,i)=>{if(p.c<prev[bi].c)bi=i});
   if(prev[bi].c>=INF)return {cost:INF,toks:null};
@@ -1838,6 +1855,7 @@ function finger(events,t,opts){
   const toks=[];let shown=null;
   picks.forEach((p,i)=>{
     const e=events[i];
+    if(!p.op){if(e.sec)toks.push({sec:e.sec});toks.push({miss:true,m:mel[i],d:e.d});return}
     if(p.op.off>0&&p.w!==shown){toks.push({pos:p.w});shown=p.w}
     const tok={f:p.op.off===0?0:p.op.off-p.w+1,s:p.op.s,w:p.w,d:e.d,sl:!!e.sl};
     if(chords){const extra=chordExtras(e.ps,mel[i],t,p.w,tok);if(extra.length)tok.extra=extra}
@@ -1846,7 +1864,7 @@ function finger(events,t,opts){
   });
   // a section marker belongs before the position change of its first note
   for(let i=1;i<toks.length;i++)if(toks[i].sec!=null&&toks[i-1].pos!=null){const s=toks[i];toks[i]=toks[i-1];toks[i-1]=s}
-  return {cost:prev[bi].c,toks};
+  return {cost:prev[bi].c,toks,miss};
 }
 /* chord tones playable together with the melody note in window w: one per string, distinct fingers; string 3 last */
 function chordExtras(ps,m,t,w,tok){
@@ -1863,31 +1881,119 @@ function chordExtras(ps,m,t,w,tok){
 }
 
 /* ---------- whole-song fitting ----------
-   mel: [[pitches[], beats, sec|null, slide]]. Only the whole song moves, by octaves. Never folds single notes. */
+   mel: [[pitches[], beats, sec|null, slide]]. The whole song moves by octaves (opts.oct, or Auto: the written octave
+   whenever it fits, else the cheapest shift; opts.cheapest: the cheapest octave, for scoring difficulty), and a section by opts.secOct ({label: octaves}, every section with that
+   label). Never moves single notes. opts.partial: when nothing fits, still a tab: notes out of reach become miss
+   tokens ({miss:true,m,d}) listed in missing [{i, sec, m}]; Auto then takes the octave with the fewest misses. */
+const REACH=MAXW+3;
+const tops=mel=>mel.map(x=>Math.max(...x[0]));
+/* section label of every event (a label starts a section and holds until the next one) */
+function secsOf(mel){let cur=null;return mel.map(x=>{if(x[2])cur=x[2];return cur})}
+function shiftSections(mel,secOct){
+  if(!secOct||!Object.keys(secOct).some(k=>secOct[k]))return mel;
+  const secs=secsOf(mel);
+  return mel.map((x,i)=>{const k=secs[i]!=null?(secOct[secs[i]]|0):0;return k?[x[0].map(p=>p+12*k),x[1],x[2],x[3]]:x});
+}
+const reachable=(m,t)=>{for(let s=1;s<=3;s++){const off=m-t[s];if(off>=0&&off<=REACH)return true}return false};
 function fitMelody(mel,t,opts){
   opts=opts||{};const chords=opts.chordMode==='together';
+  const src=shiftSections(mel,opts.secOct),top=tops(src);
+  const evAt=k=>src.map(x=>({ps:x[0].map(p=>p+12*k),d:x[1],sec:x[2]||null,sl:!!x[3]}));
   const ks=opts.oct!=null?[opts.oct]:[0,-1,1,-2,2,-3,3];
   let best=null;
   for(const k of ks){
-    const ev=mel.map(x=>({ps:x[0].map(p=>p+12*k),d:x[1],sec:x[2]||null,sl:!!x[3]}));
-    const r=finger(ev,t,{chords});if(!r.toks)continue;
+    if(!top.every(m=>reachable(m+12*k,t)))continue;
+    const r=finger(evAt(k),t,{chords});if(!r.toks)continue;
+    if(opts.oct==null&&k===0&&!opts.cheapest){best={toks:r.toks,oct:0,cost:r.cost};break} // as written whenever it fits
     const sc=r.cost+Math.abs(k)*0.05;
     if(!best||sc<best.sc)best={sc,toks:r.toks,oct:k,cost:r.cost};
   }
-  if(!best&&opts.fold){
-    /* last resort (opts.fold): the tune is wider than this tuning reaches, so only the notes out of reach
-       move by octaves (low ones up, high ones down); the fewest moved notes win, then the cheapest fingering */
-    const lo=Math.min(t[1],t[2],t[3]),hi=Math.max(t[1],t[2],t[3])+MAXW+3;
-    for(const k of ks){let folded=0;
-      const ev=mel.map(x=>{let moved=false;const ps=x[0].map(p=>{let q=p+12*k;while(q<lo){q+=12;moved=true}while(q>hi){q-=12;moved=true}return q});
-        if(moved)folded++;return {ps,d:x[1],sec:x[2]||null,sl:!!x[3]}});
-      const r=finger(ev,t,{chords});if(!r.toks)continue;
-      const sc=folded*100+r.cost+Math.abs(k)*0.05;
-      if(!best||sc<best.sc)best={sc,toks:r.toks,oct:k,cost:r.cost,folded};
-    }
+  if(best)return opts.partial?{toks:best.toks,oct:best.oct,cost:best.cost,missing:[]}:{toks:best.toks,oct:best.oct,cost:best.cost};
+  const reason=opts.oct!=null?'octave':'range';
+  if(!opts.partial||!src.length)return {toks:null,oct:opts.oct!=null?opts.oct:null,cost:Infinity,reason};
+  let bk=ks[0],bn=Infinity;
+  for(const k of ks){const n=top.filter(m=>!reachable(m+12*k,t)).length;if(n<bn){bn=n;bk=k}}
+  const r=finger(evAt(bk),t,{chords,partial:true}),secs=secsOf(src);
+  return {toks:r.toks,oct:bk,cost:r.cost,reason,missing:r.miss.map(i=>({i,sec:secs[i],m:top[i]+12*bk}))};
+}
+
+/* ---------- tuning recommendations ----------
+   Every safe tuning (each string lo..hi, default 44..59 = La♭2..Si3) that plays the melody: first every tuning that
+   plays it at the written octave, then (only to fill the list) whole-song shifts, labelled by oct. Within a group:
+   least hand movement (the fitting cost: position changes, high windows, string 3), then outer strings above Si♭,
+   then a little for distance from opts.cur. Ranked on the first opts.slice notes (120); the winners' costs are
+   re-taken on the whole song. Returns [{t, oct, cost, score}] (opts.limit, 5); near-duplicates (1 half step apart)
+   are skipped. */
+const outerHigh=t=>(Math.max(t[1],t[3])>58?8*(Math.max(t[1],t[3])-58):0);
+const tdist=(a,b)=>a&&b?Math.abs(a[1]-b[1])+Math.abs(a[2]-b[2])+Math.abs(a[3]-b[3]):0;
+/* finger's cost alone (same steps, same ties), on plain arrays: melody tops, slide flags. For ranking many tunings. */
+const HIGHW=new Float64Array(MAXW+1),PENW=new Float64Array(MAXW+1);
+for(let w=1;w<=MAXW;w++){HIGHW[w]=(w>5?0.8:0)+(w>7?1.5:0)+(w>9?3:0)+(w>10?3:0);PENW[w]=POSNAME[w]?0:0.4}
+function fingerCost(top,sl,t,lim){
+  const n=top.length,INF=1e9;if(!n)return 0;lim=lim||INF;
+  let pc=new Float64Array(MAXW+1),ps=new Int8Array(MAXW+1),cc=new Float64Array(MAXW+1),cs=new Int8Array(MAXW+1);
+  for(let w=1;w<=MAXW;w++)pc[w]=Math.abs(w-2)*0.15+PENW[w];
+  for(let i=0;i<n;i++){
+    const m=top[i],psl=i>0&&sl[i-1];let any=false,mn=INF;
+    for(let w=1;w<=MAXW;w++){let best=INF,bs=0;
+      for(let s=1;s<=3;s++){const off=m-t[s];if(off<0||off>REACH)continue;if(off>0&&(off<w||off>w+3))continue;
+        for(let pw=1;pw<=MAXW;pw++){let c=pc[pw];if(c>=INF)continue;
+          if(off===0){if(pw!==w)continue}else if(pw!==w)c+=2+Math.abs(pw-w)*0.6+PENW[w];
+          if(i>0){const pop=ps[pw];if(pop&&pop!==s)c+=psl?2.5:0.25;if(psl&&off===0)c+=1.5}
+          if(s===3)c+=off===0?S3_COST*0.4:S3_COST;
+          if(off>0){c+=HIGHW[w];if(off-w+1===4)c+=0.1}
+          if(c<best){best=c;bs=s}}}
+      cc[w]=best;cs[w]=bs;if(best<mn)mn=best}
+    if(mn>=INF)return INF;
+    if(mn>=lim)return -1; // past the bound: costs only grow
+    let x=pc;pc=cc;cc=x;const y=ps;ps=cs;cs=y;
   }
-  if(!best)return {toks:null,oct:opts.oct!=null?opts.oct:null,cost:Infinity,reason:opts.oct!=null?'octave':'range'};
-  return best.folded?{toks:best.toks,oct:best.oct,cost:best.cost,folded:best.folded}:{toks:best.toks,oct:best.oct,cost:best.cost};
+  let b=INF;for(let w=1;w<=MAXW;w++)if(pc[w]<b)b=pc[w];return b;
+}
+const recCache=new Map(); // melody key -> Map('a,b,c|oct' -> cost on the slice)
+function recommendTunings(mel,opts){
+  opts=opts||{};const lo=opts.lo!=null?opts.lo:44,hi=opts.hi!=null?opts.hi:59,limit=opts.limit||5,N=opts.slice||120,cur=opts.cur||null;
+  const src=shiftSections(mel,opts.secOct);if(!src.length)return [];
+  const top=tops(src),mn=Math.min(...top),mx=Math.max(...top);
+  const sl=src.length>N?src.slice(0,N):src,stop=tops(sl),ssl=sl.map(x=>!!x[3]);
+  const key=stop.join(',')+'|'+ssl.map(x=>x?1:0).join('');
+  let memo=recCache.get(key);if(!memo){memo=new Map();recCache.set(key,memo);if(recCache.size>8)recCache.delete(recCache.keys().next().value)}
+  const rk='res|'+(sl===src?'':top.join(','))+'|'+lo+'|'+hi+'|'+limit+'|'+(cur?cur[1]+','+cur[2]+','+cur[3]:'');
+  if(memo.has(rk))return memo.get(rk).map(x=>({...x,t:{...x.t}}));
+  const out=[];
+  for(const k of [0,-1,1,-2,2]){
+    const L=mn+12*k,H=mx+12*k,cands=[];
+    for(let a=lo;a<=hi;a++)for(let b=lo;b<=hi;b++)for(let c=lo;c<=hi;c++){
+      if(L<Math.min(a,b,c)||H>Math.max(a,b,c)+REACH)continue; // range: lowest note on an open string or above, highest within reach
+      const t={1:a,2:b,3:c};cands.push({t,extra:outerHigh(t)+(cur?0.05*tdist(t,cur):0),mk:a+','+b+','+c+'|'+k})}
+    if(!cands.length)continue;
+    cands.sort((x,y)=>x.extra-y.extra); // cheap order first, so the bound prunes most of the rest
+    const kt=stop.map(m=>m+12*k),keep=[],room=Math.max(limit*6,24);let bound=Infinity;
+    for(const c of cands){
+      if(c.extra>=bound)continue;
+      let cost=memo.get(c.mk);
+      if(cost==null){cost=fingerCost(kt,ssl,c.t,bound<Infinity?bound-c.extra:0);
+        if(cost<0)continue; // pruned: not stored, a looser bound later may still need it
+        if(cost>=1e9)cost=Infinity;memo.set(c.mk,cost)}
+      if(cost===Infinity)continue;
+      const score=cost+c.extra;if(score>=bound)continue;
+      keep.push({t:c.t,cost,score});
+      if(keep.length>=room*2){keep.sort((x,y)=>x.score-y.score);keep.length=room;bound=keep[room-1].score}
+    }
+    keep.sort((x,y)=>x.score-y.score);
+    const ev=kt.map((m,i)=>({ps:[m],d:sl[i][1],sl:ssl[i]}));
+    for(const x of keep){if(out.length>=limit)break;
+      if(out.some(p=>tdist(p.t,x.t)<2))continue;
+      const r=finger(ev,x.t);if(!r.toks)continue;
+      const used=[1,2,3].filter(s=>r.toks.some(q=>q.s===s));
+      if(out.some(p=>p.oct===k&&used.every(s=>p.t[s]===x.t[s])))continue; // same fingering: differs only on a string it never uses
+      let cost=x.cost;
+      if(sl!==src){const full=fingerCost(top.map(m=>m+12*k),src.map(e=>!!e[3]),x.t);if(full>=1e9)continue;cost=full}
+      out.push({t:x.t,oct:k,cost,score:x.score})}
+    if(out.length>=limit)break;
+  }
+  memo.set(rk,out.map(x=>({...x,t:{...x.t}})));
+  return out;
 }
 /* a tab (older songs) -> mel, keeping every note as it sounds */
 function melFromTab(tab,t){
@@ -1897,7 +2003,8 @@ function melFromTab(tab,t){
     out.push([ps,k.d,sec,!!k.sl]);sec=null}
   return out;
 }
-const KCore={POSNAME,NAMEPOS,MAXW,NECK_DOTS,onDot,S3_COST,posTag,isNote,durSuf,sufDur,parseTab,tokText,pitchOf,finger,fitMelody,melFromTab};
+const KCore={POSNAME,NAMEPOS,MAXW,NECK_DOTS,onDot,S3_COST,posTag,isNote,durSuf,sufDur,parseTab,tokText,pitchOf,finger,fitMelody,melFromTab,
+  secsOf,shiftSections,recommendTunings,fingerCost,outerHigh};
 if(typeof module!=='undefined'&&module.exports)module.exports=KCore;else root.KCore=KCore;
 })(typeof self!=='undefined'?self:this);
 
@@ -3170,8 +3277,9 @@ function levelOf(score) { return score < EASY_BELOW ? 'easy' : score < MEDIUM_BE
 function songToks(song, t, K) {
   const mel = unpack(song.mel);
   if (mel.length) {
-    let r = K.fitMelody(mel, t, { oct: song.oct != null ? song.oct : undefined, chordMode: song.chordMode });
-    if (!r.toks && song.oct != null) r = K.fitMelody(mel, t, { chordMode: song.chordMode });
+    // difficulty: the octave that plays easiest (Play itself keeps the written octave when it fits)
+    let r = K.fitMelody(mel, t, { oct: song.oct != null ? song.oct : undefined, chordMode: song.chordMode, secOct: song.secOct, cheapest: true });
+    if (!r.toks && song.oct != null) r = K.fitMelody(mel, t, { chordMode: song.chordMode, secOct: song.secOct, cheapest: true });
     return r.toks ? { toks: r.toks, t } : null;
   }
   if (song.tab) {
@@ -5136,6 +5244,7 @@ function durSuf(d){return KCore.durSuf(d)} function sufDur(s){return KCore.sufDu
 function qDur(b){const ok=[0.25,0.375,0.5,0.75];if(b<0.875){return ok.reduce((a,x)=>Math.abs(x-b)<Math.abs(a-b)?x:a)}return Math.max(1,Math.round(b*4)/4)}
 const escH=x=>String(x).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 function tokHTML(t){
+  if(t.miss)return `<span class="miss" title="Out of reach in this tuning">${so(t.m)}${oct(t.m)}</span>`;
   if(t.sec!=null)return `<span class="sec">${escH(t.sec)}</span>`;
   if(t.pos!=null)return `<span class="pos">[${posTag(t.pos)}]</span>`;
   return `${[t,...(t.extra||[])].map(n=>n.f+'<sup>'+n.s+'</sup>').join('+')}${durSuf(t.d)}${t.sl?'<b class="slm">/</b>':''}`;
@@ -5308,9 +5417,10 @@ function renderKeys(){
   const del=document.createElement('button');del.textContent='⌫';del.setAttribute('aria-label','Delete last');del.onclick=()=>{const ta=$('tabInput');ta.value=ta.value.trimEnd().replace(/\S+$/,'').trimEnd();onTabInput()};fk.appendChild(del);fk.appendChild(lk);fk.appendChild(sk);
 }
 function insertTok(t){const ta=$('tabInput');ta.value=(ta.value.trimEnd()+' '+t).trim();onTabInput()}
-function onTabInput(){songMel=null;songScore=null;songTs=null;songPickup=0;songOct=null;lastGood=null;lastGoodKey='';curOct=0;$('fitNote').hidden=true;if(!tabTuning)tabTuning={...tuning};renderTabs();saveDraft()}
+function onTabInput(){songMel=null;songScore=null;songTs=null;songPickup=0;songOct=null;songSecOct={};lastGood=null;lastGoodKey='';curOct=0;$('fitNote').hidden=true;if(!tabTuning)tabTuning={...tuning};renderTabs();saveDraft()}
 let convToks=null;
 let songMel=null,songOct=null,chordMode='melody',lastGood=null,lastGoodKey='',curOct=0,shownAsWritten=true,octMiss=false;
+let songSecOct={}; // {section label: octaves}: a section moved by the player, saved with the song (secOct)
 function renderOctRow(mel){const o=songOct??curOct;$('octVal').textContent=(o>0?'+':'')+o;$('octAuto').setAttribute('aria-pressed',songOct==null);
   const has=!!mel&&mel.some(x=>x[0].length>1);$('chordCtl').hidden=!has;$('chMel').setAttribute('aria-pressed',chordMode!=='together');$('chTog').setAttribute('aria-pressed',chordMode==='together')}
 function ensureMel(){if(!songMel)songMel=KCore.melFromTab($('tabInput').value,tabTuning||tuning)}
@@ -5319,19 +5429,53 @@ $('octUp').onclick=()=>{ensureMel();songOct=(songOct??curOct)+1;renderTabs();sav
 $('octAuto').onclick=()=>{ensureMel();songOct=null;renderTabs();saveDraft()};
 $('chMel').onclick=()=>{ensureMel();chordMode='melody';renderTabs();saveDraft()};
 $('chTog').onclick=()=>{ensureMel();chordMode='together';renderTabs();saveDraft()};
-let tabRecKey='';
-function tabRecFor(P){
-  const k=tuningKey(tuning)+'|'+P.map(p=>p.m).join(',');if(k===tabRecKey&&!$('tabRec').hidden)return;tabRecKey=k;
-  const sg={title:$('songTitle').value.trim()||'This tune',n:P.map(p=>[p.m,p.d])};
-  const recs=recommendFor(sg,{}).filter(x=>tuningKey(x.t)!==tuningKey(tuning));const box=$('tabRec');
+let tabRecTun=''; // the tuning the panel above the tab was filled for
+const octWords=k=>(Math.abs(k)>1?'two octaves ':'an octave ')+(k<0?'lower':'higher');
+/* rows of recommended tunings: Do Re Mi names, whether every note plays as written, hand movement, retuning */
+function recRows(el,recs,onPick){el.innerHTML='';
+  recs.forEach((x,i)=>{const r=document.createElement('div');r.className='sugg-row';const d=dist(x.t,tuning),mv=moves(x.f.r);
+    r.innerHTML=`<div class="nm">${tuningName(x.t)}<div class="meta">${x.oct?'plays it '+octWords(x.oct)+' than written':'plays every note as written'} · ${mv?plural(mv,'position change'):'one position'} · ${d?plural(d,'half step')+' of retuning':'your tuning'}</div></div>`;
+    const b=document.createElement('button');b.className='btn small'+(i?' ghost':'');b.textContent='Switch';b.onclick=()=>onPick(x.t);r.appendChild(b);el.appendChild(r)});
+}
+const switchTo=t=>{tuning={...t};$('tabRec').hidden=true;refresh();strum([tuning[3],tuning[2],tuning[1]])};
+/* the current tuning plays this tune only a whole octave away: say so and offer tunings that keep it as written */
+function tabRecFor(mel,oct){
+  const recs=recommendFor({mel},{chordMode,secOct:songSecOct}).filter(x=>tuningKey(x.t)!==tuningKey(tuning));const box=$('tabRec');
+  tabRecTun=tuningKey(tuning);
   if(!recs.length){box.hidden=true;return}
-  $('tabRecText').innerHTML=`<b>${escH(sg.title)}</b> doesn't fit ${tuningFull(tuning)} as written. These tunings play every note as written:`;
-  const el=$('tabRecOpts');el.innerHTML='';
-  recs.forEach(x=>{const r=document.createElement('div');r.className='sugg-row';r.style.background='var(--surface)';const d=dist(x.t,tuning);const mv=moves(x.f.r);
-    r.innerHTML=`<div class="nm">${tuningName(x.t)}<div class="meta">${mv?plural(mv,'position change'):'one position'} · ${plural(d,'half step')} of retuning</div></div>`;
-    const b=document.createElement('button');b.className='btn small';b.textContent='Switch';
-    b.onclick=()=>{tuning={...x.t};box.hidden=true;refresh();strum([tuning[3],tuning[2],tuning[1]])};r.appendChild(b);el.appendChild(r)});
+  $('tabRecText').innerHTML=`<b>${escH($('songTitle').value.trim()||'This tune')}</b> doesn't fit ${tuningName(tuning)} as written, so it is played ${octWords(oct)}. Tunings that fit:`;
+  recRows($('tabRecOpts'),recs,switchTo);box.hidden=false;
+}
+/* notes out of reach in this tuning: how many and where, the section moves that help, and tunings that fit */
+function renderMissBox(mel,fit){
+  const box=$('missBox'),miss=fit.missing||[];
+  if(!miss.length){box.hidden=true;return}
+  const n=miss.length,tn=tuningName(tuning),secs=[...new Set(miss.map(x=>x.sec))],named=secs.filter(x=>x!=null),are=n===1?'is':'are';
+  let txt=secs.length===1&&secs[0]!=null?`${plural(n,'note')} in ${secs[0]} ${are} out of reach in ${tn}.`
+    :`${plural(n,'note')} ${are} out of reach in ${tn}${named.length?': '+secs.map(x=>miss.filter(y=>y.sec===x).length+' in '+(x==null?'the opening':x)).join(', '):''}.`;
+  $('missText').textContent=txt+' They show in red and play at their written pitch.';
+  const opts=$('missOpts');opts.innerHTML='';
+  const fewer=(o)=>{try{const r=KCore.fitMelody(mel,tuning,{chordMode,partial:true,...o});return r.toks&&r.missing.length<n}catch(e){return false}};
+  named.forEach(sec=>[-1,1].forEach(d=>{const so2={...songSecOct,[sec]:(songSecOct[sec]|0)+d};if(!so2[sec])delete so2[sec];
+    if(Math.abs(so2[sec]|0)>2||!fewer({oct:fit.oct,secOct:so2}))return;
+    const b=document.createElement('button');b.className='btn ghost small';b.textContent=sec+' an octave '+(d<0?'lower':'higher');
+    b.onclick=()=>{ensureMel();if(songOct==null)songOct=fit.oct;songSecOct=so2;renderTabs();saveDraft()};opts.appendChild(b)}));
+  if(!named.length||secs.includes(null))[-1,1].forEach(d=>{const k=fit.oct+d;if(Math.abs(k)>3||!fewer({oct:k,secOct:songSecOct}))return;
+    const b=document.createElement('button');b.className='btn ghost small';b.textContent='Whole tune an octave '+(d<0?'lower':'higher');
+    b.onclick=()=>{ensureMel();songOct=k;renderTabs();saveDraft()};opts.appendChild(b)});
+  opts.hidden=!opts.children.length;
+  const recs=recommendFor({mel},{chordMode,secOct:songSecOct}).filter(x=>tuningKey(x.t)!==tuningKey(tuning));
+  $('missRecLbl').hidden=!recs.length;recRows($('missRecs'),recs,switchTo);
   box.hidden=false;
+}
+/* chips for the sections moved by an octave; × puts a section back */
+function renderSecOctRow(){
+  const row=$('secOctRow');row.querySelectorAll('button').forEach(b=>b.remove());
+  const ks=Object.keys(songSecOct).filter(k=>songSecOct[k]);row.hidden=!ks.length;
+  ks.forEach(k=>{const v=songSecOct[k],b=document.createElement('button');b.className='chip';
+    b.innerHTML=`${escH(k)} ${v<0?'−':'+'}${Math.abs(v)} octave${Math.abs(v)>1?'s':''}<span class="x" aria-hidden="true">×</span>`;
+    b.setAttribute('aria-label',k+' moved '+octWords(v)+'. Put it back');
+    b.onclick=()=>{const o={...songSecOct};delete o[k];songSecOct=o;renderTabs();saveDraft()};row.appendChild(b)});
 }
 function renderTabs(){
   if(!tabTuning)tabTuning={...tuning};
@@ -5340,39 +5484,35 @@ function renderTabs(){
   const msg=$('tabMsg');msg.className=errs.length?'msg err':'msg';msg.textContent=errs.join(' · ');
   const P=tabPitches(toks,tabTuning);
   const mel=songMel||KCore.melFromTab($('tabInput').value,tabTuning);
-  const asWritten=!songMel&&songOct==null&&tuningKey(tabTuning)===tuningKey(tuning);shownAsWritten=asWritten;
-  let fit=asWritten?{toks,oct:0}:KCore.fitMelody(mel,tuning,{oct:songOct,chordMode});let adj=null;
-  if(!fit.toks&&fit.reason==='range')fit=KCore.fitMelody(mel,tuning,{chordMode,fold:true}); // wider than this tuning reaches: move only the notes out of reach
-  octMiss=!fit.toks&&fit.reason==='octave';
-  if(octMiss&&lastGood&&lastGoodKey===tuningKey(tuning)){adj={kind:'octave'};fit={toks:lastGood,oct:curOct}}
-  else if(octMiss){adj={kind:'octave0'}}
-  else if(fit.toks&&!asWritten){lastGood=fit.toks;lastGoodKey=tuningKey(tuning);curOct=fit.oct}
-  if(fit.toks&&fit.folded)adj={kind:'fold',n:fit.folded,sh:12*fit.oct};
-  else if(fit.toks&&fit.oct&&!adj)adj={kind:'oct',sh:12*fit.oct};
-  if(!fit.toks&&!adj)adj={kind:fit.reason||'range'};
-  renderOctRow(mel);
-  const r0={toks:fit.toks,cost:fit.cost||0};
-  const r={...r0};
+  const moved=Object.keys(songSecOct).some(k=>songSecOct[k]);
+  const asWritten=!songMel&&songOct==null&&!moved&&tuningKey(tabTuning)===tuningKey(tuning);shownAsWritten=asWritten;
+  // never refused: notes out of reach stay in the tab as red miss tokens (played at their written pitch)
+  const fit=asWritten?{toks,oct:0,missing:[]}:(mel.length?KCore.fitMelody(mel,tuning,{oct:songOct,chordMode,secOct:songSecOct,partial:true}):{toks:null,oct:0,missing:[]});
+  const missing=fit.missing||[];octMiss=false;
+  if(fit.toks&&!asWritten){curOct=fit.oct;if(!missing.length){lastGood=fit.toks;lastGoodKey=tuningKey(tuning)}}
+  renderOctRow(mel);renderSecOctRow();
+  const r={toks:fit.toks,cost:fit.cost||0};
   $('convLbl').textContent='Best fingering in '+tuningName(tuning);
   const same=asWritten;
-  $('staffSub').textContent=same?'Your fingering, in '+tuningName(tuning)+'.':'Re-fingered for '+tuningFull(tuning)+' (written for '+tuningFull(tabTuning)+').'+(adj?'':' It sounds the same.');
+  $('staffSub').textContent=same?'Your fingering, in '+tuningName(tuning)+'.':'Re-fingered for '+tuningFull(tuning)+' (written for '+tuningFull(tabTuning)+').'+(fit.oct||moved||missing.length?'':' It sounds the same.');
   const fitN=$('fitNote');
-  const melP=mel.map(x=>({m:Math.max(...x[0]),d:x[1]}));
-  if(adj){fitN.hidden=false;fitN.textContent=adj.kind==='fold'?`This tune is wider than ${tuningName(tuning)} reaches, so ${adj.n} ${adj.n===1?'note moves':'notes move'} an octave${adj.sh?` and the rest is played ${Math.abs(adj.sh)>12?'two octaves':'an octave'} ${adj.sh<0?'lower':'higher'}`:''}. A tuning above keeps every note.`:adj.kind==='oct'?`The whole tune is played ${Math.abs(adj.sh)>12?'two octaves':'an octave'} ${adj.sh<0?'lower':'higher'} than written. Every note keeps its place in the melody.`:adj.kind==='octave'?'It doesn\'t fit at this octave, so the last octave that fit is shown.':adj.kind==='octave0'?'It doesn\'t fit at this octave. Press Auto, or try the other direction.':'It doesn\'t fit in positions 0.5–5 at any octave in this tuning.';if(adj.kind!=='oct')tabRecFor(melP)}
-  else if(!same){fitN.hidden=true;$('tabRec').hidden=true}
+  fitN.hidden=!fit.oct;
+  if(fit.oct)fitN.textContent=`The whole tune is played ${octWords(fit.oct)} than written${songOct==null&&!missing.length?', because it doesn\'t fit '+tuningName(tuning)+' as written':''}. Every note keeps its place in the melody.`;
+  if(!same)renderMissBox(mel,fit);else $('missBox').hidden=true;
+  if(!same&&!missing.length&&fit.oct&&songOct==null)tabRecFor(mel,fit.oct);
+  else if(missing.length||tabRecTun!==tuningKey(tuning))$('tabRec').hidden=true;
   if(!player.on)stopPlay();
-  if(!P.length){$('tabConverted').innerHTML='<span class="msg">Write some notes above to see them here.</span>';convToks=null;staffNotes=[];renderStaff();showOnNeck([],null,'Neck');return}
-  if(!r.toks){$('tabConverted').innerHTML='<span class="msg err">Doesn\'t fit in positions 0.5–5 at any octave in this tuning.</span>';convToks=null;staffNotes=same?buildStaffNotes(toks,true):[];renderStaff();if(!same){$('staff').innerHTML='<p class="msg err">This tune doesn\'t fit '+tuningFull(tuning)+' in positions 0.5–5 at any octave. Pick one of the tunings above.</p>';tabRecFor(melP)}return}
+  if(!r.toks||!r.toks.some(t=>isNote(t)||t.miss)){$('tabConverted').innerHTML='<span class="msg">Write some notes above to see them here.</span>';convToks=null;staffNotes=[];renderStaff();showOnNeck([],null,'Neck');return}
   convToks=r.toks;
   staffNotes=buildStaffNotes(toks,same);renderStaff();
   $('staffTitle').textContent=($('songTitle').value.trim()||'Read and play');
-  const ws=r.toks.filter(t=>t.pos!=null).length;
+  const ws=r.toks.filter(t=>t.pos!=null).length,nn=r.toks.filter(t=>isNote(t)||t.miss).length;
   renderSheetIfShown();
-  $('tabConverted').innerHTML=r.toks.map(tokHTML).join(' ')+`<div class="msg">${ws<=1?'Stays in one position':ws-1+' position change'+(ws>2?'s':'')} · ${P.length} notes</div>`;
+  $('tabConverted').innerHTML=r.toks.map(tokHTML).join(' ')+`<div class="msg">${ws<=1?'Stays in one position':ws-1+' position change'+(ws>2?'s':'')} · ${nn} notes${missing.length?' · '+missing.length+' out of reach':''}</div>`;
   const notes=r.toks.filter(isNote);
   const marks=[];notes.forEach(n=>{const off=n.f===0?0:n.w+n.f-1;if(!marks.some(m=>m.s===n.s&&m.off===off))marks.push({s:n.s,off,f:n.f||'○'})});
   const firstW=(r.toks.find(t=>t.pos!=null)||{}).pos??null;
-  showOnNeck(marks,firstW,'All notes in this tab');
+  showOnNeck(marks,firstW,missing.length?'The notes in reach in this tab':'All notes in this tab');
 }
 function renderSheetIfShown(){if(!$('sheetView').hidden)drawSheet()}
 /* ---------- sheet music out: ABC for the screen, MusicXML for other apps ---------- */
@@ -5393,7 +5533,7 @@ function toABC(notes,title,tempo,fing){
     const letter=o>=5?L.toLowerCase()+"'".repeat(o-5):L+','.repeat(Math.max(0,4-o));
     parts.forEach((p,j)=>{
       let pre='';
-      if(j===0){if(n.sec)pre+=`"^${n.sec.replace(/"/g,"'")}"`;if(fing)pre+=`"_${n.f}${SUP[n.s]}"`;const pv=notes[i-1];if(pv&&pv.sl&&pv.s===n.s)pre+='!slide!'}
+      if(j===0){if(n.sec)pre+=`"^${n.sec.replace(/"/g,"'")}"`;if(fing&&!n.miss)pre+=`"_${n.f}${SUP[n.s]}"`;const pv=notes[i-1];if(pv&&pv.sl&&pv.s===n.s)pre+='!slide!'}
       const key=letter;const cur=acc[key]??0;let ac_='';if(a!==cur){ac_=a===-1?'_':'=';acc[key]=a}
       body+=pre+ac_+letter+(p.u===1?'':p.u)+(j<parts.length-1?'-':'');
       if(p.bar){bars++;acc={};body+=bars%4===0?' |\n':' | '}else body+=' ';
@@ -5417,7 +5557,7 @@ function toMusicXML(notes,title,tempo){
       if(tieE)nots+='<tied type="stop"/>';if(tieS)nots+='<tied type="start"/>';
       if(j===0&&slideIn)nots+='<slide type="stop" number="1"/>';
       if(j===parts.length-1&&slideOut)nots+='<slide type="start" number="1" line-type="solid"/>';
-      if(j===0)nots+=`<technical><string>${n.s}</string><fingering>${n.f}</fingering></technical>`;
+      if(j===0&&!n.miss)nots+=`<technical><string>${n.s}</string><fingering>${n.f}</fingering></technical>`;
       cur+=`<note><pitch><step>${FL[pc]}</step>${FA[pc]?'<alter>-1</alter>':''}<octave>${o}</octave></pitch><duration>${p.u}</duration>${tieE?'<tie type="stop"/>':''}${tieS?'<tie type="start"/>':''}<voice>1</voice><type>${ty}</type>${dot?'<dot/>':''}${FA[pc]?'<accidental>flat</accidental>':''}${nots?'<notations>'+nots+'</notations>':''}</note>`;
       if(p.bar){meas.push(cur+'</measure>');mno++;open()}
     });
@@ -5453,9 +5593,11 @@ $('dlXml').onclick=async()=>{if(!staffNotes.length)return;const m=$('dlMsg');m.c
 let staffNotes=[]; // {s,f,w,d,off,m,row}
 let staffRows=[];
 function buildStaffNotes(userToks,useUser){
-  const src=useUser?userToks:convToks;staffToks=src||null;if(!src)return [];
+  const src=useUser?userToks:convToks;staffToks=src?src.map(t=>t.miss?{f:0,s:2,w:1,d:t.d||1,miss:true}:t):null;if(!src)return [];
   const out=[];let lastW=null,sec=null;
-  src.forEach(t=>{if(t.sec!=null){sec=t.sec;return}if(!isNote(t))return;const off=t.f===0?0:t.w+t.f-1;
+  src.forEach(t=>{if(t.sec!=null){sec=t.sec;return}
+    if(t.miss){out.push({miss:true,s:0,f:null,w:lastW,d:t.d||1,off:null,m:t.m,showPos:false,sl:false,sec,ex:[]});sec=null;return}
+    if(!isNote(t))return;const off=t.f===0?0:t.w+t.f-1;
     const showPos=t.f>0&&t.w!==lastW;if(t.f>0)lastW=t.w;
     const ex=(t.extra||[]).map(x=>{const o=x.f===0?0:t.w+x.f-1;return {s:x.s,f:x.f,off:o,m:tuning[x.s]+o}});
     out.push({s:t.s,f:t.f,w:t.w,d:t.d||1,off,m:tuning[t.s]+off,showPos,sl:!!t.sl,sec,ex});sec=null});
@@ -5523,6 +5665,9 @@ function renderStaff(){
     let from=-1,to=-1;
     line.forEach((b,j)=>b.events.forEach(e=>{
       const n=staffNotes[e.ni];if(!n)return;const all=[n,...(n.ex||[])];
+      if(n.miss){if(e.cont)return;const x=xIn(b,j,e.start),y=lineY(2),full=so(n.m)+oct(n.m),lab=full.length*6.4+8>gap-3?so(n.m):full,wd=Math.max(2*R,Math.min(lab.length*6.4+8,gap-3));if(from<0)from=e.ni;to=e.ni;noteX[e.ni]={li,x};
+        h+=`<g class="nt miss" data-i="${e.ni}" style="cursor:pointer"><title>${full} is out of reach in this tuning</title><rect x="${x-wd/2}" y="${y-R}" width="${wd}" height="${2*R}" rx="6" fill="var(--danger-soft)" stroke="var(--danger)" stroke-width="1.5" stroke-dasharray="3 2"/><text x="${x}" y="${y+4}" text-anchor="middle" font-size="11" font-weight="600" fill="var(--danger)" pointer-events="none">${lab}</text></g>`;
+        if(names)h+=`<text class="nn" x="${x}" y="${lineY(3)+28}" text-anchor="middle" font-size="11">${lab}</text>`;return}
       const x=e.cont?bx(j)+PAD*0.9:xIn(b,j,e.start),xe=e.tieOut?bx(j+1)-4:xIn(b,j,e.start+e.dur)-6;
       if(e.cont){
         all.forEach(a=>{const y=lineY(a.s);h+=`<path class="tie" d="M${bx(j)+3} ${y-6} Q${bx(j)+PAD} ${y-15} ${bx(j)+2*PAD-3} ${y-6}" stroke="${a.f?`var(--f${a.f})`:'var(--muted)'}" stroke-width="2" fill="none" stroke-linecap="round"/>`;
@@ -5578,6 +5723,7 @@ function markNow(i){
   const g=$('staff').querySelector('.nt[data-i="'+i+'"]');if(g)g.classList.add('now');
   staffRows.forEach(r=>r.el.classList.toggle('active',i>=r.from&&i<=r.to));
   const n=staffNotes[i];if(!n)return;
+  if(n.miss){showOnNeck([],null,so(n.m)+oct(n.m)+' is out of reach in '+tuningName(tuning));return}
   showOnNeck([{s:n.s,off:n.off,f:n.f||'○'},...(n.ex||[]).map(x=>({s:x.s,off:x.off,f:x.f||'○'}))],n.f||(n.ex||[]).some(x=>x.f)?n.w:null,(n.f?posName(n.w)+' · ':'')+'finger '+(n.f||'open')+' on string '+n.s);
 }
 let sections=[];
@@ -5652,7 +5798,7 @@ $('prevLine').onclick=()=>moveLine(-1);$('nextLine').onclick=()=>moveLine(1);
 
 $('tabInput').addEventListener('input',onTabInput);
 $('tabRecNo').onclick=()=>{$('tabRec').hidden=true};
-$('adoptConv').onclick=()=>{if(!convToks)return;$('tabInput').value=convToks.map(tokText).join(' ');tabTuning={...tuning};renderTabs();saveDraft()};
+$('adoptConv').onclick=()=>{if(!convToks||convToks.some(t=>t.miss))return;$('tabInput').value=convToks.map(tokText).join(' ');tabTuning={...tuning};renderTabs();saveDraft()};
 $('findTabTuning').onclick=()=>{
   const {toks}=parseTab($('tabInput').value);const P=tabPitches(toks,tabTuning||tuning).map(p=>p.m);if(!P.length)return;
   const list=allTunings().map(t=>{const r=fingerMelody(P,t);return {t,r,score:r.cost+dist(t,tuning)*0.25}}).filter(x=>x.r.toks).sort((a,b)=>a.score-b.score);
@@ -5675,62 +5821,46 @@ const LIB=[
  {title:'Lost',by:'Your sheet · F minor',keep:true,desc:"Four bars from your sheet, bass clef with four flats, in 4/4 and played softly. A low F, then a quick sixteenth-note turn around C and D♭ that settles on a long C; the answer bar circles D♭, F, E♭ and C before stepping down to B♭. Rests are folded into the note before them.",n:[[41,1.5],[46,.25],[48,.25],[49,.25],[48,1.75],[49,1.5],[48,.25],[49,.25],[53,.25],[51,.5],[48,.25],[49,.25],[48,.25],[46,.5],[41,1.5],[46,.25],[48,.25],[49,.25],[48,1.75],[49,1.5],[48,.25],[49,.25],[53,.25],[51,.5],[48,.25],[49,.25],[48,.25],[46,.5]]},
  {title:'Greensleeves',desc:'An English ballad from the 16th century, in a lilting three-beat feel and a minor mode.',by:'Traditional, 16th century',n:[[64,1],[67,2],[69,1],[71,1.5],[72,.5],[71,1],[69,2],[66,1],[62,1.5],[64,.5],[66,1],[67,2],[64,1],[64,1.5],[63,.5],[64,1],[66,2],[63,1],[59,2],[64,1],[67,2],[69,1],[71,1.5],[72,.5],[71,1],[69,2],[66,1],[62,1.5],[64,.5],[66,1],[67,1.5],[66,.5],[64,1],[63,1.5],[61,.5],[63,1],[64,3]]},
 ];
-/* fit a melody into a tuning: pick the key (shift); optionally fold out-of-reach notes by octaves */
+/* fit a melody into a tuning: the whole song moves only by octaves, never single notes */
 function reachOf(t){return {lo:Math.min(t[1],t[2],t[3]),hi:Math.max(t[1],t[2],t[3])+KCore.MAXW+3}}
 /* song rows [m,beats,sec,slide,meas,chordTones?] -> core mel */
 const melPack=m=>m.map(x=>({p:x[0],b:x[1],sec:x[2]||null,sl:!!x[3]})),melUnpack=m=>Array.isArray(m)?m.map(x=>Array.isArray(x)?x:[x.p,x.b,x.sec||null,!!x.sl]):null;
 function melOf(n){return n.map(x=>[Array.isArray(x[5])&&x[5].length?x[5].slice():[x[0]],x[1],x[2]||null,!!x[3]])}
-function foldM(m,lo,hi){while(m<lo)m+=12;while(m>hi)m-=12;return m<lo?m+12:m}
 function fitSong(sg,t,opts={}){
-  const mel=melUnpack(sg.mel)||melOf(sg.n),r=KCore.fitMelody(mel,t,{oct:opts.oct,chordMode:opts.chordMode});
+  const mel=melUnpack(sg.mel)||melOf(sg.n),r=KCore.fitMelody(mel,t,{oct:opts.oct,chordMode:opts.chordMode,secOct:opts.secOct});
   return r.toks?{sc:r.cost,sh:12*r.oct,oct:r.oct,r:{toks:r.toks,cost:r.cost},folded:0,mel}:null;
 }
+/* tunings that fit, best first (KCore.recommendTunings): every tuning that plays it as written, then whole-song
+   shifts (oct); least hand movement, outer strings at Si♭ or below, near the current tuning only as a tie-break */
 function recommendFor(sg,opts={}){
-  const s2=sg.n.length>120?{...sg,n:sg.n.slice(0,120)}:sg;
-  const pass=(filter)=>{const out=[];allTunings().filter(filter).forEach(t=>{const f=fitSong(s2,t,opts);if(!f)return;out.push({sc:f.sc+dist(t,tuning)*0.25+outerHigh(t),t,f})});return out.sort((x,y)=>x.sc-y.sc)};
-  let list=pass(t=>dist(t,tuning)<=(sg.n.length>120?5:7));
-  if(!list.length)list=pass(t=>dist(t,tuning)<=12);
-  let high=false;
-  if(!list.length){const pm=MELW;MELW=9;list=pass(t=>dist(t,tuning)<=12);MELW=pm;high=true}
-  const picks=[];for(const x of list){if(picks.some(p=>dist(p.t,x.t)<2))continue;picks.push({...x,high});if(picks.length>=3)break}
-  return picks;
+  const mel=melUnpack(sg.mel)||melOf(sg.n);
+  const recs=KCore.recommendTunings(mel,{cur:tuning,lo:LO,hi:HI,limit:opts.limit||5,secOct:opts.secOct});
+  return recs.map(x=>{const f=fitSong({mel},x.t,{oct:x.oct,chordMode:opts.chordMode,secOct:opts.secOct});return f?{t:x.t,oct:x.oct,sc:x.score,f}:null}).filter(Boolean);
 }
 const moves=r=>Math.max(0,r.toks.filter(t=>t.pos!=null).length-1);
 const plural=(n,w)=>n+' '+w+(n===1?'':'s');
 let libOpen=null,lastFit=null;
-function openLib(sg,opts={}){const prevSong={songMel,songOct,chordMode,lastGood,lastGoodKey,curOct,songScore,songTs,songPickup};songScore=sg.score&&sg.score.bars&&sg.score.bars.length?sg.score:null;songTs=sg.ts||null;songPickup=sg.pickup||0;songMel=melUnpack(sg.mel)||melOf(sg.n);songOct=null;chordMode=sg.chordMode||(songMel.some(x=>x[0].length>1)?'together':'melody');lastGood=null;lastGoodKey='';curOct=0;if(sg.keep)opts={...opts,keepKey:true};setSwing(sg.swing);if(sg.tempo){$('tempo').value=sg.tempo;$('tempoVal').textContent=sg.tempo}
-  if(opts.high)MELW=9;
-  let here=fitSong(sg,tuning,opts),recs=recommendFor(sg,opts),rec=recs[0];
-  let autoFold=false,autoHigh=false;
-  if(!here&&!opts.fold&&!opts.high){MELW=9;const h=fitSong(sg,tuning,opts);MELW=6;if(h){here=h;autoHigh=true}}
-  if(!here&&!opts.fold){here=fitSong(sg,tuning,{...opts,fold:true});autoFold=!!here}
-  if(!here&&!rec&&!opts.fold){opts={...opts,fold:true,auto:true};here=fitSong(sg,tuning,opts);recs=recommendFor(sg,opts);rec=recs[0]}
+function openLib(sg,opts={}){const prevSong={songMel,songOct,songSecOct,chordMode,lastGood,lastGoodKey,curOct,songScore,songTs,songPickup};songScore=sg.score&&sg.score.bars&&sg.score.bars.length?sg.score:null;songTs=sg.ts||null;songPickup=sg.pickup||0;songMel=melUnpack(sg.mel)||melOf(sg.n);songOct=null;songSecOct={};chordMode=sg.chordMode||(songMel.some(x=>x[0].length>1)?'together':'melody');lastGood=null;lastGoodKey='';curOct=0;if(sg.keep)opts={...opts,keepKey:true};setSwing(sg.swing);if(sg.tempo){$('tempo').value=sg.tempo;$('tempoVal').textContent=sg.tempo}
+  if(!songMel.length){({songMel,songOct,songSecOct,chordMode,lastGood,lastGoodKey,curOct,songScore,songTs,songPickup}=prevSong);$('libMsg').className='msg err';$('libMsg').textContent=sg.title+' has no notes.';return false}
+  // the tab behind the song keeps every note: as written in this tuning, else a whole-song octave here, else the best tuning
+  const here=fitSong(sg,tuning,{...opts,oct:0}),recs=recommendFor(sg,opts),rec=recs[0];
   let use=here,useT=tuning;
-  if(!here&&rec){if(rec.high){MELW=9;use=fitSong(sg,rec.t,opts);MELW=opts.high?9:6}else use=rec.f;useT=rec.t}
-  if(!opts.high)MELW=6;
-  if(!use){({songMel,songOct,chordMode,lastGood,lastGoodKey,curOct,songScore,songTs,songPickup}=prevSong);MELW=6;$('libMsg').className='msg err';$('libMsg').textContent=sg.title+' is too wide for any komuz tuning in range.';return false}
+  if(!use)use=fitSong(sg,tuning,opts);
+  if(!use&&rec){use=rec.f;useT=rec.t}
+  let meta=sg.n?sg.n.map(x=>({sec:x[2]||null,sl:!!x[3]})):null;
+  if(!use){const r=KCore.fitMelody(songMel,tuning,{chordMode,partial:true}),gone=new Set(r.missing.map(x=>x.i)); // nothing in range plays it whole
+    use={r:{toks:r.toks.filter(t=>!t.miss),cost:r.cost}};if(meta)meta=meta.filter((x,i)=>!gone.has(i))}
   $('libMsg').textContent='';libOpen=sg;
-  const meta=sg.n.map(x=>({sec:x[2]||null,sl:!!x[3]}));
-  if(opts.high){$('tabInput').value=decorate(use.r.toks,meta).map(tokText).join(' ');MELW=6}
-  else $('tabInput').value=decorate(use.r.toks,meta).map(tokText).join(' ');
+  $('tabInput').value=decorate(use.r.toks,meta).map(tokText).join(' ');
   tabTuning={...useT};$('songTitle').value=sg.title;
-  lastFit={folded:use.folded||0,auto:!!opts.auto,title:sg.title};
-  if(autoHigh)opts={...opts,high:true};
-  const fn=$('fitNote');fn.hidden=!(use.folded||opts.high);
-  fn.textContent=(use.folded?`Simplified: ${plural(use.folded,'note')} moved an octave so the whole song fits on the komuz.`:'')+(opts.high?' Uses positions above the 3rd.':'');
-  const box=$('tabRec');box.hidden=true;
-  const others=recs.filter(x=>tuningKey(x.t)!==tuningKey(tuning));
-  if(others.length&&(!here||autoFold||autoHigh||moves(here.r)-moves(others[0].f.r)>=2)){
-    $('tabRecText').innerHTML=autoHigh?`<b>${sg.title}</b> spans more notes than the low positions of ${tuningName(tuning)} reach, so every note is kept and the top of the tune is played higher up the neck. These tunings keep it in the low positions:`:autoFold?`<b>${sg.title}</b> spans more notes than ${tuningName(tuning)} can reach, so ${plural(here.folded||0,'note')} moved an octave to fit. These tunings play every note as written:`:here
-      ?`<b>${sg.title}</b> moves around a lot in ${tuningName(tuning)} (${plural(moves(here.r),'position change')}). These tunings make it easier:`
-      :`<b>${sg.title}</b> spans more notes than ${tuningName(tuning)} can reach, so it's written for <b>${tuningName(useT)}</b>${rec.high?', using positions above the 3rd':''}. Pick a tuning to play along:`;
-    const el=$('tabRecOpts');el.innerHTML='';
-    others.forEach(x=>{const r=document.createElement('div');r.className='sugg-row';r.style.background='var(--surface)';const d=dist(x.t,tuning);const mv=moves(x.f.r);
-      r.innerHTML=`<div class="nm">${tuningName(x.t)}<div class="meta">${mv?plural(mv,'position change'):'one position'} · ${plural(d,'half step')} of retuning</div></div>`;
-      const b=document.createElement('button');b.className='btn small';b.textContent='Switch';
-      b.onclick=()=>{tuning={...x.t};renderTuning();openLib(sg);$('tabRec').hidden=true;strum([tuning[3],tuning[2],tuning[1]])};
-      r.appendChild(b);el.appendChild(r)});
-    box.hidden=false;
+  lastFit={folded:0,auto:false,title:sg.title};
+  $('fitNote').hidden=true;
+  const box=$('tabRec');box.hidden=true;tabRecTun='';
+  const others=recs.filter(x=>tuningKey(x.t)!==tuningKey(tuning)&&!x.oct);
+  if(here&&others.length&&moves(here.r)-moves(others[0].f.r)>=2){ // plays as written here, but a lot of moving around
+    $('tabRecText').innerHTML=`<b>${escH(sg.title)}</b> moves around a lot in ${tuningName(tuning)} (${plural(moves(here.r),'position change')}). These tunings make it easier:`;
+    recRows($('tabRecOpts'),others,t=>{tuning={...t};renderTuning();openLib(sg);$('tabRec').hidden=true;strum([tuning[3],tuning[2],tuning[1]])});
+    box.hidden=false;tabRecTun=tuningKey(tuning);
   }
   setView('tabs');saveDraft();return true;
 }
@@ -5819,8 +5949,9 @@ let store=null,songs=[],songsDocs=null;
 function lsGet(k){try{return JSON.parse(localStorage.getItem(k)||'null')}catch(e){return null}}
 function lsSet(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}
 function currentSong(title){const tt={...(tabTuning||tuning)};const mel=songMel||KCore.melFromTab($('tabInput').value,tt);
-  const shown=!shownAsWritten&&convToks;return {swing:player.swing,title,tuning:{...tuning},chords:$('chordInput').value,chordPins,tab:shown?convToks.map(tokText).join(' '):$('tabInput').value,tabTuning:shown?{...tuning}:tt,mel:melPack(mel),oct:octMiss?(lastGood?curOct:null):songOct,chordMode,updated:Date.now()}}
-function openSaved(sg,opts={}){chordPins=sg.chordPins||{};songScore=sg.score&&sg.score.bars&&sg.score.bars.length?sg.score:null;songTs=sg.ts||null;songPickup=sg.pickup||0;songMel=sg.mel&&sg.mel.length?melUnpack(sg.mel):null;lastGoodKey='';curOct=0;songOct=sg.oct??null;chordMode=sg.chordMode||'melody';lastGood=null;setSwing(sg.swing);if(sg.tempo){$('tempo').value=sg.tempo;$('tempoVal').textContent=sg.tempo}tuning=safeT(sg.tuning);tabTuning=normT(sg.tabTuning||sg.tuning);$('chordInput').value=sg.chords||'';$('tabInput').value=sg.tab||'';$('songTitle').value=sg.title;selChord=0;selShape=null;refresh();if(!opts.stay)setView(sg.tab&&!sg.chords?'tabs':'chords');saveDraft()}
+  const shown=!shownAsWritten&&convToks&&!convToks.some(t=>t.miss);const so_=Object.keys(songSecOct).filter(k=>songSecOct[k]);
+  return {swing:player.swing,title,tuning:{...tuning},chords:$('chordInput').value,chordPins,tab:shown?convToks.map(tokText).join(' '):$('tabInput').value,tabTuning:shown?{...tuning}:tt,mel:melPack(mel),oct:songOct,secOct:so_.length?Object.fromEntries(so_.map(k=>[k,songSecOct[k]])):null,chordMode,updated:Date.now()}}
+function openSaved(sg,opts={}){chordPins=sg.chordPins||{};songScore=sg.score&&sg.score.bars&&sg.score.bars.length?sg.score:null;songTs=sg.ts||null;songPickup=sg.pickup||0;songMel=sg.mel&&sg.mel.length?melUnpack(sg.mel):null;lastGoodKey='';curOct=0;songOct=sg.oct??null;songSecOct=secOctOf(sg.secOct);chordMode=sg.chordMode||'melody';lastGood=null;setSwing(sg.swing);if(sg.tempo){$('tempo').value=sg.tempo;$('tempoVal').textContent=sg.tempo}tuning=safeT(sg.tuning);tabTuning=normT(sg.tabTuning||sg.tuning);$('chordInput').value=sg.chords||'';$('tabInput').value=sg.tab||'';$('songTitle').value=sg.title;selChord=0;selShape=null;refresh();if(!opts.stay)setView(sg.tab&&!sg.chords?'tabs':'chords');saveDraft()}
 async function removeSong(sg){
   songs=songs.filter(x=>x!==sg);renderSongs();
   const offShelves=()=>{if(sg.id&&shelves&&shelves.some(x=>x.songIds.includes(sg.id))){shelves=KLib.setSongShelves(shelves,sg.id,[]);shelvesSave();renderSongs()}};
@@ -6729,9 +6860,8 @@ const FIT={};
 function itemFit(it){
   const key=it.key+'|'+((it.src&&it.src.updated)||'')+'|'+tuningKey(tuning);if(FIT[key])return FIT[key];
   let res={ok:false};
-  if(it.n&&it.n.length){const sg={title:it.title,n:it.n.map(x=>[x[0],x[1]])};let f=fitSong(sg,tuning,{keepKey:it.kind==='saved'||it.kind==='shared'||!!(it.src&&it.src.keep)});let fold=false;
+  if(it.n&&it.n.length){const sg={title:it.title,n:it.n.map(x=>[x[0],x[1]])};let f=fitSong(sg,tuning,{keepKey:it.kind==='saved'||it.kind==='shared'||!!(it.src&&it.src.keep)});
     let high=false;if(!f){MELW=9;f=fitSong(sg,tuning,{keepKey:!!(it.src&&it.src.keep)});MELW=6;high=!!f}
-    if(!f){f=fitSong(sg,tuning,{fold:true});fold=true}
     if(f){const ms=it.n.map(x=>x[0]+f.sh),R=reachOf(tuning);res={ok:true,high,moves:moves(f.r),folded:f.folded||0,lo:Math.min(...ms),hi:Math.max(...ms),R,notes:it.n.length}}}
   return FIT[key]=res;
 }
@@ -8577,7 +8707,9 @@ window.__wr={get state(){return wr},play:wrPlay,stop:wrPlayStop,schedule:wrSched
 /* ---------- end Write view ---------- */
 
 /* ---------- draft & views ---------- */
-function saveDraft(){lsSet('komuz-draft',{tuning,tabTuning,chords:$('chordInput').value,chordPins,tab:$('tabInput').value,mel:songMel,score:songScore,ts:songTs,pickup:songPickup,oct:songOct,chordMode,title:$('songTitle').value})}
+function saveDraft(){lsSet('komuz-draft',{tuning,tabTuning,chords:$('chordInput').value,chordPins,tab:$('tabInput').value,mel:songMel,score:songScore,ts:songTs,pickup:songPickup,oct:songOct,secOct:songSecOct,chordMode,title:$('songTitle').value})}
+/* a stored secOct: {label: whole octaves -3..3}, anything else dropped */
+function secOctOf(o){const out={};if(o&&typeof o==='object')for(const k of Object.keys(o)){const v=Math.round(Number(o[k]));if(k&&v&&Math.abs(v)<=3)out[k]=v}return out}
 /* the panel inside a screen (the old in-page views, by their old names) */
 function showView(v){if(Transport.owner!=null&&Transport.owner!==v)Transport.stop();if(v!==view){const el=$('v-'+v);if(el){el.classList.remove('reveal');void el.offsetWidth;el.classList.add('reveal')}}view=v;['chords','tabs','write','analyze','tuner','songs'].forEach(k=>{$('v-'+k).hidden=k!==v});if(v!=='tuner'){stopTone();if(typeof stopMic==='function')stopMic()}if(v!=='tabs')stopPlay();if(v!=='write')wrPlayStop();wrPtrReset();if(v!=='analyze'&&typeof stopAn==='function'){stopAn();icoText($('anPlayClip'),'play','Hear this part')}refreshView()}
 /* old call sites keep working: setView('tabs') goes to #/play, 'analyze' to #/import, 'tuner' to #/tune */
@@ -8700,7 +8832,7 @@ function refreshView(){
 function refresh(){stopPlay();renderTuning();$('chordSugg').innerHTML='';$('tabSugg').innerHTML='';if(holdStr&&view==='tuner')startTone(holdStr);refreshView();if(kb.on)renderKb();saveDraft()}
 
 const d=lsGet('komuz-draft');
-if(d&&d.tuning){chordPins=d.chordPins||{};songMel=d.mel||null;songScore=d.score||null;songTs=d.ts||null;songPickup=d.pickup||0;songOct=d.oct??null;chordMode=d.chordMode||'melody';tuning=safeT(d.tuning);tabTuning=normT(d.tabTuning)||null;$('chordInput').value=d.chords??'Dm Em';$('tabInput').value=d.tab??EXAMPLE;if(d.title)$('songTitle').value=d.title}
+if(d&&d.tuning){chordPins=d.chordPins||{};songMel=d.mel||null;songScore=d.score||null;songTs=d.ts||null;songPickup=d.pickup||0;songOct=d.oct??null;songSecOct=secOctOf(d.secOct);chordMode=d.chordMode||'melody';tuning=safeT(d.tuning);tabTuning=normT(d.tabTuning)||null;$('chordInput').value=d.chords??'Dm Em';$('tabInput').value=d.tab??EXAMPLE;if(d.title)$('songTitle').value=d.title}
 else{$('tabInput').value=EXAMPLE;tabTuning={1:52,2:45,3:50}}
 {const sm=lsGet('komuz-sound');if(sm==='simple'){soundMode='simple';$('sndKomuz').setAttribute('aria-pressed','false');$('sndSimple').setAttribute('aria-pressed','true')}}
 renderKeys();renderTuning();renderNeck();refreshView();renderKb();initStore();

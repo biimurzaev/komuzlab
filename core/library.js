@@ -35,8 +35,9 @@ function levelOf(score) { return score < EASY_BELOW ? 'easy' : score < MEDIUM_BE
 function songToks(song, t, K) {
   const mel = unpack(song.mel);
   if (mel.length) {
-    let r = K.fitMelody(mel, t, { oct: song.oct != null ? song.oct : undefined, chordMode: song.chordMode });
-    if (!r.toks && song.oct != null) r = K.fitMelody(mel, t, { chordMode: song.chordMode });
+    // difficulty: the octave that plays easiest (Play itself keeps the written octave when it fits)
+    let r = K.fitMelody(mel, t, { oct: song.oct != null ? song.oct : undefined, chordMode: song.chordMode, secOct: song.secOct, cheapest: true });
+    if (!r.toks && song.oct != null) r = K.fitMelody(mel, t, { chordMode: song.chordMode, secOct: song.secOct, cheapest: true });
     return r.toks ? { toks: r.toks, t } : null;
   }
   if (song.tab) {
