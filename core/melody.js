@@ -189,7 +189,7 @@ function recommendTunings(mel,opts){
   const sl=src.length>N?src.slice(0,N):src,stop=tops(sl),ssl=sl.map(x=>!!x[3]);
   const key=stop.join(',')+'|'+ssl.map(x=>x?1:0).join('');
   let memo=recCache.get(key);if(!memo){memo=new Map();recCache.set(key,memo);if(recCache.size>8)recCache.delete(recCache.keys().next().value)}
-  const rk='res|'+(sl===src?'':top.join(','))+'|'+lo+'|'+hi+'|'+limit+'|'+(cur?cur[1]+','+cur[2]+','+cur[3]:'');
+  const rk='res|'+(sl===src?'':top.join(','))+'|'+lo+'|'+hi+'|'+limit+'|'+(opts.closest?'c':'')+(cur?cur[1]+','+cur[2]+','+cur[3]:'');
   if(memo.has(rk))return memo.get(rk).map(x=>({...x,t:{...x.t}}));
   const out=[];
   for(const k of [0,-1,1,-2,2]){
@@ -223,8 +223,27 @@ function recommendTunings(mel,opts){
       out.push({t:x.t,oct:k,cost,score:x.score})}
     if(out.length>=limit)break;
   }
+  if(!out.length&&opts.closest)closestTunings(src,top,{lo,hi,limit,cur}).forEach(x=>out.push(x));
   memo.set(rk,out.map(x=>({...x,t:{...x.t}})));
   return out;
+}
+/* no tuning plays every note: the tunings that leave the fewest notes out of reach (written octave before a shift),
+   then the least hand movement on the notes that do play */
+function closestTunings(src,top,o){
+  const hist=new Map();top.forEach(m=>hist.set(m,(hist.get(m)||0)+1));const ps=[...hist.keys()];
+  const playable=(m,t)=>{for(const s of [1,2,3]){const off=m-t[s];if(off===0||(off>=1&&off<=REACH))return true}return false};
+  const cands=[];
+  for(const k of [0,-1,1,-2,2])for(let a=o.lo;a<=o.hi;a++)for(let b=o.lo;b<=o.hi;b++)for(let c=o.lo;c<=o.hi;c++){
+    const t={1:a,2:b,3:c};let miss=0;for(const m of ps)if(!playable(m+12*k,t))miss+=hist.get(m);
+    cands.push({t,oct:k,misses:miss,pre:miss*10+(k?1:0)+outerHigh(t)+(o.cur?0.05*tdist(t,o.cur):0)})}
+  cands.sort((x,y)=>x.pre-y.pre);
+  const out=[],sl=src.map(e=>!!e[3]);
+  for(const x of cands){if(out.length>=o.limit)break;if(x.misses>cands[0].misses+3)break;
+    if(out.some(p=>tdist(p.t,x.t)<2))continue;
+    const keep=top.map((m,i)=>playable(m+12*x.oct,x.t)?i:-1).filter(i=>i>=0);
+    const cost=fingerCost(keep.map(i=>top[i]+12*x.oct),keep.map(i=>sl[i]),x.t);if(cost>=1e9)continue;
+    out.push({t:x.t,oct:x.oct,cost,score:cost+x.pre,misses:x.misses})}
+  return out.sort((x,y)=>x.misses-y.misses||Math.abs(x.oct)-Math.abs(y.oct)||x.score-y.score);
 }
 /* a tab (older songs) -> mel, keeping every note as it sounds */
 function melFromTab(tab,t){

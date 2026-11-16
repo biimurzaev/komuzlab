@@ -75,3 +75,16 @@ test('secOct shifts only the sections with that label',()=>{
   const r=K.fitMelody(m,DAD,{oct:0,secOct:{Chorus:-1}});assert.ok(r.toks,'fits once the chorus is an octave lower');
   assert.deepEqual(sounding(r,DAD),[50,57,62,64,55,67]);
   assert.deepEqual(K.fitMelody(m,DAD,{oct:0,partial:true}).missing.map(x=>x.i),[2,3,5])});
+
+test('closest tunings when none plays every note: fewest out-of-reach notes first, never above Si',()=>{
+  // 60..86 at the written octave: wider than any safe tuning reaches (Si 59 + 14 = 73 after an octave down)
+  const m=mel([60,64,67,72,76,79,84,86,74,62]);
+  assert.deepEqual(K.recommendTunings(m,{}),[]);
+  const r=K.recommendTunings(m,{closest:true});
+  assert.ok(r.length>=1&&r.length<=5,'got '+r.length);
+  r.forEach(x=>{assert.ok(x.misses>=1);[1,2,3].forEach(s=>assert.ok(x.t[s]>=44&&x.t[s]<=59))});
+  for(let i=1;i<r.length;i++)assert.ok(r[i].misses>=r[i-1].misses,'sorted by misses');
+  const f=K.fitMelody(m,r[0].t,{oct:r[0].oct,partial:true});assert.equal(f.missing.length,r[0].misses);
+});
+test('closest changes nothing when a tuning fits',()=>{const m=mel([57,59,62,64]);
+  assert.deepEqual(K.recommendTunings(m,{closest:true}).map(x=>x.t),K.recommendTunings(m,{}).map(x=>x.t))});
