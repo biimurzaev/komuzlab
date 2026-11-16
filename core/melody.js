@@ -116,8 +116,20 @@ function fitMelody(mel,t,opts){
     const sc=r.cost+Math.abs(k)*0.05;
     if(!best||sc<best.sc)best={sc,toks:r.toks,oct:k,cost:r.cost};
   }
+  if(!best&&opts.fold){
+    /* last resort (opts.fold): the tune is wider than this tuning reaches, so only the notes out of reach
+       move by octaves (low ones up, high ones down); the fewest moved notes win, then the cheapest fingering */
+    const lo=Math.min(t[1],t[2],t[3]),hi=Math.max(t[1],t[2],t[3])+MAXW+3;
+    for(const k of ks){let folded=0;
+      const ev=mel.map(x=>{let moved=false;const ps=x[0].map(p=>{let q=p+12*k;while(q<lo){q+=12;moved=true}while(q>hi){q-=12;moved=true}return q});
+        if(moved)folded++;return {ps,d:x[1],sec:x[2]||null,sl:!!x[3]}});
+      const r=finger(ev,t,{chords});if(!r.toks)continue;
+      const sc=folded*100+r.cost+Math.abs(k)*0.05;
+      if(!best||sc<best.sc)best={sc,toks:r.toks,oct:k,cost:r.cost,folded};
+    }
+  }
   if(!best)return {toks:null,oct:opts.oct!=null?opts.oct:null,cost:Infinity,reason:opts.oct!=null?'octave':'range'};
-  return {toks:best.toks,oct:best.oct,cost:best.cost};
+  return best.folded?{toks:best.toks,oct:best.oct,cost:best.cost,folded:best.folded}:{toks:best.toks,oct:best.oct,cost:best.cost};
 }
 /* a tab (older songs) -> mel, keeping every note as it sounds */
 function melFromTab(tab,t){

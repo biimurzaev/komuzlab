@@ -22,3 +22,16 @@ test('reaches 13 and 14 frets above the open string when needed, never more',()=
   const r13=K.fitMelody(mel([57,62,66,70]),t,{oct:0});assert.ok(r13.toks);assert.ok(Math.max(...r13.toks.filter(K.isNote).map(k=>k.w))<=11);
   const r14=K.fitMelody(mel([57,62,66,71]),t,{oct:0});assert.ok(r14.toks);
   const r15=K.fitMelody(mel([57,62,66,72]),t,{oct:0});assert.equal(r15.toks,null)});
+
+test('a tune wider than the tuning reaches still gets a tab with fold: only the out-of-reach notes move by octaves',()=>{
+  const m=mel([50,55,62,69,74,81,57]);
+  assert.equal(K.fitMelody(m,DAD).toks,null);
+  const r=K.fitMelody(m,DAD,{fold:true});
+  assert.ok(r.toks,'gets a tab');assert.ok(r.folded>=1&&r.folded<=2,'folded '+r.folded);
+  const s=sounding(r,DAD),want=m.map(x=>x[0][0]+12*r.oct);
+  assert.equal(s.length,want.length);
+  s.forEach((p,i)=>{assert.equal(((p-want[i])%12+12)%12,0,'same note name at '+i);});
+  assert.equal(s.filter((p,i)=>p!==want[i]).length,r.folded);
+});
+test('fold changes nothing when the tune fits',()=>{const m=mel([57,59,62,64]);
+  const a=K.fitMelody(m,DAD),b=K.fitMelody(m,DAD,{fold:true});assert.deepEqual(b.toks,a.toks);assert.ok(!b.folded)});

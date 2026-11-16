@@ -1871,8 +1871,20 @@ function fitMelody(mel,t,opts){
     const sc=r.cost+Math.abs(k)*0.05;
     if(!best||sc<best.sc)best={sc,toks:r.toks,oct:k,cost:r.cost};
   }
+  if(!best&&opts.fold){
+    /* last resort (opts.fold): the tune is wider than this tuning reaches, so only the notes out of reach
+       move by octaves (low ones up, high ones down); the fewest moved notes win, then the cheapest fingering */
+    const lo=Math.min(t[1],t[2],t[3]),hi=Math.max(t[1],t[2],t[3])+MAXW+3;
+    for(const k of ks){let folded=0;
+      const ev=mel.map(x=>{let moved=false;const ps=x[0].map(p=>{let q=p+12*k;while(q<lo){q+=12;moved=true}while(q>hi){q-=12;moved=true}return q});
+        if(moved)folded++;return {ps,d:x[1],sec:x[2]||null,sl:!!x[3]}});
+      const r=finger(ev,t,{chords});if(!r.toks)continue;
+      const sc=folded*100+r.cost+Math.abs(k)*0.05;
+      if(!best||sc<best.sc)best={sc,toks:r.toks,oct:k,cost:r.cost,folded};
+    }
+  }
   if(!best)return {toks:null,oct:opts.oct!=null?opts.oct:null,cost:Infinity,reason:opts.oct!=null?'octave':'range'};
-  return {toks:best.toks,oct:best.oct,cost:best.cost};
+  return best.folded?{toks:best.toks,oct:best.oct,cost:best.cost,folded:best.folded}:{toks:best.toks,oct:best.oct,cost:best.cost};
 }
 /* a tab (older songs) -> mel, keeping every note as it sounds */
 function melFromTab(tab,t){
@@ -5303,11 +5315,13 @@ function renderTabs(){
   const mel=songMel||KCore.melFromTab($('tabInput').value,tabTuning);
   const asWritten=!songMel&&songOct==null&&tuningKey(tabTuning)===tuningKey(tuning);shownAsWritten=asWritten;
   let fit=asWritten?{toks,oct:0}:KCore.fitMelody(mel,tuning,{oct:songOct,chordMode});let adj=null;
+  if(!fit.toks&&fit.reason==='range')fit=KCore.fitMelody(mel,tuning,{chordMode,fold:true}); // wider than this tuning reaches: move only the notes out of reach
   octMiss=!fit.toks&&fit.reason==='octave';
   if(octMiss&&lastGood&&lastGoodKey===tuningKey(tuning)){adj={kind:'octave'};fit={toks:lastGood,oct:curOct}}
   else if(octMiss){adj={kind:'octave0'}}
   else if(fit.toks&&!asWritten){lastGood=fit.toks;lastGoodKey=tuningKey(tuning);curOct=fit.oct}
-  if(fit.toks&&fit.oct&&!adj)adj={kind:'oct',sh:12*fit.oct};
+  if(fit.toks&&fit.folded)adj={kind:'fold',n:fit.folded,sh:12*fit.oct};
+  else if(fit.toks&&fit.oct&&!adj)adj={kind:'oct',sh:12*fit.oct};
   if(!fit.toks&&!adj)adj={kind:fit.reason||'range'};
   renderOctRow(mel);
   const r0={toks:fit.toks,cost:fit.cost||0};
@@ -5317,7 +5331,7 @@ function renderTabs(){
   $('staffSub').textContent=same?'Your fingering, in '+tuningName(tuning)+'.':'Re-fingered for '+tuningFull(tuning)+' (written for '+tuningFull(tabTuning)+').'+(adj?'':' It sounds the same.');
   const fitN=$('fitNote');
   const melP=mel.map(x=>({m:Math.max(...x[0]),d:x[1]}));
-  if(adj){fitN.hidden=false;fitN.textContent=adj.kind==='oct'?`The whole tune is played ${Math.abs(adj.sh)>12?'two octaves':'an octave'} ${adj.sh<0?'lower':'higher'} than written. Every note keeps its place in the melody.`:adj.kind==='octave'?'It doesn\'t fit at this octave, so the last octave that fit is shown.':adj.kind==='octave0'?'It doesn\'t fit at this octave. Press Auto, or try the other direction.':'It doesn\'t fit in positions 0.5–5 at any octave in this tuning.';if(adj.kind!=='oct')tabRecFor(melP)}
+  if(adj){fitN.hidden=false;fitN.textContent=adj.kind==='fold'?`This tune is wider than ${tuningName(tuning)} reaches, so ${adj.n} ${adj.n===1?'note moves':'notes move'} an octave${adj.sh?` and the rest is played ${Math.abs(adj.sh)>12?'two octaves':'an octave'} ${adj.sh<0?'lower':'higher'}`:''}. A tuning above keeps every note.`:adj.kind==='oct'?`The whole tune is played ${Math.abs(adj.sh)>12?'two octaves':'an octave'} ${adj.sh<0?'lower':'higher'} than written. Every note keeps its place in the melody.`:adj.kind==='octave'?'It doesn\'t fit at this octave, so the last octave that fit is shown.':adj.kind==='octave0'?'It doesn\'t fit at this octave. Press Auto, or try the other direction.':'It doesn\'t fit in positions 0.5–5 at any octave in this tuning.';if(adj.kind!=='oct')tabRecFor(melP)}
   else if(!same){fitN.hidden=true;$('tabRec').hidden=true}
   if(!player.on)stopPlay();
   if(!P.length){$('tabConverted').innerHTML='<span class="msg">Write some notes above to see them here.</span>';convToks=null;staffNotes=[];renderStaff();showOnNeck([],null,'Neck');return}
