@@ -484,6 +484,9 @@ button.lr-tag:disabled{opacity:.45;cursor:default}
 .lib-empty{display:flex;flex-wrap:wrap;align-items:center;gap:var(--space-100);padding:var(--space-200);color:var(--muted);font-size:14px;line-height:20px}
 .lib-soon{padding:var(--space-100) var(--space-200);border:1px solid var(--line);border-radius:var(--radius-xl);background:var(--surface)}
 @media (max-width:640px){
+  /* "Update available" gets its own line under the song, so the title and meta keep their width */
+  .lr{display:grid;grid-template-columns:minmax(0,1fr) auto auto}
+  .lr>button.lr-tag{grid-column:1/-1;grid-row:2;justify-self:start;margin:0 0 var(--space-100) var(--space-100)}
   .lib-filt{grid-template-columns:repeat(2,minmax(0,1fr))}
   .lr-open{flex-wrap:wrap;gap:var(--space-50) var(--space-100);padding-left:var(--space-100)}
   .lr-t{flex-basis:100%}
@@ -3604,7 +3607,7 @@ function core(be, o) {
   const unlink = id => favPatch(id, { song_id: null }, f => ({ ...f, fromId: null }));
   let adminOf = null; // {uid, v}: the last answer to "is this account the admin"
   async function adminOnly() { need(); onlineOnly(); if (!(await api.isAdmin())) throw appErr('42501', 'admins only'); }
-  const sharedPlus = r => ({ ...fromShared(r), hidden: !!r.hidden, reports: (r.reports || []).map(x => ({ reason: x.reason || '', at: x.created_at || null })) });
+  const sharedPlus = r => ({ ...fromShared(r), shared: r.visibility !== 'private', hidden: !!r.hidden, reports: (r.reports || []).map(x => ({ reason: x.reason || '', at: x.created_at || null })) });
 
   function notify() { subs.forEach(cb => { try { cb(user); } catch (e) {} }); }
   function remember(u) { const c = cacheAll(); c.users[u.id] = { ...(c.users[u.id] || {}), user: u }; c.last = u.id; st.set(CACHE, c); }
@@ -3695,16 +3698,18 @@ function core(be, o) {
       async remove(id) { await write('fav', id, 'del', null, c => ({ favs: c.favs.filter(f => f.id !== id) })); },
       /* looks at the originals of your copies (online only). updates: ids of copies whose original is newer
          ("Update available"); dropped: ids of copies whose original is no longer shared: their link is removed
-         (fromId null), the copy stays as it is. A copy whose original was deleted has lost its link on the server already. */
+         (fromId null), the copy stays as it is. A copy whose original was deleted has lost its link on the server already.
+         An original hidden by reports keeps its link and is passed over until the admin has looked. */
       async check() {
         need(); onlineOnly();
         const linked = (await api.favs.list()).filter(f => f.fromId), updates = [], dropped = [];
         if (!linked.length) return { updates, dropped };
         const rows = await be.songsStamp([...new Set(linked.map(f => f.fromId))]);
-        const at = new Map((rows || []).map(r => [r.id, Date.parse(r.updated_at) || 0]));
+        const by = new Map((rows || []).map(r => [r.id, r]));
         for (const f of linked) {
-          if (!at.has(f.fromId)) dropped.push(f.id);
-          else if (at.get(f.fromId) > (f.fromUpdated || 0)) updates.push(f.id);
+          const r = by.get(f.fromId);
+          if (!r || r.visibility !== 'shared') dropped.push(f.id);
+          else if (!r.hidden && (Date.parse(r.updated_at) || 0) > (f.fromUpdated || 0)) updates.push(f.id);
         }
         for (const id of dropped) { try { await unlink(id); } catch (e) {} }
         return { updates, dropped };
@@ -3716,8 +3721,10 @@ function core(be, o) {
         const f = (await api.favs.list()).find(x => x.id === id);
         if (!f) throw appErr('NOT_FOUND');
         if (!f.fromId) return f;
-        const row = await be.sharedGet(f.fromId);
-        if (!row) { await unlink(id); return { ...f, fromId: null }; }
+        const [link] = await be.songsStamp([f.fromId]) || [];
+        if (!link || link.visibility !== 'shared') { await unlink(id); return { ...f, fromId: null }; }
+        const row = link.hidden ? null : await be.sharedGet(f.fromId);
+        if (!row) return f; // hidden until the admin has looked: the copy and its link stay as they are
         const { id: _i, visibility: _v, ...snapshot } = fromRow({ ...row, visibility: 'shared' });
         const app = { ...snapshot, id, fromId: f.fromId, fromUser: f.fromUser, fromName: f.fromName, fromUpdated: Date.parse(row.updated_at) || null };
         await favPatch(id, { snapshot, from_updated: row.updated_at }, () => app);
@@ -3737,14 +3744,20 @@ function core(be, o) {
       return !!(adminOf && adminOf.uid === u.id && adminOf.v);
     },
     async review(songId, action) { need(); if (action !== 'approve' && action !== 'remove') throw appErr('BAD_ACTION'); onlineOnly(); await be.review(songId, action); },
-    async pin(songId, on) { need(); onlineOnly(); await be.pin(songId, !!on); },
+    /* throws NOT_CHANGED when the song is not there or the server left it as it was (only the admin's pin sticks) */
+    async pin(songId, on) {
+      need(); onlineOnly();
+      const rows = await be.pin(songId, !!on);
+      if (!rows || !rows[0] || !!rows[0].pinned !== !!on) throw appErr('NOT_CHANGED', 'the song was not changed');
+    },
     admin: {
-      /* -> {queue: shared songs that are hidden or have open reports, pinned: the Recommended ones}; each a search
-         result plus hidden and reports [{reason, at}] */
+      /* -> {queue: songs that are hidden or have open reports (also ones the owner has since stopped sharing:
+         shared false; reviewing them closes the reports), pinned: the Recommended ones}; each a search result plus
+         shared, hidden and reports [{reason, at}] */
       async list() {
         await adminOnly();
         const rows = (await be.adminList() || []).map(sharedPlus);
-        return { queue: rows.filter(r => r.hidden || r.reports.length), pinned: rows.filter(r => r.pinned) };
+        return { queue: rows.filter(r => r.reports.length || (r.hidden && r.shared)), pinned: rows.filter(r => r.pinned && r.shared) };
       },
       /* scores again every song whose ease_version is missing or older than version, yours and everyone's
          (the schema lets the admin update any song; ease alone does not move a song's updated_at).
@@ -3890,11 +3903,11 @@ function supabaseBackend(o) {
     favInsert: row => q(c => c.from('favourites').upsert(row, { onConflict: 'id', ignoreDuplicates: true })),
     favDelete: id => q(c => c.from('favourites').delete().eq('id', id)),
     favUpdate: (id, patch) => q(c => c.from('favourites').update(patch).eq('id', id)),
-    /* which of these songs are in the shared library now, and when each last changed (100 ids per request) */
+    /* the originals of your copies as they are now: [{id, visibility, hidden, updated_at}] for those that still exist
+       (fav_links answers only for songs you have a copy of, hidden or private ones included; 100 ids per request) */
     async songsStamp(ids) {
       const out = [];
-      for (let i = 0; i < ids.length; i += 100) out.push(...(await q(c => c.from('songs').select('id,updated_at')
-        .in('id', ids.slice(i, i + 100)).eq('visibility', 'shared').eq('hidden', false)) || []));
+      for (let i = 0; i < ids.length; i += 100) out.push(...(await q(c => c.rpc('fav_links', { ids: ids.slice(i, i + 100) })) || []));
       return out;
     },
     async sharedGet(id) {
@@ -3902,12 +3915,12 @@ function supabaseBackend(o) {
       return rows && rows[0] || null;
     },
     isAdmin: () => q(c => c.rpc('is_admin')),
-    /* admins read every song and report (RLS): shared songs that are hidden, pinned or have open reports */
+    /* admins read every song and report (RLS): shared songs that are hidden or pinned, and any song with open reports */
     async adminList() {
       const reps = await q(c => c.from('reports').select('song_id,reason,created_at').eq('status', 'open').order('created_at').limit(1000)) || [];
       const ids = [...new Set(reps.map(r => r.song_id))].slice(0, 100);
-      const songs = await q(c => c.from('songs').select(SHARED_COLS + ',hidden,level')
-        .or('hidden.eq.true,pinned.eq.true' + (ids.length ? ',id.in.(' + ids.join(',') + ')' : '')).eq('visibility', 'shared')
+      const songs = await q(c => c.from('songs').select(SHARED_COLS + ',hidden,level,visibility')
+        .or('and(visibility.eq.shared,hidden.eq.true),and(visibility.eq.shared,pinned.eq.true)' + (ids.length ? ',id.in.(' + ids.join(',') + ')' : ''))
         .order('updated_at', { ascending: false }).limit(500)) || [];
       const owners = [...new Set(songs.map(s => s.owner))];
       const profs = owners.length ? await q(c => c.from('profiles').select('id,display_name,avatar_url').in('id', owners)) || [] : [];
@@ -3923,7 +3936,7 @@ function supabaseBackend(o) {
     recommended: lim => q(c => c.rpc('recommended', { lim })),
     report: row => q(c => c.from('reports').insert(row)),
     review: (song, action) => q(c => c.rpc('review_song', { song, action })),
-    pin: (id, on) => q(c => c.from('songs').update({ pinned: on }).eq('id', id)),
+    pin: (id, on) => q(c => c.from('songs').update({ pinned: on }).eq('id', id).select('id,pinned')),
     deleteAccount: () => q(c => c.rpc('delete_my_account')),
   };
 }
@@ -4029,15 +4042,19 @@ function fake(o) {
       chk(); const uid = me(), f = db.favourites.find(x => x.id === id && x.owner === uid);
       if (f) { Object.assign(f, clone(patch), { updated_at: ts() }); log.push('fav:upd:' + id); save(); }
     },
-    async songsStamp(ids) { chk(); const want = new Set(ids); return visible().filter(r => want.has(r.id)).map(r => ({ id: r.id, updated_at: r.updated_at })); },
+    /* fav_links: only songs the caller has a copy of, whatever their state */
+    async songsStamp(ids) {
+      chk(); const uid = me(), want = new Set(ids), own = new Set(db.favourites.filter(f => f.owner === uid).map(f => f.song_id));
+      return db.songs.filter(r => want.has(r.id) && own.has(r.id)).map(r => ({ id: r.id, visibility: r.visibility, hidden: !!r.hidden, updated_at: r.updated_at }));
+    },
     async sharedGet(id) { chk(); const r = visible().find(x => x.id === id); return r ? sharedRow(r) : null; },
     async isAdmin() { chk(); return isAdmin(); },
     async adminList() {
       chk(); if (!isAdmin()) throw appErr('42501', 'admins only');
       const open = db.reports.filter(r => r.status === 'open');
-      return db.songs.filter(s => s.visibility === 'shared' && (s.hidden || s.pinned || open.some(r => r.song_id === s.id)))
+      return db.songs.filter(s => (s.visibility === 'shared' && (s.hidden || s.pinned)) || open.some(r => r.song_id === s.id))
         .sort((a, b) => b.updated_at.localeCompare(a.updated_at))
-        .map(s => ({ ...sharedRow(s), hidden: !!s.hidden, reports: clone(open.filter(r => r.song_id === s.id)) }));
+        .map(s => ({ ...sharedRow(s), visibility: s.visibility, hidden: !!s.hidden, reports: clone(open.filter(r => r.song_id === s.id)) }));
     },
     async easeStale(version, lim, after) {
       chk(); const uid = me(), adm = isAdmin();
@@ -4086,7 +4103,8 @@ function fake(o) {
       if (s) { if (action === 'approve') s.hidden = false; else { s.hidden = true; s.visibility = 'private'; } }
       db.reports.forEach(r => { if (r.song_id === song) r.status = 'done'; }); save();
     },
-    async pin(id, on) { chk(); if (!isAdmin()) throw appErr('42501', 'admins only'); const s = db.songs.find(r => r.id === id); if (s) s.pinned = on; save(); },
+    async pin(id, on) { chk(); if (!isAdmin()) throw appErr('42501', 'admins only'); const s = db.songs.find(r => r.id === id); if (s) s.pinned = on; save();
+      return s ? [{ id, pinned: s.pinned }] : []; },
     async deleteAccount() {
       chk(); const uid = me(), gone = new Set(mineRows('songs', uid).map(r => r.id));
       db.songs = db.songs.filter(r => r.owner !== uid); db.shelves = db.shelves.filter(r => r.owner !== uid);
@@ -4120,7 +4138,16 @@ function fake(o) {
   return api;
 }
 
-const KCloud = { create, fake, SB_ESM, AUTH_KEY, OUTBOX, CACHE, uuid, isUuid, tuningName, toRow, fromRow, fromShared,
+/* may this song go to the shared library? null: yes; 'image': it carries a picture (a scan must never be shared);
+   'size': over 200 kB (or not a song) */
+const SHARE_MAX = 200000;
+function shareable(song) {
+  if (!song || typeof song !== 'object') return 'size';
+  let s = ''; try { s = JSON.stringify(song); } catch (e) { return 'size'; }
+  return /data:image/i.test(s) ? 'image' : s.length > SHARE_MAX ? 'size' : null;
+}
+
+const KCloud = { create, fake, shareable, SB_ESM, AUTH_KEY, OUTBOX, CACHE, uuid, isUuid, tuningName, toRow, fromRow, fromShared,
   rekeyShelves, searchParams, hasSession: s => { try { return !!(s || G.localStorage).getItem(AUTH_KEY); } catch (e) { return false; } } };
 if (typeof module !== 'undefined' && module.exports) module.exports = KCloud; else root.KCloud = KCloud;
 })(typeof self !== 'undefined' ? self : this);
@@ -5912,7 +5939,11 @@ function cloudStart(){
   if(cloud)return cloud.ready;
   cloud=cloudCfg.fake?KCloud.fake({persist:true}):KCloud.create({url:cloudCfg.url,anonKey:cloudCfg.anonKey,redirectTo:location.origin+location.pathname});
   cloud.onAuth(u=>{cloudAuth(u)});
-  cloud.onError(e=>{const n=$('libNote');if(n){n.className='msg err';n.textContent=/MAX_SONGS/.test(e&&e.message)?'Your account is full. Delete a song to save new ones.':'A change could not be saved to your account.'}});
+  cloud.onError((e,ent)=>{
+    // a refused share: the song goes back to private here and in the account, and loses its "Shared" tag
+    if(ent&&ent.kind==='song'&&ent.op==='put'&&ent.payload&&ent.payload.visibility==='shared'){const sg=songs.find(x=>x.id===ent.id);
+      if(sg&&sg.visibility==='shared'){sg.visibility='private';cloudPut(sg);shelfSig='';SH.key=null;renderSongs();cloudToast('Could not share “'+(sg.title||'Untitled')+'”. It stays private.');return}}
+    const n=$('libNote');if(n){n.className='msg err';n.textContent=/MAX_SONGS/.test(e&&e.message)?'Your account is full. Delete a song to save new ones.':'A change could not be saved to your account.'}});
   return cloud.ready}
 function acctShow(list,sh,favs){songs=list||[];if(favs)acctFavs=favs;shelves=shelvesValid(sh)||KLib.newShelves();shelfSig='';renderSongs()}
 async function cloudAuth(u){
@@ -7029,7 +7060,9 @@ let pubFor=null,repFor=null;
 function publishOpen(sg,from){pubFor=sg;$('pubSong').textContent='“'+(sg.title||'Untitled')+'”';$('pubArtist').value=sg.artist||'';dlgOpen($('pubDlg'),from);$('pubArtist').focus()}
 /* shared = the song's data only (KCloud sends the song doc; scans never leave the device), with its ease score */
 function publishSet(sg,on,artist){if(!acct||!songs.includes(sg))return;
-  if(on){const a=String(artist||'').trim().slice(0,200);if(a)sg.artist=a;else delete sg.artist;sg.ease=easeCalc(sg);sg.visibility='shared'}
+  if(on){const a=String(artist||'').trim().slice(0,200),why=KCloud.shareable(a?{...sg,artist:a}:sg);
+    if(why){cloudToast(why==='image'?'This song holds a picture, so it cannot be shared.':'This song is too large to share.');return}
+    if(a)sg.artist=a;else delete sg.artist;sg.ease=easeCalc(sg);sg.visibility='shared'}
   else sg.visibility='private';
   cloudPut(sg);shelfSig='';SH.key=null;SH.rec=null;renderSongs();
   cloudToast(!on?'No longer shared. Copies people saved stay with them.':cloud.online()?'Shared. Others can find it in the Shared library.':'It will be shared when you are back online.')}
@@ -7045,12 +7078,13 @@ $('repForm').addEventListener('submit',async e=>{e.preventDefault();const h=repF
 async function pinSet(h,on){
   try{await cloud.pin(h.id,on);h.pinned=on;SH.rows.forEach(x=>{if(x.id===h.id)x.pinned=on});SH.rec=null;
     cloudToast(on?'Pinned as Recommended':'No longer Recommended');if($('admDlg').open)adminLoad();renderSongs()}
-  catch(e){cloudToast(e&&e.code==='OFFLINE'?'You are offline. Try again when you are back online.':'Could not change it. Only the admin can pin songs.')}}
+  catch(e){cloudToast(e&&e.code==='OFFLINE'?'You are offline. Try again when you are back online.':e&&e.code==='NOT_CHANGED'?'Nothing changed. The song may be gone, or this account is not the admin.':'Could not change it. Only the admin can pin songs.');
+    if($('admDlg').open)adminLoad()}}
 function adminOpen(){$('admMsg').textContent='';dlgOpen($('admDlg'));adminLoad()}
 $('admClose').onclick=()=>$('admDlg').close();
 function admItem(h,acts){const d=document.createElement('div');d.className='adm-it';
   const t=document.createElement('div');t.className='adm-t';const b=document.createElement('b');b.textContent=h.title||'Untitled';
-  const who=document.createElement('span');who.textContent=[h.uploaderName||'Komuz player',h.hidden?'Hidden':null,h.reports.length?plural(h.reports.length,'report'):null].filter(Boolean).join(' · ');t.append(b,who);
+  const who=document.createElement('span');who.textContent=[h.uploaderName||'Komuz player',h.shared===false?'Not shared now':h.hidden?'Hidden':null,h.reports.length?plural(h.reports.length,'report'):null].filter(Boolean).join(' · ');t.append(b,who);
   if(h.reports.length){const r=document.createElement('span');r.textContent=h.reports.map(x=>x.reason).join(' / ');t.appendChild(r)}
   const a=document.createElement('div');a.className='adm-a';
   const mk=(txt,fn,danger)=>{const x=document.createElement('button');x.type='button';x.className='btn ghost small'+(danger?' del':'');x.textContent=txt;x.setAttribute('aria-label',txt+': '+(h.title||'Untitled'));x.onclick=fn;a.appendChild(x)};
@@ -7062,11 +7096,11 @@ async function adminLoad(){const q=$('admQueue'),p=$('admPinned'),st=$('admState
   catch(e){q.textContent='';p.textContent='';st.textContent=e&&e.code==='OFFLINE'?'You are offline. Connect to review songs.':e&&e.code==='42501'?'This account is not the admin.':'Could not load the list. Try again.';return}
   st.textContent='';q.textContent='';p.textContent='';
   if(!l.queue.length)q.appendChild(note('Nothing to review.'));
-  l.queue.forEach(h=>q.appendChild(admItem(h,[['Approve',()=>admAct(h,'approve')],['Remove',()=>admAct(h,'remove'),true]])));
+  l.queue.forEach(h=>q.appendChild(admItem(h,h.shared===false?[['Close reports',()=>admAct(h,'approve')]]:[['Approve',()=>admAct(h,'approve')],['Remove',()=>admAct(h,'remove'),true]])));
   if(!l.pinned.length)p.appendChild(note('No pinned songs. Pin one from its ⋯ in the Shared library.'));
   l.pinned.forEach(h=>p.appendChild(admItem(h,[['Unpin',()=>pinSet(h,false)]])))}
 async function admAct(h,action){
-  try{await cloud.review(h.id,action);SH.key=null;SH.rec=null;cloudToast(action==='approve'?'Approved. It is back in the library.':'Removed from the shared library.');
+  try{await cloud.review(h.id,action);SH.key=null;SH.rec=null;cloudToast(h.shared===false?'Reports closed.':action==='approve'?'Approved. It is back in the library.':'Removed from the shared library.');
     await adminLoad();try{$('admClose').focus({preventScroll:true})}catch(e){}if(LB.tab==='shared')renderSongs()}
   catch(e){$('admState').textContent=e&&e.code==='OFFLINE'?'You are offline. Connect to review songs.':'Could not do that. Try again.'}}
 $('admEase').onclick=async()=>{const b=$('admEase'),m=$('admMsg');b.disabled=true;m.className='msg';m.textContent='Scoring…';

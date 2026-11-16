@@ -3,7 +3,7 @@
 -- Stores only the app's song JSON (notes, tab, tuning...), never scans or images.
 --
 -- Tables: profiles, songs, shelves, favourites, reports.
--- Functions the app calls: search_songs, recommended, review_song (admin), delete_my_account.
+-- Functions the app calls: search_songs, recommended, fav_links, review_song (admin), delete_my_account.
 
 set search_path = public, extensions;
 
@@ -581,6 +581,21 @@ begin
 end
 $$;
 
+-- fav_links: the state of the originals of the caller's own favourites, so the app can tell "newer" (Update
+-- available) from "no longer shared" (the link is dropped) from "hidden until the admin has looked" (the link is
+-- kept). Row-level security hides private and hidden songs from other people, so this runs as the definer; it
+-- answers only for ids the caller has a favourite copy of, and gives no song content.
+create or replace function public.fav_links(ids uuid[])
+returns table (id uuid, visibility text, hidden boolean, updated_at timestamptz)
+language sql stable security definer set search_path = ''
+as $$
+  select s.id, s.visibility, s.hidden, s.updated_at
+  from public.songs s
+  where s.id = any (fav_links.ids)
+    and exists (select 1 from public.favourites f
+                where f.owner = (select auth.uid()) and f.song_id = s.id)
+$$;
+
 -- delete_my_account: removes the signed-in person's account with their profile, songs, shelves, favourites
 -- and reports (copies others made of their songs stay with those people).
 create or replace function public.delete_my_account() returns void
@@ -597,10 +612,12 @@ revoke all on function public.search_songs(text, text, text, int, int) from publ
 revoke all on function public.recommended(int) from public;
 revoke all on function public.review_song(uuid, text) from public, anon;
 revoke all on function public.delete_my_account() from public, anon;
+revoke all on function public.fav_links(uuid[]) from public, anon;
 grant execute on function public.search_songs(text, text, text, int, int) to anon, authenticated;
 grant execute on function public.recommended(int) to anon, authenticated;
 grant execute on function public.review_song(uuid, text) to authenticated;
 grant execute on function public.delete_my_account() to authenticated;
+grant execute on function public.fav_links(uuid[]) to authenticated;
 grant execute on function public.norm(text), public.prefix_tsquery(text),
   public.song_search_vector(text, text, text, text), public.song_json_ok(jsonb),
   public.is_admin(), public.is_privileged() to anon, authenticated;

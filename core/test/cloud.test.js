@@ -639,8 +639,65 @@ test('create(): the admin and favourite checks ask Supabase the way the schema a
   await api.ready;
   assert.strictEqual(await api.isAdmin(), false); // the stand-in answers null
   assert.ok(client.calls.some(c => c.rpc === 'is_admin'));
-  await api.pin('abc', true);
+  // the stand-in returns no row for the update: nothing was pinned, and the caller hears about it
+  await assert.rejects(api.pin('abc', true), e => e.code === 'NOT_CHANGED');
   const pin = client.calls.find(c => c.table === 'songs' && c.ops[0][0] === 'update');
-  assert.deepStrictEqual(pin.ops, [['update', { pinned: true }], ['eq', 'id', 'abc']]);
+  assert.deepStrictEqual(pin.ops, [['update', { pinned: true }], ['eq', 'id', 'abc'], ['select', 'id,pinned']]);
   assert.deepStrictEqual(await api.favs.check(), { updates: [], dropped: [] });
+});
+test('a favourite whose original is hidden by reports keeps its link, and is live again once the admin approves', async () => {
+  const api = await signedIn({ storage: mem() }), meU = api.user();
+  const id = C.uuid();
+  api.fake.seed(OTHER, [song(id, 'Kara Jorgo', [62, 64, 66])]);
+  const fav = await api.favs.add((await api.search({ q: 'jorgo' }))[0]);
+  for (const n of [1, 2, 3]) { api.fake.as(U(n)); await api.report(id, 'Spam'); }
+  api.fake.as(meU);
+  assert.deepStrictEqual(await api.search({ q: 'jorgo' }), [], 'hidden from the library');
+  assert.deepStrictEqual(await api.favs.check(), { updates: [], dropped: [] }, 'hidden: nothing said, nothing dropped');
+  assert.strictEqual((await api.favs.list())[0].fromId, id);
+  // the owner fixes a note while it is hidden: no update is offered yet, and a refresh leaves the copy alone
+  api.fake.seed(OTHER, [song(id, 'Kara Jorgo', [62, 64, 67])]);
+  assert.deepStrictEqual(await api.favs.check(), { updates: [], dropped: [] });
+  const same = await api.favs.refresh(fav.id);
+  assert.strictEqual(same.fromId, id);
+  assert.deepStrictEqual(same.mel.map(n => n.p[0]), [62, 64, 66]);
+  assert.strictEqual(api.fake.server.favourites[0].song_id, id);
+  // the admin approves
+  api.fake.setAdmin(meU.id, true); await api.review(id, 'approve'); api.fake.setAdmin(meU.id, false);
+  assert.deepStrictEqual(await api.favs.check(), { updates: [fav.id], dropped: [] });
+  assert.strictEqual((await api.favs.list())[0].fromId, id, 'link still there');
+  assert.deepStrictEqual((await api.favs.refresh(fav.id)).mel.map(n => n.p[0]), [62, 64, 67]);
+  // fav_links answers only for songs the caller has a copy of
+  const [other] = api.fake.seed(OTHER, [song(C.uuid(), 'Mash Botoy', [57, 59, 61])], { shared: false });
+  assert.deepStrictEqual((await api.fake.backend.songsStamp([id, other.id])).map(r => r.id), [id]);
+});
+test('admin queue: open reports on a song its owner has since unpublished are still listed and can be closed', async () => {
+  const api = await signedIn({ storage: mem() }), meU = api.user();
+  const s = song(C.uuid(), 'Kara Jorgo', [62, 64, 66]);
+  api.fake.seed(OTHER, [s]);
+  api.fake.as(U(1)); await api.report(s.id, 'Offensive');
+  api.fake.seed(OTHER, [s], { shared: false }); // the owner stops sharing
+  api.fake.as(meU); api.fake.setAdmin(meU.id, true);
+  const l = await api.admin.list();
+  assert.deepStrictEqual(l.queue.map(x => [x.id, x.shared, x.reports.length]), [[s.id, false, 1]]);
+  await api.review(s.id, 'approve');
+  assert.deepStrictEqual((await api.admin.list()).queue, []);
+  assert.strictEqual(api.fake.server.songs[0].visibility, 'private', 'approving does not publish it again');
+});
+test('pin says so when nothing changed', async () => {
+  const api = await signedIn({ storage: mem() }), meU = api.user();
+  const [row] = api.fake.seed(OTHER, [song(C.uuid(), 'Kara Jorgo', [62, 64, 66])]);
+  api.fake.setAdmin(meU.id, true);
+  await api.pin(row.id, true);
+  assert.strictEqual(api.fake.server.songs[0].pinned, true);
+  await assert.rejects(api.pin(C.uuid(), true), e => e.code === 'NOT_CHANGED'); // no such song
+});
+test('shareable: no pictures, at most 200 kB', () => {
+  const ok = song(C.uuid(), 'Kara Jorgo', [62, 64, 66]);
+  assert.strictEqual(C.shareable(ok), null);
+  assert.strictEqual(C.shareable({ ...ok, score: { page: 'data:image/png;base64,AAAA' } }), 'image');
+  assert.strictEqual(C.shareable({ ...ok, desc: 'DATA:IMAGE/jpeg;base64,AA' }), 'image');
+  assert.strictEqual(C.shareable({ ...ok, tab: 'x'.repeat(200001) }), 'size');
+  assert.strictEqual(C.shareable({ ...ok, tab: 'x'.repeat(150000) }), null);
+  assert.strictEqual(C.shareable(null), 'size');
 });

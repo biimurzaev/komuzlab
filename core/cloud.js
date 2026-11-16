@@ -231,7 +231,7 @@ function core(be, o) {
   const unlink = id => favPatch(id, { song_id: null }, f => ({ ...f, fromId: null }));
   let adminOf = null; // {uid, v}: the last answer to "is this account the admin"
   async function adminOnly() { need(); onlineOnly(); if (!(await api.isAdmin())) throw appErr('42501', 'admins only'); }
-  const sharedPlus = r => ({ ...fromShared(r), hidden: !!r.hidden, reports: (r.reports || []).map(x => ({ reason: x.reason || '', at: x.created_at || null })) });
+  const sharedPlus = r => ({ ...fromShared(r), shared: r.visibility !== 'private', hidden: !!r.hidden, reports: (r.reports || []).map(x => ({ reason: x.reason || '', at: x.created_at || null })) });
 
   function notify() { subs.forEach(cb => { try { cb(user); } catch (e) {} }); }
   function remember(u) { const c = cacheAll(); c.users[u.id] = { ...(c.users[u.id] || {}), user: u }; c.last = u.id; st.set(CACHE, c); }
@@ -322,16 +322,18 @@ function core(be, o) {
       async remove(id) { await write('fav', id, 'del', null, c => ({ favs: c.favs.filter(f => f.id !== id) })); },
       /* looks at the originals of your copies (online only). updates: ids of copies whose original is newer
          ("Update available"); dropped: ids of copies whose original is no longer shared: their link is removed
-         (fromId null), the copy stays as it is. A copy whose original was deleted has lost its link on the server already. */
+         (fromId null), the copy stays as it is. A copy whose original was deleted has lost its link on the server already.
+         An original hidden by reports keeps its link and is passed over until the admin has looked. */
       async check() {
         need(); onlineOnly();
         const linked = (await api.favs.list()).filter(f => f.fromId), updates = [], dropped = [];
         if (!linked.length) return { updates, dropped };
         const rows = await be.songsStamp([...new Set(linked.map(f => f.fromId))]);
-        const at = new Map((rows || []).map(r => [r.id, Date.parse(r.updated_at) || 0]));
+        const by = new Map((rows || []).map(r => [r.id, r]));
         for (const f of linked) {
-          if (!at.has(f.fromId)) dropped.push(f.id);
-          else if (at.get(f.fromId) > (f.fromUpdated || 0)) updates.push(f.id);
+          const r = by.get(f.fromId);
+          if (!r || r.visibility !== 'shared') dropped.push(f.id);
+          else if (!r.hidden && (Date.parse(r.updated_at) || 0) > (f.fromUpdated || 0)) updates.push(f.id);
         }
         for (const id of dropped) { try { await unlink(id); } catch (e) {} }
         return { updates, dropped };
@@ -343,8 +345,10 @@ function core(be, o) {
         const f = (await api.favs.list()).find(x => x.id === id);
         if (!f) throw appErr('NOT_FOUND');
         if (!f.fromId) return f;
-        const row = await be.sharedGet(f.fromId);
-        if (!row) { await unlink(id); return { ...f, fromId: null }; }
+        const [link] = await be.songsStamp([f.fromId]) || [];
+        if (!link || link.visibility !== 'shared') { await unlink(id); return { ...f, fromId: null }; }
+        const row = link.hidden ? null : await be.sharedGet(f.fromId);
+        if (!row) return f; // hidden until the admin has looked: the copy and its link stay as they are
         const { id: _i, visibility: _v, ...snapshot } = fromRow({ ...row, visibility: 'shared' });
         const app = { ...snapshot, id, fromId: f.fromId, fromUser: f.fromUser, fromName: f.fromName, fromUpdated: Date.parse(row.updated_at) || null };
         await favPatch(id, { snapshot, from_updated: row.updated_at }, () => app);
@@ -364,14 +368,20 @@ function core(be, o) {
       return !!(adminOf && adminOf.uid === u.id && adminOf.v);
     },
     async review(songId, action) { need(); if (action !== 'approve' && action !== 'remove') throw appErr('BAD_ACTION'); onlineOnly(); await be.review(songId, action); },
-    async pin(songId, on) { need(); onlineOnly(); await be.pin(songId, !!on); },
+    /* throws NOT_CHANGED when the song is not there or the server left it as it was (only the admin's pin sticks) */
+    async pin(songId, on) {
+      need(); onlineOnly();
+      const rows = await be.pin(songId, !!on);
+      if (!rows || !rows[0] || !!rows[0].pinned !== !!on) throw appErr('NOT_CHANGED', 'the song was not changed');
+    },
     admin: {
-      /* -> {queue: shared songs that are hidden or have open reports, pinned: the Recommended ones}; each a search
-         result plus hidden and reports [{reason, at}] */
+      /* -> {queue: songs that are hidden or have open reports (also ones the owner has since stopped sharing:
+         shared false; reviewing them closes the reports), pinned: the Recommended ones}; each a search result plus
+         shared, hidden and reports [{reason, at}] */
       async list() {
         await adminOnly();
         const rows = (await be.adminList() || []).map(sharedPlus);
-        return { queue: rows.filter(r => r.hidden || r.reports.length), pinned: rows.filter(r => r.pinned) };
+        return { queue: rows.filter(r => r.reports.length || (r.hidden && r.shared)), pinned: rows.filter(r => r.pinned && r.shared) };
       },
       /* scores again every song whose ease_version is missing or older than version, yours and everyone's
          (the schema lets the admin update any song; ease alone does not move a song's updated_at).
@@ -517,11 +527,11 @@ function supabaseBackend(o) {
     favInsert: row => q(c => c.from('favourites').upsert(row, { onConflict: 'id', ignoreDuplicates: true })),
     favDelete: id => q(c => c.from('favourites').delete().eq('id', id)),
     favUpdate: (id, patch) => q(c => c.from('favourites').update(patch).eq('id', id)),
-    /* which of these songs are in the shared library now, and when each last changed (100 ids per request) */
+    /* the originals of your copies as they are now: [{id, visibility, hidden, updated_at}] for those that still exist
+       (fav_links answers only for songs you have a copy of, hidden or private ones included; 100 ids per request) */
     async songsStamp(ids) {
       const out = [];
-      for (let i = 0; i < ids.length; i += 100) out.push(...(await q(c => c.from('songs').select('id,updated_at')
-        .in('id', ids.slice(i, i + 100)).eq('visibility', 'shared').eq('hidden', false)) || []));
+      for (let i = 0; i < ids.length; i += 100) out.push(...(await q(c => c.rpc('fav_links', { ids: ids.slice(i, i + 100) })) || []));
       return out;
     },
     async sharedGet(id) {
@@ -529,12 +539,12 @@ function supabaseBackend(o) {
       return rows && rows[0] || null;
     },
     isAdmin: () => q(c => c.rpc('is_admin')),
-    /* admins read every song and report (RLS): shared songs that are hidden, pinned or have open reports */
+    /* admins read every song and report (RLS): shared songs that are hidden or pinned, and any song with open reports */
     async adminList() {
       const reps = await q(c => c.from('reports').select('song_id,reason,created_at').eq('status', 'open').order('created_at').limit(1000)) || [];
       const ids = [...new Set(reps.map(r => r.song_id))].slice(0, 100);
-      const songs = await q(c => c.from('songs').select(SHARED_COLS + ',hidden,level')
-        .or('hidden.eq.true,pinned.eq.true' + (ids.length ? ',id.in.(' + ids.join(',') + ')' : '')).eq('visibility', 'shared')
+      const songs = await q(c => c.from('songs').select(SHARED_COLS + ',hidden,level,visibility')
+        .or('and(visibility.eq.shared,hidden.eq.true),and(visibility.eq.shared,pinned.eq.true)' + (ids.length ? ',id.in.(' + ids.join(',') + ')' : ''))
         .order('updated_at', { ascending: false }).limit(500)) || [];
       const owners = [...new Set(songs.map(s => s.owner))];
       const profs = owners.length ? await q(c => c.from('profiles').select('id,display_name,avatar_url').in('id', owners)) || [] : [];
@@ -550,7 +560,7 @@ function supabaseBackend(o) {
     recommended: lim => q(c => c.rpc('recommended', { lim })),
     report: row => q(c => c.from('reports').insert(row)),
     review: (song, action) => q(c => c.rpc('review_song', { song, action })),
-    pin: (id, on) => q(c => c.from('songs').update({ pinned: on }).eq('id', id)),
+    pin: (id, on) => q(c => c.from('songs').update({ pinned: on }).eq('id', id).select('id,pinned')),
     deleteAccount: () => q(c => c.rpc('delete_my_account')),
   };
 }
@@ -656,15 +666,19 @@ function fake(o) {
       chk(); const uid = me(), f = db.favourites.find(x => x.id === id && x.owner === uid);
       if (f) { Object.assign(f, clone(patch), { updated_at: ts() }); log.push('fav:upd:' + id); save(); }
     },
-    async songsStamp(ids) { chk(); const want = new Set(ids); return visible().filter(r => want.has(r.id)).map(r => ({ id: r.id, updated_at: r.updated_at })); },
+    /* fav_links: only songs the caller has a copy of, whatever their state */
+    async songsStamp(ids) {
+      chk(); const uid = me(), want = new Set(ids), own = new Set(db.favourites.filter(f => f.owner === uid).map(f => f.song_id));
+      return db.songs.filter(r => want.has(r.id) && own.has(r.id)).map(r => ({ id: r.id, visibility: r.visibility, hidden: !!r.hidden, updated_at: r.updated_at }));
+    },
     async sharedGet(id) { chk(); const r = visible().find(x => x.id === id); return r ? sharedRow(r) : null; },
     async isAdmin() { chk(); return isAdmin(); },
     async adminList() {
       chk(); if (!isAdmin()) throw appErr('42501', 'admins only');
       const open = db.reports.filter(r => r.status === 'open');
-      return db.songs.filter(s => s.visibility === 'shared' && (s.hidden || s.pinned || open.some(r => r.song_id === s.id)))
+      return db.songs.filter(s => (s.visibility === 'shared' && (s.hidden || s.pinned)) || open.some(r => r.song_id === s.id))
         .sort((a, b) => b.updated_at.localeCompare(a.updated_at))
-        .map(s => ({ ...sharedRow(s), hidden: !!s.hidden, reports: clone(open.filter(r => r.song_id === s.id)) }));
+        .map(s => ({ ...sharedRow(s), visibility: s.visibility, hidden: !!s.hidden, reports: clone(open.filter(r => r.song_id === s.id)) }));
     },
     async easeStale(version, lim, after) {
       chk(); const uid = me(), adm = isAdmin();
@@ -713,7 +727,8 @@ function fake(o) {
       if (s) { if (action === 'approve') s.hidden = false; else { s.hidden = true; s.visibility = 'private'; } }
       db.reports.forEach(r => { if (r.song_id === song) r.status = 'done'; }); save();
     },
-    async pin(id, on) { chk(); if (!isAdmin()) throw appErr('42501', 'admins only'); const s = db.songs.find(r => r.id === id); if (s) s.pinned = on; save(); },
+    async pin(id, on) { chk(); if (!isAdmin()) throw appErr('42501', 'admins only'); const s = db.songs.find(r => r.id === id); if (s) s.pinned = on; save();
+      return s ? [{ id, pinned: s.pinned }] : []; },
     async deleteAccount() {
       chk(); const uid = me(), gone = new Set(mineRows('songs', uid).map(r => r.id));
       db.songs = db.songs.filter(r => r.owner !== uid); db.shelves = db.shelves.filter(r => r.owner !== uid);
@@ -747,7 +762,16 @@ function fake(o) {
   return api;
 }
 
-const KCloud = { create, fake, SB_ESM, AUTH_KEY, OUTBOX, CACHE, uuid, isUuid, tuningName, toRow, fromRow, fromShared,
+/* may this song go to the shared library? null: yes; 'image': it carries a picture (a scan must never be shared);
+   'size': over 200 kB (or not a song) */
+const SHARE_MAX = 200000;
+function shareable(song) {
+  if (!song || typeof song !== 'object') return 'size';
+  let s = ''; try { s = JSON.stringify(song); } catch (e) { return 'size'; }
+  return /data:image/i.test(s) ? 'image' : s.length > SHARE_MAX ? 'size' : null;
+}
+
+const KCloud = { create, fake, shareable, SB_ESM, AUTH_KEY, OUTBOX, CACHE, uuid, isUuid, tuningName, toRow, fromRow, fromShared,
   rekeyShelves, searchParams, hasSession: s => { try { return !!(s || G.localStorage).getItem(AUTH_KEY); } catch (e) { return false; } } };
 if (typeof module !== 'undefined' && module.exports) module.exports = KCloud; else root.KCloud = KCloud;
 })(typeof self !== 'undefined' ? self : this);
