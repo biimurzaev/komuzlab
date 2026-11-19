@@ -1263,6 +1263,8 @@ body.on-launch .topbar,body.on-launch .skip{display:none}
       <button class="pbtn" id="nvMenuBtn" aria-label="More options" aria-expanded="false" aria-controls="nvMenu"><svg class="ic" aria-hidden="true"><use href="#i-sliders-horizontal"/></svg></button>
       <div class="vw-pop nv-menu" id="nvMenu" role="dialog" aria-label="Play mode options" hidden>
         <div class="nv-mview" id="nvMenuView" hidden></div>
+        <div class="lbl">On the neck</div>
+        <div class="seg" id="nvNeckShow" role="group" aria-label="On the neck"><button data-nvneck="fingers">Fingers 1–4 + position</button><button data-nvneck="nums">Numbers 1–15</button></div>
         <label class="opt"><input type="checkbox" id="nvNames"><span>Note names</span></label>
         <label class="opt"><input type="checkbox" id="nvReal"><span>Real samples</span></label>
         <label class="opt" id="nmWait" hidden><input type="checkbox" id="nvWait"><span>Wait for me</span></label>
@@ -4319,7 +4321,7 @@ const BODYX=BODY;
 function bodyHalf(x){if(x<JOINT)return halfW(Math.max(x,0));if(x>=END)return 0;
   for(let i=1;i<BODYX.length;i++)if(x<=BODYX[i][0]){const a=BODYX[i-1],b=BODYX[i],t=(x-a[0])/(b[0]-a[0]);return a[1]+(b[1]-a[1])*t}return 0}
 const stringZ=(s,x)=>(s-2)*gap(x);
-const dotZ=x=>(stringZ(2,x)+stringZ(3,x))/2;
+const dotZ=x=>(stringZ(1,x)+stringZ(2,x))/2; // the white dots sit between strings 1 and 2
 const VIEWS={side:{yaw:.78,pitch:.95,roll:-.14,cx:.5,cy:.44,far:104,near:36,whole:34,lens:1.05},
   rise:{yaw:1.0,pitch:.8,roll:-.05,cx:.46,cy:.48,far:100,near:40,whole:40,lens:1.1},
   front:{yaw:3.1416,pitch:1.48,roll:0,cx:.5,cy:.5,far:170,near:44,whole:49,lens:1.05}}; // front: face-on, as if someone in front of you plays it: body left, neck right
@@ -6792,7 +6794,7 @@ const NV_DEF={view:'side',zoom:.35,show:'tab',names:true};
 /* the remembered choices, each checked (a bad or missing value falls back to the default) */
 function nvState(s){s=s&&typeof s==='object'?s:{};
   const z=typeof s.zoom==='number'&&isFinite(s.zoom)?Math.max(0,Math.min(1,s.zoom)):NV_DEF.zoom;
-  return {view:s.view==='rise'||s.view==='front'?s.view:'side',zoom:z,show:s.show==='sheet'||s.show==='nums'?s.show:'tab',names:typeof s.names==='boolean'?s.names:NV_DEF.names}}
+  return {view:s.view==='rise'||s.view==='front'?s.view:'side',zoom:z,show:s.show==='sheet'||s.show==='nums'?s.show:'tab',names:typeof s.names==='boolean'?s.names:NV_DEF.names,neck:s.neck==='nums'?'nums':'fingers'}}
 /* one easing step toward a target; lands exactly on it once close, so the frames can stop */
 function nvEase(v,to,k){const n=v+(to-v)*k;return Math.abs(to-n)<1e-3?to:n}
 const NV_FLASH=0.6; // seconds a pressed spot stays lit
@@ -6827,7 +6829,7 @@ function nvLanes(H){const gap=Math.min(30,(H-30)/3),l1=gap+4,box=Math.min(18,gap
 const nvStaffSp=H=>Math.min(9,H/14);
 /* nv-pure:end */
 const NV=nvState(lsGet('komuz-nv'));
-const nvSave=()=>lsSet('komuz-nv',{view:NV.view,zoom:NV.zoom,show:NV.show,names:NV.names});
+const nvSave=()=>lsSet('komuz-nv',{view:NV.view,zoom:NV.zoom,show:NV.show,names:NV.names,neck:NV.neck});
 let pOpen=false,nvRAF=0,nvLast=0,wakeLock=null,nvW=0,nvH=0,nvDPR=1,nvFont='system-ui',nvCamera=null;
 /* filled by the song (play along): nvNow = KNeck.at(…) {cur,next,win} or null; nvPlaying while it plays; nvGlow = 1 on each new note */
 let nvNow=null,nvPlaying=false,nvGlow=0;
@@ -6919,10 +6921,11 @@ function nvDraw(tm){
   g.save();path(nb);g.clip();
   for(const q of nvGrain){const zz=q.z*half(30);line(P(q.x0,0,zz),P(q.x1,0,zz+q.z*.4),1,`rgba(30,10,4,${q.a})`)}
   {const m=J*.45,a=P(m,0,-half(m)),b=P(m,0,half(m)),gr=g.createLinearGradient(a.x,a.y,b.x,b.y);gr.addColorStop(0,'rgba(255,214,170,0)');gr.addColorStop(.3,'rgba(255,214,170,.13)');gr.addColorStop(.55,'rgba(255,214,170,0)');poly(nb,gr)}
-  // the komuz's small white dots, between strings 2 and 3
+  // the komuz's small white dots, between strings 1 and 2
   for(const o of NV_DOTS){const x=noteX(o);path(flat(circ(x,K.dotZ(x),.42,16),.02));g.fillStyle='#F3ECE0';g.fill()}
   // position band (the window in use)
-  if(nvBand.on>.01){const q=[P(nvBand.a,.05,-half(nvBand.a)),P(nvBand.b,.05,-half(nvBand.b)),P(nvBand.b,.05,half(nvBand.b)),P(nvBand.a,.05,half(nvBand.a))];
+  const nums=NV.neck==='nums'; // Numbers: the plain semitone on the badge, no position band
+  if(nvBand.on>.01&&!nums){const q=[P(nvBand.a,.05,-half(nvBand.a)),P(nvBand.b,.05,-half(nvBand.b)),P(nvBand.b,.05,half(nvBand.b)),P(nvBand.a,.05,half(nvBand.a))];
     poly(q,`rgba(255,196,150,${.20*nvBand.on})`);path(q);g.strokeStyle=`rgba(255,196,150,${.7*nvBand.on})`;g.lineWidth=1.5;g.stroke()}
   g.restore();
   // nut
@@ -6933,7 +6936,7 @@ function nvDraw(tm){
   for(let o=1;o<=K.MAXO;o++){const p=P(noteX(o),1.2,-bh(noteX(o))-2.6),inW=win!=null&&o>=win&&o<=win+3;
     g.font=`${inW?600:400} ${Math.max(9,Math.min(15,p.k*2.4))}px ${nvFont}`;
     g.fillStyle=inW?'#F3C9B4':NV_DOTS.includes(o)?'rgba(241,231,216,.75)':'rgba(169,154,136,.6)';g.fillText(o,p.x,p.y)}
-  if(nvNow&&nvBand.on>.01){const p=P((nvBand.a+nvBand.b)/2,1.2,-half(20)-6.5);g.font=`500 13px ${nvFont}`;g.fillStyle=`rgba(232,135,95,${nvBand.on})`;g.fillText('Position '+posTag(nvNow.win),p.x,p.y)}
+  if(nvNow&&nvBand.on>.01&&!nums){const p=P((nvBand.a+nvBand.b)/2,1.2,-half(20)-6.5);g.font=`500 13px ${nvFont}`;g.fillStyle=`rgba(232,135,95,${nvBand.on})`;g.fillText('Position '+posTag(nvNow.win),p.x,p.y)}
   // strings
   for(let s=1;s<=3;s++){const p0=P(0,.35,sz(s,0)),p1=P(BR,1.7,sz(s,BR)),p2=P(TAIL,.3,sz(s,BR)*.6);line(p1,p2,1.2,'rgba(236,224,204,.7)');line(p0,p1,s===2?2:1.6,'rgba(236,224,204,.85)');line(p0,p1,.6,'rgba(255,255,255,.5)')}
   const at=n=>{const x=noteX(n.off);return P(x,.4,sz(n.s,x))};
@@ -6950,14 +6953,14 @@ function nvDraw(tm){
       const gr=g.createRadialGradient(p.x,p.y,0,p.x,p.y,r*2.3);gr.addColorStop(0,'rgba(255,190,140,.85)');gr.addColorStop(.35,'rgba(232,135,95,.45)');gr.addColorStop(1,'rgba(232,135,95,0)');
       g.fillStyle=gr;g.beginPath();g.arc(p.x,p.y,r*2.3,0,7);g.fill();g.fillStyle='#FFE3CF';g.beginPath();g.arc(p.x,p.y,r*.5,0,7);g.fill();
       const by=p.y+30;line({x:p.x,y:p.y+r*.6},{x:p.x,y:by-10},1,'rgba(241,231,216,.4)');
-      g.fillStyle='#F1E7D8';g.beginPath();g.arc(p.x,by,10,0,7);g.fill();g.fillStyle='#14110F';g.font=`600 12px ${nvFont}`;g.fillText(x.f||0,p.x,by+.5)}
+      g.fillStyle='#F1E7D8';g.beginPath();g.arc(p.x,by,10,0,7);g.fill();g.fillStyle='#14110F';g.font=`600 12px ${nvFont}`;g.fillText(nums?x.off:(x.f||0),p.x,by+.5)}
     const p=at(cur),pulse=nvPulse(nvGlow,rm),r=Math.max(8,p.k*1.6)*(1+pulse*.5);
     const gr=g.createRadialGradient(p.x,p.y,0,p.x,p.y,r*2.6);gr.addColorStop(0,'rgba(255,190,140,.95)');gr.addColorStop(.35,'rgba(232,135,95,.55)');gr.addColorStop(1,'rgba(232,135,95,0)');
     g.fillStyle=gr;g.beginPath();g.arc(p.x,p.y,r*2.6,0,7);g.fill();
     g.fillStyle='#FFE3CF';g.beginPath();g.arc(p.x,p.y,r*.55,0,7);g.fill();
     const by=Math.max(18,p.y-44-pulse*6);line({x:p.x,y:p.y-r*.6},{x:p.x,y:by+13},1,'rgba(241,231,216,.45)');
     g.fillStyle='#F1E7D8';g.beginPath();g.arc(p.x,by,13,0,7);g.fill();
-    g.fillStyle='#14110F';g.font=`600 14px ${nvFont}`;g.fillText(cur.f===0?'0':cur.f,p.x,by+.5)}
+    g.fillStyle='#14110F';g.font=`600 14px ${nvFont}`;g.fillText(nums?cur.off:(cur.f===0?'0':cur.f),p.x,by+.5)}
   // pressed spots: a short glow, and the note's name above it
   for(const f of nvFlashes){const a=Math.max(0,1-(now-f.t0)/NV_FLASH),p=at(f),r=Math.max(7,p.k*1.4);
     const gr=g.createRadialGradient(p.x,p.y,0,p.x,p.y,r*2.4);gr.addColorStop(0,`rgba(255,236,214,${.95*a})`);gr.addColorStop(.4,`rgba(232,135,95,${.5*a})`);gr.addColorStop(1,'rgba(232,135,95,0)');
@@ -7033,9 +7036,11 @@ if(window.ResizeObserver){const ro=new ResizeObserver(()=>nvSize());ro.observe($
 function nvSync(){
   document.querySelectorAll('[data-nvview]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.nvview===NV.view)));
   document.querySelectorAll('[data-nvshow]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.nvshow===NV.show)));
+  document.querySelectorAll('[data-nvneck]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.nvneck===NV.neck)));
   $('nvZoom').value=Math.round(NV.zoom*100);$('nvNames').checked=NV.names;$('nvReal').checked=soundMode==='komuz'}
 function nvSetView(v){if(v===NV.view||!KNeck.VIEWS[v])return;NVC.from=nvView();NVC.to=KNeck.VIEWS[v];NVC.blend=0;NV.view=v;nvSave();nvSync();nvKick()}
 document.querySelectorAll('[data-nvview]').forEach(b=>b.onclick=()=>nvSetView(b.dataset.nvview));
+document.querySelectorAll('[data-nvneck]').forEach(b=>b.onclick=()=>{NV.neck=b.dataset.nvneck;nvSave();nvSync();nvKick()});
 document.querySelectorAll('[data-nvshow]').forEach(b=>b.onclick=()=>{NV.show=b.dataset.nvshow;nvSave();nvSync();nvKick()});
 $('nvZoom').oninput=()=>{NV.zoom=Number($('nvZoom').value)/100;nvSave();nvKick()};
 $('nvNames').onchange=()=>{NV.names=$('nvNames').checked;nvSave();nvKick()};
