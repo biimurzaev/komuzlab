@@ -4458,8 +4458,8 @@ const MODELS=[
   {id:'classic',name:{en:'Classic',ky:'Классика'},seed:21,tone:3600,
    pts:BODY_PTS,
    rough:0,D:.105,hole:[-.012,.53],
-   top:['#dcbb80','#e7cb94','#cfa96c','#f0dbab','#c59d62','#e2c389'],grain:['#b98f58','#f4e2b8','#a67e4c','#d1ad73'],edge:'#8a6238',edgeW:18,edgeA:.3,edgeN:2,
-   back:['#a57c4b','#b98f58','#8f683e','#c49a62','#7d5a36'],
+   top:['#dcbb80','#e7cb94','#cfa96c','#f0dbab','#c59d62','#e2c389'],grain:['#b98f58','#f4e2b8','#a67e4c','#d1ad73'],edge:'#8a6238',edgeW:18,edgeA:.14,edgeN:1,
+   back:['#dcbb80','#e7cb94','#cfa96c','#e2c389','#c59d62'],
    neck:['#7a4630','#93573a','#5c3323','#a86a45','#6b3c29','#84503a'],head:['#3a2019','#4a2a20','#2a1712','#553126'],
    nw0:.062,nw1:.058,hw:0,ht:.008,bend:0,tip:.07,
    peg:['#2a1a15','#3a251d','#1c110e','#4a3026'],bridge:['#8d4a30','#a55d3c','#703824','#b87049'],
@@ -4476,8 +4476,8 @@ const MODELS=[
   {id:'modern',name:{en:'Modern',ky:'Заманбап'},seed:133,tone:4300,
    pts:BODY_PTS,
    rough:0,D:.095,hole:[-.012,.6],
-   top:['#ead7b4','#f3e5c8','#dfc9a2','#f7ecd4','#e4cfa8','#eedcba'],grain:['#d2b98e','#fbf2de','#c9ad80','#e0c9a0'],edge:'#b9986a',edgeW:14,edgeA:.26,edgeN:2,
-   back:['#d2b88e','#dfc8a0','#bfa278','#e6d2ae','#b0926a'],
+   top:['#ead7b4','#f3e5c8','#dfc9a2','#f7ecd4','#e4cfa8','#eedcba'],grain:['#d2b98e','#fbf2de','#c9ad80','#e0c9a0'],edge:'#b9986a',edgeW:14,edgeA:.14,edgeN:1,
+   back:['#ead7b4','#f3e5c8','#dfc9a2','#eedcba','#e4cfa8'],
    neck:['#4a2630','#5c2f3a','#381c26','#6b3a44','#2e1720','#532a36'],head:['#2a1820','#35202a','#1e1118','#40262f'],
    nw0:.062,nw1:.058,hw:0,ht:.01,bend:0,tip:.07,
    peg:['#6b3528','#814534','#52271d','#96553f'],bridge:['#d9bd92','#e8d2ab','#c4a478','#f0dfbe'],
@@ -4527,7 +4527,8 @@ function paintBodyTex(m){
     for(let i=0;i<46;i++){const x=X((R()-.5)*.5),y=Y(R()),a=R()*TAU,l=20+R()*90;stroke(c,line(x,y,x+Math.cos(a)*l,y+Math.sin(a)*l,3),1.4,R()<.5?'#2f2018':'#e9dcc0',.3+R()*.3,{dry:.5,base:0,wob:.2})}
   }
   // painted edge: worn, darker rim following the outline
-  [[X,m.edge,m.edgeW,m.edgeA],[XB,'#2a1810',26,.34]].forEach(([fx,col,w,a])=>{
+  // (the aged Toktogul also gets a dark rim on its sides; the others keep light sides, no dark band at the edge)
+  [[X,m.edge,m.edgeW,m.edgeA],...(m.aged?[[XB,'#2a1810',26,.34]]:[])].forEach(([fx,col,w,a])=>{
     for(const s of[-1,1])for(let n=0;n<m.edgeN;n++){
       const pts=[];for(let k=0;k<=44;k++){const t=k/44;pts.push([fx(s*(halfW(m,t,s)-.004-n*.006)),Y(t)])}
       stroke(c,pts,w*(1-n*.15),col,a,{dry:.55,gap:2,dash:150});
