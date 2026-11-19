@@ -6907,7 +6907,7 @@ function nvDraw(tm){
   // bridge
   poly([P(BR-.8,1.6,-3.6),P(BR+.8,1.6,-3.6),P(BR+.8,1.6,3.6),P(BR-.8,1.6,3.6)],'#B07A45');poly([P(BR-.8,0,3.6),P(BR+.8,0,3.6),P(BR+.8,1.6,3.6),P(BR-.8,1.6,3.6)],'#5E3418');
   // head: long and narrow with a rounded tip; the pegs (ears) stick out on the left as you face the komuz (the near side)
-  const hh=1.85,tip=Array.from({length:13},(_,i)=>{const a=Math.PI/2+i/12*Math.PI;return [X0+hh+Math.cos(a)*hh,Math.sin(a)*hh]});
+  const hh=half(0),tip=Array.from({length:13},(_,i)=>{const a=Math.PI/2+i/12*Math.PI;return [X0+hh+Math.cos(a)*hh,Math.sin(a)*hh]});
   poly(flat([[0,-hh],...tip.slice().reverse(),[0,hh]]),'#6C321E');
   poly([P(X0+hh,0,hh),P(0,0,hh),P(0,-3.4,hh),P(X0+hh,-3.4,hh)],'#3E1B0F');
   for(const px of [-4.4,-11.3,-17.3]){const a=P(px,-1.2,hh),b=P(px,-1.2,hh+2.8);line(a,b,Math.max(3,a.k*1.1),'#8D4D2C');g.fillStyle='#A0603A';g.beginPath();g.arc(b.x,b.y,Math.max(2.5,b.k*.9),0,7);g.fill()}
