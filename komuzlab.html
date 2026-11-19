@@ -549,6 +549,14 @@ button.lr-tag:disabled{opacity:.45;cursor:default}
 .pbtn:hover{background:var(--accent-soft)}
 .nv-mwrap{position:relative;flex:none}
 .nv-menu{top:auto;bottom:calc(100% + var(--space-75))}
+.nv-mview{display:flex;flex-direction:column;align-items:flex-start;gap:var(--space-100);padding-bottom:var(--space-100);border-bottom:1px solid var(--line)}
+.nv-bar .nv-mview .nv-lab input[type=range]{width:160px}
+/* a short screen (a phone on its side): the neck keeps most of the height. The bar stays one row (Show, Camera and Zoom
+   move into the menu; Songs, Loop and Tempo keep their names for screen readers only) and the strip is 84 px */
+@media (max-height:500px){.nv-bar{flex-wrap:nowrap;padding-block:var(--space-50)}.nv-strip{height:84px}
+  #nvSongs>span,#nvLoop>span,.nv-tl{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+  .nv-bar .pbtn{width:36px;height:36px}.nv-bar .nv-lab input[type=range]{width:68px;min-width:48px;flex:0 1 auto}.nv-bar select{min-width:0;flex:0 1 auto}
+  .nv-menu{max-height:calc(100svh - 120px);overflow-y:auto}}
 /* the Songs sheet over the stage: from the bottom on a phone, a panel in the middle on a wider screen */
 .nv-lib{position:absolute;inset:0;z-index:5;background:rgba(15,15,14,.6);display:flex;align-items:flex-end;justify-content:center}
 .nv-lib-in{width:100%;max-height:82%;display:flex;flex-direction:column;background:var(--surface);color:var(--ink);border:1px solid var(--line);border-bottom:0;border-radius:var(--radius-xl) var(--radius-xl) 0 0;box-shadow:0 8px 24px rgba(0,0,0,.3);padding-bottom:env(safe-area-inset-bottom,0px)}
@@ -1239,19 +1247,21 @@ body.on-launch .topbar,body.on-launch .skip{display:none}
     <button class="pbtn" id="pExit" aria-label="Close play mode"><svg class="ic" aria-hidden="true"><use href="#i-x"/></svg></button>
     <button class="btn ghost small" id="nvSongs" aria-haspopup="dialog" aria-expanded="false" aria-controls="nvLib"><svg class="ic" aria-hidden="true"><use href="#i-books"/></svg><span>Songs</span></button>
     <span class="nv-grp" id="nvSongCtl" hidden>
+      <button class="pbtn" id="nvBack" aria-label="Back to start"><svg class="ic" aria-hidden="true"><use href="#i-skip-back"/></svg></button>
       <button class="btn small" id="nvPlay"><svg class="ic" aria-hidden="true"><use href="#i-play"/></svg><span>Play</span></button>
-      <label class="nv-lab">Tempo <input type="range" id="nvTempo" min="40" max="160" step="5" value="100"><span class="mono" id="nvTempoV">100</span></label>
+      <label class="nv-lab"><span class="nv-tl">Tempo</span> <input type="range" id="nvTempo" min="40" max="160" step="5" value="100" aria-label="Tempo"><span class="mono" id="nvTempoV">100</span></label>
       <select id="nvSec" aria-label="Section"><option value="">Whole song</option></select>
       <button class="chip" id="nvLoop" aria-pressed="false"><svg class="ic" aria-hidden="true"><use href="#i-arrow-clockwise"/></svg><span>Loop</span></button>
-      <div class="seg" role="group" aria-label="Show"><button data-nvshow="tab">Tab</button><button data-nvshow="sheet">Sheet</button></div>
+      <div class="seg" id="nvShow" role="group" aria-label="Show"><button data-nvshow="tab">Tab</button><button data-nvshow="sheet">Sheet</button></div>
     </span>
-    <label class="nv-lab">Zoom <input type="range" id="nvZoom" min="0" max="100" value="35"></label>
-    <div class="seg" role="group" aria-label="Camera"><button data-nvview="side">Across</button><button data-nvview="rise">Up the neck</button></div>
-    <span class="nv-sp"></span>
+    <label class="nv-lab" id="nvZoomLab">Zoom <input type="range" id="nvZoom" min="0" max="100" value="35"></label>
+    <div class="seg" id="nvCam" role="group" aria-label="Camera"><button data-nvview="side">Across</button><button data-nvview="rise">Up the neck</button></div>
+    <span class="nv-sp" id="nvSp"></span>
     <button class="pbtn" id="pFull" aria-label="Full screen"><svg class="ic" aria-hidden="true"><use href="#i-arrows-out-simple"/></svg></button>
     <div class="nv-mwrap">
       <button class="pbtn" id="nvMenuBtn" aria-label="More options" aria-expanded="false" aria-controls="nvMenu"><svg class="ic" aria-hidden="true"><use href="#i-sliders-horizontal"/></svg></button>
       <div class="vw-pop nv-menu" id="nvMenu" role="dialog" aria-label="Play mode options" hidden>
+        <div class="nv-mview" id="nvMenuView" hidden></div>
         <label class="opt"><input type="checkbox" id="nvNames"><span>Note names</span></label>
         <label class="opt"><input type="checkbox" id="nvReal"><span>Real samples</span></label>
         <label class="opt" id="nmWait" hidden><input type="checkbox" id="nvWait"><span>Wait for me</span></label>
@@ -6398,7 +6408,7 @@ addEventListener('keydown',e=>{
     const h=kbHeld[k.s];
     if(h.length&&voices[k.s])glide(tuning[k.s]+k.o,0,k.s,0.07);else pluck(tuning[k.s]+k.o,0,k.s);nvFlash(k.s,k.o);
     kbHeld[k.s]=h.filter(o=>o!==k.o).concat(k.o);kb.offs[k.s]=k.o;renderKb();return}
-  if(!kb.on)return;
+  if(!kb.on||pOpen)return; // Play mode: Space is play/pause (nvKeys), Enter is not a chord for the Chords list
   if(e.code==='Space'){e.preventDefault();if(!e.repeat)strum([3,2,1].map(st=>tuning[st]+kb.offs[st]));return}
   if(e.code==='Escape'){kb.offs={1:0,2:0,3:0};kb.note='';renderKb();return}
   if(e.code==='Enter'||e.code==='NumpadEnter'){e.preventDefault();if(e.repeat)return;
@@ -6795,6 +6805,15 @@ const nvPulse=(glow,rm)=>rm?0:glow;
 const nvPlayable=sg=>!!sg&&(!!sg.tab||!!(sg.mel&&sg.mel.length));
 function nvLibList(mine,built,q,search){const hit=new Set(search(built.map(x=>x.sg),{q}));
   return {mine:search(mine.filter(nvPlayable),{q,sort:'recent'}),built:built.filter(x=>hit.has(x.sg))}}
+/* a note due more than 50 ms ago is skipped, not sounded late (a background tab's timers fire about once a second) */
+const nvLate=(when,now)=>when<now-0.05;
+/* in Play mode Space plays/pauses, unless focus is in a field that types or ticks with Space */
+const nvSpaceToggles=(tag,type,editable)=>!(editable||tag==='TEXTAREA'||tag==='SELECT'||tag==='INPUT'&&type!=='range');
+/* the tab strip's rows for a strip H px tall: the [position] labels, the three string lanes (box = a digit's backing), section names */
+function nvLanes(H){const gap=Math.min(30,(H-30)/3),l1=gap+4,box=Math.min(18,gap);
+  return {pos:Math.min(12,l1-box/2-6),lanes:[l1,l1+gap,l1+2*gap],box,sec:Math.max(H-12,l1+2*gap+box/2+6)}}
+/* the staff's line spacing on a strip H px tall (9 on the full strip) */
+const nvStaffSp=H=>Math.min(9,H/14);
 /* nv-pure:end */
 const NV=nvState(lsGet('komuz-nv'));
 const nvSave=()=>lsSet('komuz-nv',{view:NV.view,zoom:NV.zoom,show:NV.show,names:NV.names});
@@ -6941,9 +6960,10 @@ function nvDrawStrip(){const wrap=$('nvStripWrap');if(!nvSong||wrap.hidden)retur
   g.setTransform(nvDPR,0,0,nvDPR,0,0);g.clearRect(0,0,W,H);g.textBaseline='middle';
   if(NV.show==='sheet'){
     // one treble staff with the "8": written an octave above the sounding pitch, bottom line E (written dia 30), as on the Play screen
-    const L=56,sp=9,bot=H/2+2*sp,y=d=>bot-(d-30)*sp/2,lc='rgba(241,231,216,.35)';
+    // on a short strip the staff shrinks (sk = 1 on the full strip)
+    const L=56,sp=nvStaffSp(H),sk=sp/9,bot=H/2+2*sp,y=d=>bot-(d-30)*sp/2,lc='rgba(241,231,216,.35)';
     for(let i=0;i<5;i++){g.fillStyle=lc;g.fillRect(16,bot-i*sp-.5,W-32,1)}
-    g.fillStyle='#A99A88';g.textAlign='left';g.textBaseline='alphabetic';g.font='44px "Segoe UI Symbol","Noto Music",serif';g.fillText('𝄞',18,bot+sp*.6);
+    g.fillStyle='#A99A88';g.textAlign='left';g.textBaseline='alphabetic';g.font=`${Math.round(44*sk)}px "Segoe UI Symbol","Noto Music",serif`;g.fillText('𝄞',18,bot+sp*.6);
     g.font=font(600,11);g.textAlign='center';g.fillText('8',29,bot+sp*2.9);g.textBaseline='middle';
     g.save();g.beginPath();g.rect(L-10,0,W-L+10,H);g.clip();
     for(const b of nvSong.bars){const x=X(b);if(x>L-10&&x<W)vline(x,bot-4*sp,bot,'rgba(241,231,216,.55)')}
@@ -6953,25 +6973,25 @@ function nvDrawStrip(){const wrap=$('nvStripWrap');if(!nvSong||wrap.hidden)retur
       for(const h of hs){const hy=y(h.dia);g.fillStyle=lc;
         for(let d=28;d>=h.dia;d-=2)g.fillRect(x-9,y(d)-.5,18,1);
         for(let d=40;d<=h.dia;d+=2)g.fillRect(x-9,y(d)-.5,18,1);
-        g.save();g.translate(x,hy);g.rotate(-.35);g.beginPath();g.ellipse(0,0,5.6,4,0,0,7);
+        g.save();g.translate(x,hy);g.rotate(-.35);g.beginPath();g.ellipse(0,0,5.6*sk,4*sk,0,0,7);
         if(e.d>=2){g.strokeStyle=c;g.lineWidth=1.6;g.stroke()}else{g.fillStyle=c;g.fill()}g.restore();
         if(h.flat){g.fillStyle=c;g.font=font(400,14);g.fillText('♭',x-13,hy-1)}}
-      if(e.d<4){const ds=hs.map(h=>h.dia),lo=Math.min(...ds),hi=Math.max(...ds),up=(lo+hi)/2<34,sx=up?x+5:x-5;
-        g.strokeStyle=c;g.lineWidth=1.2;g.beginPath();g.moveTo(sx,up?y(lo):y(hi));g.lineTo(sx,up?y(hi)-28:y(lo)+28);g.stroke()}
+      if(e.d<4){const ds=hs.map(h=>h.dia),lo=Math.min(...ds),hi=Math.max(...ds),up=(lo+hi)/2<34,sx=up?x+5*sk:x-5*sk;
+        g.strokeStyle=c;g.lineWidth=1.2;g.beginPath();g.moveTo(sx,up?y(lo):y(hi));g.lineTo(sx,up?y(hi)-28*sk:y(lo)+28*sk);g.stroke()}
       if(k===cur){g.fillStyle=c;g.font=font(600,11);g.fillText(e.f+['','¹','²','³'][e.s],x,H-10)}});
     g.restore();
   }else{
     // three string lanes (1 on top, as in the tab), finger numbers, [position] where the window changes, section names
-    const L=32,ly=s=>34+(s-1)*30;
+    const L=32,R=nvLanes(H),ly=s=>R.lanes[s-1],bx=R.box;
     g.textAlign='center';g.font=font(400,12);
     for(let s=1;s<=3;s++){g.fillStyle='#A99A88';g.fillText(String(s),16,ly(s));g.fillStyle='rgba(241,231,216,.16)';g.fillRect(L,ly(s)-.5,W-L-16,1)}
     g.save();g.beginPath();g.rect(L-10,0,W-L+10,H);g.clip();
-    g.textAlign='left';g.font=font(400,11);g.fillStyle='#A99A88';for(const s of tl.secs){const x=X(s.b);if(x>-60&&x<W)g.fillText(s.name,x+3,H-12)}
+    g.textAlign='left';g.font=font(400,11);g.fillStyle='#A99A88';for(const s of tl.secs){const x=X(s.b);if(x>-60&&x<W)g.fillText(s.name,x+3,R.sec)}
     g.textAlign='center';let lastW=null;
     tl.ev.forEach((e,k)=>{const x=X(e.b),vis=x>L-20&&x<W+20;
-      if(e.f>0&&e.w!==lastW){lastW=e.w;if(vis){g.fillStyle='#E8875F';g.font=font(500,11);g.fillText('['+posTag(e.w)+']',x,12)}}
+      if(e.f>0&&e.w!==lastW){lastW=e.w;if(vis){g.fillStyle='#E8875F';g.font=font(500,11);g.fillText('['+posTag(e.w)+']',x,R.pos)}}
       if(!vis)return;const on=k===cur;
-      for(const n of [e,...e.ex]){const yy=ly(n.s);g.fillStyle='#1C1815';g.fillRect(x-9,yy-9,18,18);
+      for(const n of [e,...e.ex]){const yy=ly(n.s);g.fillStyle='#1C1815';g.fillRect(x-bx/2,yy-bx/2,bx,bx);
         g.font=font(on?600:500,on?16:14);g.fillStyle=ink(k);g.fillText(String(n.f),x,yy+1)}});
     g.restore();
   }
@@ -7017,7 +7037,7 @@ function nvLoad(){nvStop();
   $('nvSec').innerHTML='<option value="">Whole song</option>'+(tl?tl.secs.map((s,k)=>`<option value="${k}">${escH(s.name)}</option>`).join(''):'');
   $('nvSec').hidden=!tl||!tl.secs.length;
   nvNow=tl?KNeck.at(tl,0):null;
-  $('nvSongCtl').hidden=!tl;$('nvStripWrap').hidden=!tl;nvPlayUI();
+  $('nvSongCtl').hidden=!tl;$('nvShow').hidden=!tl;$('nvStripWrap').hidden=!tl;nvPlayUI();
   nvSize()}
 /* stops play-along (the Transport's onStop pauses the clock) */
 function nvStop(){if(Transport.is('along'))Transport.stop();else nvStopped()}
@@ -7035,7 +7055,7 @@ function nvTick(){if(!nvPlaying||!Transport.is('along'))return;
     if(nvLoopOn){nvClock=KNeck.seek(nvClock,tl,r.a,tEnd);nvPrevK=-1}
     else{nvClock=KNeck.pause(nvClock,tEnd);nvPlaying=false;nvPlayUI();nvKick();return}}
   const d=KNeck.due(nvClock,tl,now);nvClock=d.c;
-  for(const q of d.notes){const k=nvSong.kOf.get(q.i);if(tl.ev[k].b<r.b-1e-9)nvSound(k,Math.max(0,q.when-now))}
+  for(const q of d.notes){const k=nvSong.kOf.get(q.i);if(tl.ev[k].b<r.b-1e-9&&!nvLate(q.when,now))nvSound(k,Math.max(0,q.when-now))}
   Transport.timer(nvTick,25)}
 /* a note as the tab says: a slide from the note just played on the same string glides, else a pluck; chord tones pluck */
 function nvSound(k,dt){const ev=nvSong.tl.ev,e=ev[k],p=ev[k-1];
@@ -7046,6 +7066,13 @@ function nvSeek(beat){const r=nvRng(),now=nvAudioNow();
   nvClock=KNeck.seek(nvClock,nvSong.tl,Math.max(r.a,Math.min(r.b,beat)),now);
   if(nvPlaying){Transport.cut();nvPrevK=-1;nvTick()}nvKick()}
 $('nvPlay').onclick=()=>nvPlaying?nvPause():nvPlay();
+$('nvBack').onclick=()=>nvSeek(nvRng().a);
+/* keys in Play mode: Space plays/pauses (once: a focused button does not also activate, and nothing strums);
+   the komuz letter keys still play the neck (its listener skips Space and Enter while Play mode is open) */
+function nvKeys(e){if(!pOpen||e.code!=='Space'||e.ctrlKey||e.metaKey||e.altKey||!$('nvLib').hidden)return;
+  const tg=e.target||{};if(!nvSpaceToggles(tg.tagName,tg.type,tg.isContentEditable))return;
+  e.preventDefault();if(e.type==='keydown'&&!e.repeat&&nvSong)nvPlaying?nvPause():nvPlay()}
+addEventListener('keydown',nvKeys);addEventListener('keyup',nvKeys);
 $('nvTempo').oninput=()=>{const v=Number($('nvTempo').value);$('nvTempoV').textContent=v;
   $('tempo').value=v;$('tempoVal').textContent=v;if(nvSong)nvClock=KNeck.setTempo(nvClock,nvAudioNow(),v)};
 $('nvSec').onchange=()=>{if(nvSong)nvSeek(nvRng().a)};
@@ -7061,12 +7088,20 @@ $('nvLoop').onclick=()=>{nvLoopOn=!nvLoopOn;$('nvLoop').setAttribute('aria-press
   const up=e=>{if(!drag||e.pointerId!==drag.id)return;const d=drag;drag=null;
     const a=d.pts[0],b=d.pts[d.pts.length-1],v=b.t>a.t&&e.timeStamp-b.t<80?(b.x-a.x)/(b.t-a.t):0,dir=e.type==='pointerup'?nvFlickDir(v):0;
     if(dir)nvSeek(KNeck.snapSec(nvSong.tl,nvClock.beat,dir));
-    Transport.cut();if(d.was&&nvClock.beat<nvRng().b-1e-6)nvPlay();else nvPlayUI()};
+    if(d.was){Transport.cut();if(nvClock.beat<nvRng().b-1e-6)nvPlay();else nvPlayUI()}};
   el.addEventListener('pointerup',up);el.addEventListener('pointercancel',up);
 })();
 window.__nv={get song(){return nvSong},get clock(){return nvClock},get now(){return nvNow},get playing(){return nvPlaying},beat:nvBeat};
 function nvMenu(on){$('nvMenu').hidden=!on;$('nvMenuBtn').setAttribute('aria-expanded',String(on))}
 $('nvMenuBtn').onclick=e=>{e.stopPropagation();nvMenu($('nvMenu').hidden)};
+/* a short screen (a phone on its side) keeps the bar to one row: Show, Camera and Zoom move into the options menu */
+const nvShort=matchMedia('(max-height:500px)');
+function nvFit(){const m=$('nvMenuView');
+  if(nvShort.matches)m.append($('nvShow'),$('nvCam'),$('nvZoomLab'));
+  else{$('nvSongCtl').append($('nvShow'));$('nvSp').before($('nvZoomLab'),$('nvCam'))}
+  m.hidden=!nvShort.matches}
+if(nvShort.addEventListener)nvShort.addEventListener('change',nvFit);else nvShort.addListener(nvFit);
+nvFit();
 document.addEventListener('click',e=>{if(!$('nvMenu').hidden&&!e.target.closest('#nvMenu,#nvMenuBtn'))nvMenu(false)});
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&pOpen&&!$('nvMenu').hidden){e.preventDefault();nvMenu(false);$('nvMenuBtn').focus()}});
 function openPlayMode(){

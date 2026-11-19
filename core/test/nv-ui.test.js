@@ -7,7 +7,7 @@ const path = require('path');
 
 const html = fs.readFileSync(path.join(__dirname, '..', '..', 'komuzlab.html'), 'utf8');
 const a = html.indexOf('/* nv-pure:start'), b = html.indexOf('/* nv-pure:end */');
-const N = new Function(html.slice(a, b) + '\nreturn {nvState, nvEase, nvLit, nvMoving, NV_FLASH, nvRange, nvBars, nvFlickDir, nvReach, nvPulse, nvLibList};')();
+const N = new Function(html.slice(a, b) + '\nreturn {nvState, nvEase, nvLit, nvMoving, NV_FLASH, nvRange, nvBars, nvFlickDir, nvReach, nvPulse, nvLibList, nvLate, nvSpaceToggles, nvLanes, nvStaffSp};')();
 
 test('nvState: defaults when nothing is saved', () => {
   for (const s of [null, undefined, 'x', 7])
@@ -75,6 +75,39 @@ test('nvPulse: the note glow pulses, but not under reduced motion', () => {
   assert.strictEqual(N.nvPulse(0.7, true), 0);
 });
 
+test('nvLate: a note more than 50 ms overdue is skipped (a throttled background tab must not play notes in clumps)', () => {
+  assert.strictEqual(N.nvLate(10, 10), false);
+  assert.strictEqual(N.nvLate(10.2, 10), false, 'ahead of time');
+  assert.strictEqual(N.nvLate(9.96, 10), false, 'a little late still sounds');
+  assert.strictEqual(N.nvLate(9.9, 10), true);
+  assert.strictEqual(N.nvLate(9, 10), true);
+});
+test('nvSpaceToggles: in Play mode Space plays/pauses, except in a field that types or ticks with Space', () => {
+  assert.strictEqual(N.nvSpaceToggles('BODY', ''), true);
+  assert.strictEqual(N.nvSpaceToggles('BUTTON', 'submit'), true, 'a focused button (Play after a click) does not also activate');
+  assert.strictEqual(N.nvSpaceToggles('CANVAS', ''), true);
+  assert.strictEqual(N.nvSpaceToggles('INPUT', 'range'), true);
+  assert.strictEqual(N.nvSpaceToggles('INPUT', 'search'), false);
+  assert.strictEqual(N.nvSpaceToggles('INPUT', 'checkbox'), false);
+  assert.strictEqual(N.nvSpaceToggles('SELECT', ''), false);
+  assert.strictEqual(N.nvSpaceToggles('TEXTAREA', ''), false);
+  assert.strictEqual(N.nvSpaceToggles('DIV', '', true), false, 'contenteditable');
+});
+test('nvLanes: the tab strip at full height is as before; at 84 px the lanes, labels and names still fit apart', () => {
+  assert.deepStrictEqual(N.nvLanes(132), { pos: 12, lanes: [34, 64, 94], box: 18, sec: 120 });
+  const s = N.nvLanes(84);
+  assert.strictEqual(s.lanes.length, 3);
+  assert.ok(s.pos + 6 <= s.lanes[0] - s.box / 2, 'the [position] label clears string 1');
+  for (let i = 1; i < 3; i++) assert.ok(s.lanes[i] - s.lanes[i - 1] >= s.box, 'lane boxes do not overlap');
+  assert.ok(s.sec - 6 >= s.lanes[2] + s.box / 2, 'section names clear string 3');
+  assert.ok(s.sec + 6 <= 84);
+});
+test('nvStaffSp: staff line spacing is 9 px on the full strip and shrinks on a short one', () => {
+  assert.strictEqual(N.nvStaffSp(132), 9);
+  assert.strictEqual(N.nvStaffSp(200), 9);
+  assert.ok(N.nvStaffSp(84) < 9 && N.nvStaffSp(84) >= 5);
+});
+
 const L = require('../library');
 test('nvLibList: your playable songs newest first, then the built-ins in order, both narrowed by the search', () => {
   const mine = [
@@ -115,6 +148,26 @@ test('Play mode markup: the neck, the strip and one bar', () => {
   for (const v of ['side', 'rise']) assert.ok(m.includes(`data-nvview="${v}"`), v);
   for (const v of ['tab', 'sheet']) assert.ok(m.includes(`data-nvshow="${v}"`), v);
   assert.ok(m.includes('>Across<') && m.includes('>Up the neck<'));
+});
+test('Restart: a "Back to start" button next to Play goes to the start of the song or section', () => {
+  const s = html.indexOf('id="nvSongCtl"'), ctl = html.slice(s, html.indexOf('id="nvTempo"', s));
+  assert.match(ctl, /<button class="pbtn" id="nvBack" aria-label="Back to start"><svg class="ic" aria-hidden="true"><use href="#i-skip-back"\/><\/svg><\/button>\s*<button class="btn small" id="nvPlay"/);
+  assert.match(html, /\$\('nvBack'\)\.onclick=\(\)=>nvSeek\(nvRng\(\)\.a\)/);
+});
+test('a short screen (phone on its side): one bar row, Show/Camera/Zoom in the menu, an 84 px strip', () => {
+  assert.match(html, /@media \(max-height:500px\)\{[^\n]*\.nv-strip\{height:84px\}/);
+  assert.match(html, /@media \(max-height:500px\)\{[^\n]*\.nv-bar\{flex-wrap:nowrap/);
+  const s = html.indexOf('id="nvMenu"'), m = html.slice(s, html.indexOf('</div>\n    </div>', s));
+  assert.match(m, /id="nvMenuView"[^>]*hidden/);
+  for (const id of ['nvShow', 'nvCam', 'nvZoomLab']) assert.ok(html.includes(`id="${id}"`), id);
+  assert.match(html, /const nvShort=matchMedia\('\(max-height:500px\)'\)/);
+});
+test('the strip released after a tap with nothing playing does not cut ringing notes', () => {
+  assert.match(html, /if\(d\.was\)\{Transport\.cut\(\);if\(nvClock\.beat<nvRng\(\)\.b-1e-6\)nvPlay\(\);else nvPlayUI\(\)\}/);
+});
+test('keys in Play mode: the komuz keyboard plays notes but Space does not strum and Enter adds no chord', () => {
+  assert.match(html, /if\(!kb\.on\|\|pOpen\)return;/);
+  assert.match(html, /function nvKeys\(e\)/);
 });
 test('the old Play mode is gone', () => {
   for (const id of ['pcv', 'pSet', 'pSetBtn', 'pTune', 'pPos', 'pChord', 'pSp', 'pN', 'pSnap', 'pFlip'])
