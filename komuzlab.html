@@ -6996,9 +6996,13 @@ function nvDraw(tm){
   if(nvNow&&nvBand.on>.01&&!nums){const p=P((nvBand.a+nvBand.b)/2,1.2,-half(20)-6.5);g.font=`500 13px ${nvFont}`;g.fillStyle=`rgba(232,135,95,${nvBand.on})`;g.fillText('Position '+posTag(nvNow.win),p.x,p.y)}
   // strings
   for(let s=1;s<=3;s++){const p0=P(0,.35,sz(s,0)),p1=P(BR,1.7,sz(s,BR)),p2=P(TAIL,.3,sz(s,BR)*.6);line(p1,p2,1.2,'rgba(236,224,204,.7)');line(p0,p1,s===2?2:1.6,'rgba(236,224,204,.85)');line(p0,p1,.6,'rgba(255,255,255,.5)')}
-  const at=n=>{const x=noteX(n.off);return P(x,.4,sz(n.s,x))};
+  // an open string has no press point: its marks sit midway along the neck, and the whole string glows (below)
+  const OPENX=J*.45,at=n=>{const x=n.off===0?OPENX:noteX(n.off);return P(x,.4,sz(n.s,x))};
   // the song: faint rings on the notes after the next, an arc to the next, a glow and the finger number on the note in hand
   const cur=nvNow&&nvNow.cur,nxt=nvNow?nvNow.next:[];
+  if(cur)for(const x of [cur,...(cur.ex||[])])if(x.off===0){const p0=P(0,.35,sz(x.s,0)),p1=P(BR,1.7,sz(x.s,BR)),pl=nvPulse(nvGlow,rm);
+    g.save();g.lineCap='round';g.shadowColor='rgba(255,170,110,.95)';g.shadowBlur=18+pl*10;
+    line(p0,p1,6+pl*3,'rgba(232,135,95,.45)');g.shadowBlur=6;line(p0,p1,2.4,'rgba(255,226,200,.95)');g.restore()}
   if(cur){
     // the next two notes: an arc and a ring to each, the farther one 50% more transparent; drawn farthest first
     [1,0].forEach(j=>{const n=nxt[j];if(!n)return;const a=j?.5:1,p=at(j?nxt[0]:cur),q=at(n),d=Math.hypot(p.x-q.x,p.y-q.y);
