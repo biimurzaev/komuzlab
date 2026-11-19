@@ -2,17 +2,18 @@
 // y up off the fingerboard, z toward the player; string 1 far, 3 near.
 (function(root){
 const L=100,MAXO=16;
-const pressX=o=>L*(1-Math.pow(2,-o/12));
+// the instrument is drawn in the proportions of a komuz drawing (nut to bridge = 100, neck meeting the body at 50); the
+// semitone spacing is fitted into that neck so the joint falls midway between 14 and 15, where the player's hand ends
+const JOINT=50,fr=o=>1-Math.pow(2,-o/12),SCALE=(JOINT+.9)/((fr(14)+fr(15))/2);
+const pressX=o=>SCALE*fr(o);
 const noteX=o=>o===0?-1.6:pressX(o)-0.9;
-// proportions traced from a komuz drawing (nut to bridge = 100): the neck meets the body at half the string length,
 // the head is 22 long, the body stays about twice the neck's width, then swells into a round bottom widest at the bridge
-// the neck runs past semitone 14 (fret dots up to 12, 13 and 14 sit on the neck), so the body above the bridge is shorter than in the drawing
-const JOINT=pressX(14)+3,HEAD=22,BRIDGE=100,TAIL=116,END=120;
+const HEAD=22,BRIDGE=100,TAIL=116,END=120;
 const halfW=x=>2.55+0.004*x;
 const gap=x=>1.15+0.003*x;
 const BODY=[[50,2.75],[51,4.4],[52.5,5.4],[55,5.75],[62,5.9],[68,6.2],[73,6.6],[76,7.1],[79,8.1],[82,9.2],[85,10.4],[89,13.2],[93,15.6],[97,17.2],[100,17.8],[103,17.6],[107,16.4],[111,13.9],[114,11.6],[116.7,8.3],[118.5,5.2],[119.5,2.6],[120,0]];
 /* half width of the instrument's top at x: the neck up to the joint, then the body outline */
-const BODYX=BODY.map(([x,w])=>[x<100?JOINT+(x-50)*(100-JOINT)/50:x,w]); // the traced outline, its upper part fitted between the joint and the bridge
+const BODYX=BODY;
 function bodyHalf(x){if(x<JOINT)return halfW(Math.max(x,0));if(x>=END)return 0;
   for(let i=1;i<BODYX.length;i++)if(x<=BODYX[i][0]){const a=BODYX[i-1],b=BODYX[i],t=(x-a[0])/(b[0]-a[0]);return a[1]+(b[1]-a[1])*t}return 0}
 const stringZ=(s,x)=>(s-2)*gap(x);
@@ -84,7 +85,7 @@ function snapSec(tl,beat,dir){
 const FL=['C','D','D','E','E','F','G','G','A','A','B','B'],FA=[0,-1,0,-1,0,0,-1,0,-1,0,-1,0],LETTERS='CDEFGAB';
 function writtenDia(m){const w=m+12,pc=((w%12)+12)%12;return {dia:(Math.floor(w/12)-1)*7+LETTERS.indexOf(FL[pc]),flat:FA[pc]<0}}
 const staffStep=(m,ref)=>writtenDia(m).dia-ref;
-const X={L,JOINT,HEAD,BRIDGE,TAIL,END,bodyHalf,MAXO,pressX,noteX,halfW,stringZ,dotZ,VIEWS,blendView,ambient,camFor,project,unproject,hitNote,
+const X={L,SCALE,JOINT,HEAD,BRIDGE,TAIL,END,bodyHalf,MAXO,pressX,noteX,halfW,stringZ,dotZ,VIEWS,blendView,ambient,camFor,project,unproject,hitNote,
   timeline,at,band,clock,beatAt,play,pause,setTempo,seek,due,stripX,beatFromDrag,snapSec,writtenDia,staffStep};
 if(typeof module!=='undefined'&&module.exports)module.exports=X;else root.KNeck=X;
 })(typeof self!=='undefined'?self:this);

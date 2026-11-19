@@ -25,7 +25,8 @@ test('hitNote maps a press to string and semitone',()=>{
       assert.deepEqual(hitNote(c,p.x,p.y),{s,off:o},v+s+'/'+o)}
     assert.equal(hitNote(c,5,5),null)}});
 test('geometry: octave at 12, grows toward the body',()=>{
-  assert.equal(pressX(12),50);
+  {const K=require('../neckview.js');assert.ok(Math.abs(pressX(12)-K.SCALE/2)<1e-9);
+  assert.ok(Math.abs((K.noteX(14)+K.noteX(15))/2-K.JOINT)<1e-9, 'joint midway between 14 and 15')}
   for(let o=0;o<MAXO;o++)assert.ok(pressX(o+2)-pressX(o+1)<pressX(o+1)-pressX(o))});
 test('ambient is zero at amp 0 (reduced motion)',()=>{
   assert.deepEqual(ambient(5,0),{yaw:0,pitch:0,roll:0,dist:0})});
