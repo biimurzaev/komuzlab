@@ -4445,19 +4445,23 @@ const line=(x0,y0,x1,y1,m=5)=>Array.from({length:m},(_,k)=>[lerp(x0,x1,k/(m-1)),
 const dab=(c,x,y,len,w,ang,col,a,dry=.35)=>{const dx=Math.cos(ang)*len/2,dy=Math.sin(ang)*len/2;stroke(c,line(x-dx,y-dy,x+dx,y+dy,3),w,col,a,{dry,dash:len,wob:.3})};
 
 /* ───────── the three instruments ─────────
-   y runs along the instrument: tail -1.6, shoulders -0.4, tip of the head +1.62.
+   y runs along the instrument: tail -1.6, shoulders -0.01, nut 1.12, tip of the head +1.62. Proportions from a komuz
+   drawing (as Play mode's neck, core/neckview.js): nut to bridge = 100 units, neck meets the body at 50, head 22 long,
+   body 70 long (bridge at 30% of it from the tail); 1 unit = 0.02268 here.
    pts: half-width of the paddle against t (0 tail … 1 shoulders). */
-const Y0=-1.6, BL=1.2, NY0=-.44, NY1=1.62, HEAD=1.24, BRIDGE_T=.2;
+const Y0=-1.6, BL=1.588, NY0=-.05, NY1=1.62, HEAD=1.121, BRIDGE_T=.285, PEG_Y=[1.221,1.377,1.513];
+/* the traced body (Play mode's outline), as [t, half-width] */
+const BODY_PTS=[[0,0],[.0071,.059],[.0214,.118],[.0471,.188],[.0857,.263],[.1286,.315],[.1857,.372],[.2429,.399],[.2857,.404],[.3286,.39],[.3857,.354],[.4429,.299],[.5,.236],[.5429,.209],[.5857,.184],[.6286,.161],[.6714,.15],[.7429,.141],[.8286,.134],[.9286,.13],[.9643,.122],[1,.1]];
 const MODELS=[
   {id:'classic',name:{en:'Classic',ky:'Классика'},seed:21,tone:3600,
-   pts:[[0,0],[.008,.06],[.03,.125],[.08,.2],[.17,.27],[.3,.3],[.43,.278],[.57,.222],[.71,.165],[.84,.131],[.95,.118],[1,.108]],
+   pts:BODY_PTS,
    rough:0,D:.105,hole:[-.012,.53],
    top:['#dcbb80','#e7cb94','#cfa96c','#f0dbab','#c59d62','#e2c389'],grain:['#b98f58','#f4e2b8','#a67e4c','#d1ad73'],edge:'#8a6238',edgeW:18,edgeA:.3,edgeN:2,
    back:['#a57c4b','#b98f58','#8f683e','#c49a62','#7d5a36'],
    neck:['#7a4630','#93573a','#5c3323','#a86a45','#6b3c29','#84503a'],head:['#3a2019','#4a2a20','#2a1712','#553126'],
-   nw0:.082,nw1:.066,hw:.004,ht:.008,bend:.42,tip:.16,
+   nw0:.062,nw1:.058,hw:0,ht:.008,bend:.42,tip:.07,
    peg:['#2a1a15','#3a251d','#1c110e','#4a3026'],bridge:['#8d4a30','#a55d3c','#703824','#b87049'],
-   pegs:'top',tail:'knot'},
+   pegs:'left',tail:'knot'},
   {id:'toktogul',name:{en:'Toktogul',ky:'Токтогул'},seed:88,tone:2700,
    pts:[[0,0],[.006,.07],[.025,.15],[.07,.235],[.15,.29],[.25,.305],[.38,.272],[.52,.224],[.67,.176],[.82,.138],[.94,.118],[1,.11]],
    rough:1,D:.112,hole:[.02,.5],
@@ -4468,12 +4472,12 @@ const MODELS=[
    peg:['#2b1b14','#3d281d','#1b100c','#4b3325'],bridge:['#3d281c','#553a28','#2a1a12','#6b4a33'],
    pegs:'sides',tail:'button',aged:true},
   {id:'modern',name:{en:'Modern',ky:'Заманбап'},seed:133,tone:4300,
-   pts:[[0,0],[.012,.035],[.04,.085],[.1,.155],[.2,.222],[.31,.252],[.43,.232],[.56,.184],[.7,.137],[.84,.11],[.95,.1],[.985,.094],[1,.08]],
+   pts:BODY_PTS,
    rough:0,D:.095,hole:[-.012,.6],
    top:['#ead7b4','#f3e5c8','#dfc9a2','#f7ecd4','#e4cfa8','#eedcba'],grain:['#d2b98e','#fbf2de','#c9ad80','#e0c9a0'],edge:'#b9986a',edgeW:14,edgeA:.26,edgeN:2,
    back:['#d2b88e','#dfc8a0','#bfa278','#e6d2ae','#b0926a'],
    neck:['#4a2630','#5c2f3a','#381c26','#6b3a44','#2e1720','#532a36'],head:['#2a1820','#35202a','#1e1118','#40262f'],
-   nw0:.074,nw1:.064,hw:.012,ht:.01,bend:.06,tip:.1,
+   nw0:.062,nw1:.058,hw:0,ht:.01,bend:.06,tip:.07,
    peg:['#6b3528','#814534','#52271d','#96553f'],bridge:['#d9bd92','#e8d2ab','#c4a478','#f0dfbe'],
    pegs:'left',tail:'piece'}
 ];
@@ -4492,7 +4496,7 @@ function bodyRing(m,t){
 }
 function neckRing(m,y){
   const hb=ss(HEAD-.03,HEAD+.05,y);
-  let w=lerp(m.nw0,m.nw1,ss(-.4,1.15,y))+m.hw*hb, zb=.068+m.ht*hb, zf=.017;
+  let w=lerp(m.nw0,m.nw1,ss(NY0,HEAD,y))+m.hw*hb, zb=.068+m.ht*hb, zf=.017;
   const yt=NY1-m.tip;
   if(y>yt){const k=Math.sqrt(Math.max(0,1-Math.pow((y-yt)/m.tip,2)));w*=Math.max(.04,lerp(.25,1,k)*Math.pow(k,.5));zb*=Math.max(.2,lerp(.5,1,k));zf*=Math.max(.2,k)}
   return{y,v:(y-NY0)/(NY1-NY0),wL:w,wR:w,zf,zb,zo:-m.bend*Math.pow(Math.max(0,y-HEAD),2),nx:6,nf:6,nb:4};
@@ -4905,7 +4909,7 @@ function mount(root,opts={}){
     c.strokeStyle='#f1e6cb';c.lineWidth=G*1.3;
     [-1,0,1].forEach(k=>{c.beginPath();c.moveTo(k*.006,Y0+.02);c.lineTo(k*.036,yb);c.lineTo(k*.022,HEAD);c.lineTo(k*.01,HEAD+.1+(k+1)*.09);c.stroke()});
     c.fillStyle=m.peg[0];c.strokeStyle='#120d0a';c.lineWidth=.01;
-    [0,1,2].forEach(k=>{const y=1.31+k*.1,s=m.pegs==='sides'?(k%2?1:-1):-1;c.beginPath();c.rect(s>0?.03:-.15,y-.012,.12,.024);c.fill();c.stroke();c.beginPath();c.rect(s*.15-.014,y-.04,.028,.08);c.fill();c.stroke()});
+    [0,1,2].forEach(k=>{const y=PEG_Y[k],s=m.pegs==='sides'?(k%2?1:-1):-1;c.beginPath();c.rect(s>0?.03:-.15,y-.012,.12,.024);c.fill();c.stroke();c.beginPath();c.rect(s*.15-.014,y-.04,.028,.08);c.fill();c.stroke()});
     still.classList.add('kl-on');
   }
 
@@ -5016,7 +5020,7 @@ function mount(root,opts={}){
       }
       // pegs: a shaft with a flat T-head
       const pegEnds=[0,1,2].map(k=>{
-        const y=1.31+k*.1,r=neckRing(m,y);let p,dir,bar,len=.105;
+        const y=PEG_Y[k],r=neckRing(m,y);let p,dir,bar,len=.105;
         if(m.pegs==='top'){p=new THREE.Vector3(-.012,y,r.zo+r.zf-.004);dir=new THREE.Vector3(-.42,0,1).normalize();bar='z';len=.1}
         else if(m.pegs==='sides'){const s=k%2?1:-1;p=new THREE.Vector3(s*(r.wL-.006),y,r.zo-.028);dir=new THREE.Vector3(s,0,.12).normalize();bar='x'}
         else{p=new THREE.Vector3(-(r.wL-.006),y,r.zo-.03);dir=new THREE.Vector3(-1,0,.1).normalize();bar='x';len=k===1?.135:.1}
