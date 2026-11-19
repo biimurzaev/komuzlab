@@ -1,0 +1,43 @@
+// KNeck: komuz neck geometry, perspective camera and views (DOM-free). World units: scale length 100, x along the neck from the nut,
+// y up off the fingerboard, z toward the player; string 1 far, 3 near.
+(function(root){
+const L=100,MAXO=16;
+const pressX=o=>L*(1-Math.pow(2,-o/12));
+const noteX=o=>o===0?-1.6:pressX(o)-0.9;
+const JOINT=pressX(13)+1.5;
+const halfW=x=>3+0.012*x;
+const gap=x=>1.9+0.009*x;
+const stringZ=(s,x)=>(s-2)*gap(x);
+const dotZ=x=>(stringZ(2,x)+stringZ(3,x))/2;
+const VIEWS={side:{yaw:.78,pitch:.95,roll:-.14,cx:.5,cy:.44,far:104,near:36,whole:34,lens:1.05},
+  rise:{yaw:1.0,pitch:.8,roll:-.05,cx:.46,cy:.48,far:100,near:40,whole:40,lens:1.1}};
+function blendView(a,b,t){const r={};for(const k in a)r[k]=a[k]*(1-t)+b[k]*t;return r}
+function ambient(t,amp){amp=amp||0;
+  return {yaw:amp*(.05*Math.sin(.21*t)+.025*Math.sin(.53*t)),pitch:amp*.035*Math.sin(.17*t+1),roll:amp*.018*Math.sin(.13*t+2),dist:amp*.025*Math.sin(.11*t)}}
+function camFor(o){const v=o.view,z=o.zoom,W=o.W,H=o.H,a=ambient(o.t||0,o.amp||0);
+  return {tx:(1-z)*v.whole+z*o.focusX,dist:(v.far-z*(v.far-v.near))*(1+a.dist),yaw:v.yaw+a.yaw,pitch:v.pitch+a.pitch,roll:v.roll+a.roll,
+    f:Math.max(Math.min(W,1.6*H),.95*H)*v.lens,cx:v.cx,cy:v.cy,W,H}}
+function basis(c){const cp=Math.cos(c.pitch),sp=Math.sin(c.pitch),cy=Math.cos(c.yaw),sy=Math.sin(c.yaw);
+  const C=[c.tx+c.dist*cp*sy,c.dist*sp,c.dist*cp*cy],F=[-cp*sy,-sp,-cp*cy];
+  let R=[-F[2],0,F[0]];const rl=Math.hypot(R[0],R[2]);R=[R[0]/rl,0,R[2]/rl];
+  const U=[R[1]*F[2]-R[2]*F[1],R[2]*F[0]-R[0]*F[2],R[0]*F[1]-R[1]*F[0]];
+  return {C,F,R,U}}
+function project(c,x,y,z){const {C,F,R,U}=basis(c),d=[x-C[0],y-C[1],z-C[2]];
+  const xc=d[0]*R[0]+d[1]*R[1]+d[2]*R[2],yc=d[0]*U[0]+d[1]*U[1]+d[2]*U[2],zc=d[0]*F[0]+d[1]*F[1]+d[2]*F[2];
+  const k=c.f/Math.max(zc,.5),sx=xc*k,sy=-yc*k,cr=Math.cos(c.roll),sr=Math.sin(c.roll);
+  return {x:c.W*c.cx+sx*cr-sy*sr,y:c.H*c.cy+sx*sr+sy*cr,k,zc}}
+function unproject(c,px,py,y0){if(y0===undefined)y0=.35;const {C,F,R,U}=basis(c);
+  const dx=px-c.W*c.cx,dy=py-c.H*c.cy,cr=Math.cos(c.roll),sr=Math.sin(c.roll);
+  const sx=dx*cr+dy*sr,sy=-dx*sr+dy*cr,a=sx/c.f,b=-sy/c.f;
+  const D=[0,1,2].map(i=>F[i]+a*R[i]+b*U[i]);
+  if(Math.abs(D[1])<1e-9)return null;const t=(y0-C[1])/D[1];if(!(t>0))return null;
+  return {x:C[0]+t*D[0],z:C[2]+t*D[2]}}
+function hitNote(c,px,py){const p=unproject(c,px,py,.35);if(!p)return null;
+  if(p.x<-4||p.x>noteX(MAXO)+2||Math.abs(p.z)>halfW(p.x))return null;
+  let s=1,bd=1e9;for(let i=1;i<=3;i++){const d=Math.abs(p.z-stringZ(i,p.x));if(d<bd){bd=d;s=i}}
+  if(bd>.6*gap(p.x))return null;
+  let off=0,od=1e9;for(let o=0;o<=MAXO;o++){const d=Math.abs(p.x-noteX(o));if(d<od){od=d;off=o}}
+  return {s,off}}
+const X={L,JOINT,MAXO,pressX,noteX,halfW,stringZ,dotZ,VIEWS,blendView,ambient,camFor,project,unproject,hitNote};
+if(typeof module!=='undefined'&&module.exports)module.exports=X;else root.KNeck=X;
+})(typeof self!=='undefined'?self:this);
