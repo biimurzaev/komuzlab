@@ -6,13 +6,15 @@ const pressX=o=>L*(1-Math.pow(2,-o/12));
 const noteX=o=>o===0?-1.6:pressX(o)-0.9;
 // proportions traced from a komuz drawing (nut to bridge = 100): the neck meets the body at half the string length,
 // the head is 22 long, the body stays about twice the neck's width, then swells into a round bottom widest at the bridge
-const JOINT=50,HEAD=22,BRIDGE=100,TAIL=116,END=120;
+// the neck runs past semitone 14 (fret dots up to 12, 13 and 14 sit on the neck), so the body above the bridge is shorter than in the drawing
+const JOINT=pressX(14)+3,HEAD=22,BRIDGE=100,TAIL=116,END=120;
 const halfW=x=>2.55+0.004*x;
 const gap=x=>1.15+0.003*x;
 const BODY=[[50,2.75],[51,4.4],[52.5,5.4],[55,5.75],[62,5.9],[68,6.2],[73,6.6],[76,7.1],[79,8.1],[82,9.2],[85,10.4],[89,13.2],[93,15.6],[97,17.2],[100,17.8],[103,17.6],[107,16.4],[111,13.9],[114,11.6],[116.7,8.3],[118.5,5.2],[119.5,2.6],[120,0]];
 /* half width of the instrument's top at x: the neck up to the joint, then the body outline */
+const BODYX=BODY.map(([x,w])=>[x<100?JOINT+(x-50)*(100-JOINT)/50:x,w]); // the traced outline, its upper part fitted between the joint and the bridge
 function bodyHalf(x){if(x<JOINT)return halfW(Math.max(x,0));if(x>=END)return 0;
-  for(let i=1;i<BODY.length;i++)if(x<=BODY[i][0]){const a=BODY[i-1],b=BODY[i],t=(x-a[0])/(b[0]-a[0]);return a[1]+(b[1]-a[1])*t}return 0}
+  for(let i=1;i<BODYX.length;i++)if(x<=BODYX[i][0]){const a=BODYX[i-1],b=BODYX[i],t=(x-a[0])/(b[0]-a[0]);return a[1]+(b[1]-a[1])*t}return 0}
 const stringZ=(s,x)=>(s-2)*gap(x);
 const dotZ=x=>(stringZ(2,x)+stringZ(3,x))/2;
 const VIEWS={side:{yaw:.78,pitch:.95,roll:-.14,cx:.5,cy:.44,far:104,near:36,whole:34,lens:1.05},

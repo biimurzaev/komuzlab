@@ -107,11 +107,12 @@ test('the view agrees with the tab',()=>{
 
 test('outline: body starts about twice the neck, widest at the bridge, round bottom', () => {
   const K=require('../neckview.js');
-  assert.ok(K.bodyHalf(55)/K.halfW(49) > 1.9 && K.bodyHalf(55)/K.halfW(49) < 2.4);
+  const r=K.bodyHalf(K.JOINT+3)/K.halfW(K.JOINT-1);assert.ok(r > 1.9 && r < 2.4, String(r));
+  for(const o of [12,13,14])assert.ok(K.noteX(o)+.6<K.JOINT, 'fret '+o+' on the neck');
   for(let x=K.JOINT;x<=K.END;x+=.5)assert.ok(K.bodyHalf(x)<=K.bodyHalf(K.BRIDGE)+1e-9, 'widest at the bridge '+x);
   assert.ok(Math.abs(K.bodyHalf(K.BRIDGE)-17.8)<.01);
   assert.equal(K.bodyHalf(K.END),0);
-  assert.ok(K.bodyHalf(68)<7, 'narrow waist before the swell');
+  assert.ok(K.bodyHalf(K.JOINT+(100-K.JOINT)*.3)<7, 'narrow waist before the swell');
 });
 test('front camera: body on the left of the screen, neck to the right, string 3 above string 1', () => {
   const K=require('../neckview.js');const c=K.camFor({view:K.VIEWS.front,zoom:0,focusX:0,W:800,H:600,t:0,amp:0});

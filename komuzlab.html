@@ -4307,13 +4307,15 @@ const pressX=o=>L*(1-Math.pow(2,-o/12));
 const noteX=o=>o===0?-1.6:pressX(o)-0.9;
 // proportions traced from a komuz drawing (nut to bridge = 100): the neck meets the body at half the string length,
 // the head is 22 long, the body stays about twice the neck's width, then swells into a round bottom widest at the bridge
-const JOINT=50,HEAD=22,BRIDGE=100,TAIL=116,END=120;
+// the neck runs past semitone 14 (fret dots up to 12, 13 and 14 sit on the neck), so the body above the bridge is shorter than in the drawing
+const JOINT=pressX(14)+3,HEAD=22,BRIDGE=100,TAIL=116,END=120;
 const halfW=x=>2.55+0.004*x;
 const gap=x=>1.15+0.003*x;
 const BODY=[[50,2.75],[51,4.4],[52.5,5.4],[55,5.75],[62,5.9],[68,6.2],[73,6.6],[76,7.1],[79,8.1],[82,9.2],[85,10.4],[89,13.2],[93,15.6],[97,17.2],[100,17.8],[103,17.6],[107,16.4],[111,13.9],[114,11.6],[116.7,8.3],[118.5,5.2],[119.5,2.6],[120,0]];
 /* half width of the instrument's top at x: the neck up to the joint, then the body outline */
+const BODYX=BODY.map(([x,w])=>[x<100?JOINT+(x-50)*(100-JOINT)/50:x,w]); // the traced outline, its upper part fitted between the joint and the bridge
 function bodyHalf(x){if(x<JOINT)return halfW(Math.max(x,0));if(x>=END)return 0;
-  for(let i=1;i<BODY.length;i++)if(x<=BODY[i][0]){const a=BODY[i-1],b=BODY[i],t=(x-a[0])/(b[0]-a[0]);return a[1]+(b[1]-a[1])*t}return 0}
+  for(let i=1;i<BODYX.length;i++)if(x<=BODYX[i][0]){const a=BODYX[i-1],b=BODYX[i],t=(x-a[0])/(b[0]-a[0]);return a[1]+(b[1]-a[1])*t}return 0}
 const stringZ=(s,x)=>(s-2)*gap(x);
 const dotZ=x=>(stringZ(2,x)+stringZ(3,x))/2;
 const VIEWS={side:{yaw:.78,pitch:.95,roll:-.14,cx:.5,cy:.44,far:104,near:36,whole:34,lens:1.05},
@@ -6862,6 +6864,7 @@ function nvFrame(tm){nvRAF=0;if(!pOpen){nvLast=0;return}
   if(more)nvRAF=requestAnimationFrame(nvFrame);else nvLast=0}
 /* the studio komuz: geometry and camera from KNeck; world x along the neck from the nut, y up, z toward the player */
 const nvGrain=Array.from({length:46},(_,i)=>({z:(Math.sin(i*12.9898)*43758.5453%1+1)%1*2-1,x0:-12+((i*37)%30),x1:62+((i*53)%40),a:.05+((i*7)%5)*.02}));
+const NV_DOTS=[...new Set([...NECK_DOTS,12])].sort((a,b)=>a-b); // the painted dots, plus the octave at 12
 function nvDraw(tm){
   const cv=$('nvNeck'),g=cv.getContext('2d'),W=nvW,H=nvH;if(!W||!H)return;
   const cam=nvCamAt(tm);nvCamera=cam;
@@ -6882,7 +6885,7 @@ function nvDraw(tm){
   const xsA=[];for(let x=J-1;x<X1;x+=.5)xsA.push(x);xsA.push(X1);
   const outline=[...xsA.map(x=>[x,-bh(x)]),...xsA.slice().reverse().map(x=>[x,bh(x)])];
   poly([...xsA.map(x=>P(x,0,bh(x))),...xsA.slice().reverse().map(x=>P(x,-5,bh(x)))],'#2E140A');
-  const xs=78; // where the dark waist meets the spruce
+  const xs=J+(BR-J)*.56; // where the dark waist meets the spruce
   {const a=P(J,0,0),b=P(xs,0,0),gr=g.createLinearGradient(a.x,a.y,b.x,b.y);gr.addColorStop(0,'#6A2F1C');gr.addColorStop(1,'#7E3A22');path(flat(outline));g.fillStyle=gr;g.fill()}
   g.save();path(flat(outline));g.clip();
   for(const q of nvGrain){const zz=q.z*8;line(P(J,0,zz),P(xs,0,zz*1.05),1,`rgba(30,10,4,${q.a})`)}
@@ -6915,7 +6918,7 @@ function nvDraw(tm){
   for(const q of nvGrain){const zz=q.z*half(30);line(P(q.x0,0,zz),P(q.x1,0,zz+q.z*.4),1,`rgba(30,10,4,${q.a})`)}
   {const m=J*.45,a=P(m,0,-half(m)),b=P(m,0,half(m)),gr=g.createLinearGradient(a.x,a.y,b.x,b.y);gr.addColorStop(0,'rgba(255,214,170,0)');gr.addColorStop(.3,'rgba(255,214,170,.13)');gr.addColorStop(.55,'rgba(255,214,170,0)');poly(nb,gr)}
   // the komuz's small white dots, between strings 2 and 3
-  for(const o of NECK_DOTS){const x=noteX(o);path(flat(circ(x,K.dotZ(x),.42,16),.02));g.fillStyle='#F3ECE0';g.fill()}
+  for(const o of NV_DOTS){const x=noteX(o);path(flat(circ(x,K.dotZ(x),.42,16),.02));g.fillStyle='#F3ECE0';g.fill()}
   // position band (the window in use)
   if(nvBand.on>.01){const q=[P(nvBand.a,.05,-half(nvBand.a)),P(nvBand.b,.05,-half(nvBand.b)),P(nvBand.b,.05,half(nvBand.b)),P(nvBand.a,.05,half(nvBand.a))];
     poly(q,`rgba(255,196,150,${.20*nvBand.on})`);path(q);g.strokeStyle=`rgba(255,196,150,${.7*nvBand.on})`;g.lineWidth=1.5;g.stroke()}
@@ -6928,7 +6931,7 @@ function nvDraw(tm){
   g.textAlign='center';g.textBaseline='middle';
   for(let o=1;o<=K.MAXO;o++){const p=P(noteX(o),1.2,-bh(noteX(o))-2.6),inW=win!=null&&o>=win&&o<=win+3;
     g.font=`${inW?600:400} ${Math.max(9,Math.min(15,p.k*2.4))}px ${nvFont}`;
-    g.fillStyle=inW?'#F3C9B4':NECK_DOTS.includes(o)?'rgba(241,231,216,.75)':'rgba(169,154,136,.6)';g.fillText(o,p.x,p.y)}
+    g.fillStyle=inW?'#F3C9B4':NV_DOTS.includes(o)?'rgba(241,231,216,.75)':'rgba(169,154,136,.6)';g.fillText(o,p.x,p.y)}
   if(nvNow&&nvBand.on>.01){const p=P((nvBand.a+nvBand.b)/2,1.2,-half(20)-6.5);g.font=`500 13px ${nvFont}`;g.fillStyle=`rgba(232,135,95,${nvBand.on})`;g.fillText('Position '+posTag(nvNow.win),p.x,p.y)}
   // strings
   for(let s=1;s<=3;s++){const p0=P(0,.35,sz(s,0)),p1=P(BR,1.7,sz(s,BR)),p2=P(TAIL,.3,sz(s,BR)*.6);line(p1,p2,1.2,'rgba(236,224,204,.7)');line(p0,p1,s===2?2:1.6,'rgba(236,224,204,.85)');line(p0,p1,.6,'rgba(255,255,255,.5)')}
