@@ -1251,6 +1251,7 @@ body.on-launch .topbar,body.on-launch .skip{display:none}
       <button class="btn small" id="nvPlay"><svg class="ic" aria-hidden="true"><use href="#i-play"/></svg><span>Play</span></button>
       <label class="nv-lab"><span class="nv-tl">Tempo</span> <input type="range" id="nvTempo" min="40" max="160" step="5" value="100" aria-label="Tempo"><span class="mono" id="nvTempoV">100</span></label>
       <select id="nvSec" aria-label="Section"><option value="">Whole song</option></select>
+      <span class="seg" id="nvChord" role="group" aria-label="Chords" hidden><button data-nvch="melody">Melody</button><button data-nvch="together">Chords</button></span>
       <button class="chip" id="nvLoop" aria-pressed="false"><svg class="ic" aria-hidden="true"><use href="#i-arrow-clockwise"/></svg><span>Loop</span></button>
       <div class="seg" id="nvShow" role="group" aria-label="Show"><button data-nvshow="tab">Tab</button><button data-nvshow="sheet">Sheet</button></div>
     </span>
@@ -6944,6 +6945,12 @@ function nvDraw(tm){
       const mx=(p.x+q.x)/2,my=Math.min(p.y,q.y)-30-d*.25;
       g.save();g.setLineDash([4,5]);g.lineDashOffset=rm?0:-t*20;g.beginPath();g.moveTo(p.x,p.y-8);g.quadraticCurveTo(mx,my,q.x,q.y-8);g.strokeStyle='rgba(241,231,216,.55)';g.lineWidth=1.5;g.stroke();g.restore();
       g.beginPath();g.arc(q.x,q.y,Math.max(6,q.k*1.2),0,7);g.strokeStyle='rgba(232,135,95,.8)';g.lineWidth=2;g.stroke()}}
+    // chord tones played with it: their own glow and a smaller finger number
+    for(const x of cur.ex||[]){const p=at(x),r=Math.max(7,p.k*1.4);
+      const gr=g.createRadialGradient(p.x,p.y,0,p.x,p.y,r*2.3);gr.addColorStop(0,'rgba(255,190,140,.85)');gr.addColorStop(.35,'rgba(232,135,95,.45)');gr.addColorStop(1,'rgba(232,135,95,0)');
+      g.fillStyle=gr;g.beginPath();g.arc(p.x,p.y,r*2.3,0,7);g.fill();g.fillStyle='#FFE3CF';g.beginPath();g.arc(p.x,p.y,r*.5,0,7);g.fill();
+      const by=p.y+30;line({x:p.x,y:p.y+r*.6},{x:p.x,y:by-10},1,'rgba(241,231,216,.4)');
+      g.fillStyle='#F1E7D8';g.beginPath();g.arc(p.x,by,10,0,7);g.fill();g.fillStyle='#14110F';g.font=`600 12px ${nvFont}`;g.fillText(x.f||0,p.x,by+.5)}
     const p=at(cur),pulse=nvPulse(nvGlow,rm),r=Math.max(8,p.k*1.6)*(1+pulse*.5);
     const gr=g.createRadialGradient(p.x,p.y,0,p.x,p.y,r*2.6);gr.addColorStop(0,'rgba(255,190,140,.95)');gr.addColorStop(.35,'rgba(232,135,95,.55)');gr.addColorStop(1,'rgba(232,135,95,0)');
     g.fillStyle=gr;g.beginPath();g.arc(p.x,p.y,r*2.6,0,7);g.fill();
@@ -7040,7 +7047,12 @@ const nvBeat=()=>nvSong?KNeck.beatAt(nvClock,nvAudioNow()):0;
 const nvRng=()=>nvRange(nvSong.tl,$('nvSec').value);
 function nvPlayUI(){icoText($('nvPlay'),nvPlaying?'pause':'play',nvPlaying?'Pause':'Play')}
 /* build the song from the current tab; with no notes, only the instrument shows */
-function nvLoad(){nvStop();
+/* chords: the same Melody only / Play together choice as the Play screen (chordMode), shown when the song has chords */
+function nvChordSync(){const has=!!songMel&&songMel.some(x=>x[0].length>1);$('nvChord').hidden=!has;
+  $('nvChord').querySelectorAll('[data-nvch]').forEach(b=>b.setAttribute('aria-pressed',String((chordMode==='together')===(b.dataset.nvch==='together'))))}
+function nvSetChord(v){if((chordMode==='together')===(v==='together'))return;ensureMel();chordMode=v;renderTabs();saveDraft();nvLoad()}
+document.querySelectorAll('[data-nvch]').forEach(b=>b.onclick=()=>nvSetChord(b.dataset.nvch));
+function nvLoad(){nvStop();nvChordSync();
   const tl=staffNotes.some(n=>!n.miss)?KNeck.timeline(staffNotes,{swing:player.swing?swT:null}):null;
   nvSong=tl?{title:songTitle(),tl,tuning:{...tuning},kOf:new Map(tl.ev.map((e,k)=>[e.i,k])),bars:nvBars(tl.len,songTs,songPickup,player.swing?swT:null)}:null;
   $('nvTempo').value=Number($('tempo').value)||100;$('nvTempoV').textContent=$('nvTempo').value;
