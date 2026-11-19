@@ -17,7 +17,7 @@ const BODYX=BODY;
 function bodyHalf(x){if(x<JOINT)return halfW(Math.max(x,0));if(x>=END)return 0;
   for(let i=1;i<BODYX.length;i++)if(x<=BODYX[i][0]){const a=BODYX[i-1],b=BODYX[i],t=(x-a[0])/(b[0]-a[0]);return a[1]+(b[1]-a[1])*t}return 0}
 const stringZ=(s,x)=>(s-2)*gap(x);
-const dotZ=x=>(stringZ(1,x)+stringZ(2,x))/2; // the white dots sit between strings 1 and 2
+const dotZ=x=>-.25*gap(x); // the white dots: a quarter of the way from string 2 toward string 1
 const VIEWS={side:{yaw:.78,pitch:.95,roll:-.14,cx:.5,cy:.44,far:104,near:36,whole:34,lens:1.05},
   rise:{yaw:1.0,pitch:.8,roll:-.05,cx:.46,cy:.48,far:100,near:40,whole:40,lens:1.1},
   front:{yaw:3.1416,pitch:1.48,roll:0,cx:.5,cy:.5,far:170,near:44,whole:49,lens:1.05}}; // front: face-on, as if someone in front of you plays it: body left, neck right
