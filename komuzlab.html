@@ -535,6 +535,16 @@ button.lr-tag:disabled{opacity:.45;cursor:default}
 .nv-stage{flex:1;min-height:0;position:relative;overflow:hidden;background:#14110F}
 .nv-stage canvas,.nv-strip canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
 .nv-stage canvas{touch-action:none;cursor:pointer}
+.nv-top{position:absolute;top:0;left:0;right:0;z-index:2;display:flex;align-items:center;justify-content:space-between;gap:var(--space-100);padding:var(--space-75);background:linear-gradient(rgba(10,7,6,.55),rgba(10,7,6,0));pointer-events:none}
+.nv-top>*{pointer-events:auto}
+.nv-top .nv-tb{width:40px;height:40px;border-radius:12px;background:rgba(28,24,21,.6);border:1px solid rgba(244,232,214,.16);color:#F1E7D8}
+.nv-tune{pointer-events:none;color:#F1E7D8;font-size:15px;line-height:20px;font-weight:500;text-shadow:0 1px 3px rgba(0,0,0,.6);text-align:center}
+.nv-bar.nv-panel{position:absolute;top:60px;left:var(--space-75);z-index:5;width:min(440px,calc(100% - 24px));max-height:calc(100% - 72px);overflow-y:auto;border:1px solid var(--line);border-radius:16px;box-shadow:0 12px 32px rgba(0,0,0,.35);flex-wrap:wrap!important}
+.nv-panel .nv-mwrap{width:100%}.nv-panel .nv-menu{position:static;inset:auto;margin:0;box-shadow:none;border:0;padding:0;width:100%;max-height:none;background:none}
+.nv-panel #nvMenuBtn,.nv-panel #nvSp{display:none}
+.nv-panel .seg{display:flex;width:100%}.nv-panel .seg button{flex:1 1 0;min-width:0;padding-inline:var(--space-50);white-space:normal;line-height:16px}
+.nv-panel .nv-grp{display:flex;flex-wrap:wrap;gap:var(--space-75) var(--space-100);align-items:center;width:100%}
+.nv-panel .nv-lab{flex:1 1 auto}.nv-panel .nv-lab input[type=range]{flex:1;min-width:80px}
 .nv-strip{flex:none;height:132px;position:relative;background:#1C1815;border-top:1px solid rgba(244,232,214,.10);touch-action:none}
 .nv-bar{flex:none;display:flex;flex-wrap:wrap;align-items:center;gap:var(--space-75) var(--space-100);padding:var(--space-75) var(--space-100);background:var(--surface);border-top:1px solid var(--line);position:relative}
 .nv-grp{display:contents}
@@ -1242,9 +1252,14 @@ body.on-launch .topbar,body.on-launch .skip{display:none}
 </div>
 
 <div id="play" class="play" hidden aria-label="Play mode">
-  <div id="nvStage" class="nv-stage"><canvas id="nvNeck" role="img" aria-label="Komuz neck: press a string to play it"></canvas></div>
-  <div class="nv-bar" role="toolbar" aria-label="Play mode">
-    <button class="pbtn" id="pExit" aria-label="Close play mode"><svg class="ic" aria-hidden="true"><use href="#i-x"/></svg></button>
+  <div id="nvStage" class="nv-stage"><canvas id="nvNeck" role="img" aria-label="Komuz neck: press a string to play it"></canvas>
+    <div class="nv-top">
+      <button class="pbtn nv-tb" id="nvPanelBtn" aria-label="Menu" aria-expanded="false" aria-controls="nvPanel"><svg class="ic" aria-hidden="true"><use href="#i-list"/></svg></button>
+      <div class="nv-tune" id="nvTune" aria-label="Tuning"></div>
+      <button class="pbtn nv-tb" id="pExit" aria-label="Close play mode"><svg class="ic" aria-hidden="true"><use href="#i-x"/></svg></button>
+    </div>
+  </div>
+  <div class="nv-bar nv-panel" id="nvPanel" role="dialog" aria-label="Play mode menu" hidden>
     <button class="btn ghost small" id="nvSongs" aria-haspopup="dialog" aria-expanded="false" aria-controls="nvLib"><svg class="ic" aria-hidden="true"><use href="#i-books"/></svg><span>Songs</span></button>
     <span class="nv-grp" id="nvSongCtl" hidden>
       <button class="pbtn" id="nvBack" aria-label="Back to start"><svg class="ic" aria-hidden="true"><use href="#i-skip-back"/></svg></button>
@@ -7097,7 +7112,7 @@ if(window.ResizeObserver){const ro=new ResizeObserver(()=>nvSize());ro.observe($
     pluck(tuning[h.s]+h.off,0,h.s);nvFlash(h.s,h.off)});
   cv.addEventListener('contextmenu',e=>e.preventDefault());
 })();
-function nvSync(){
+function nvSync(){if(typeof nvTuneSync==="function")nvTuneSync();
   document.querySelectorAll('[data-nvview]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.nvview===NV.view)));
   document.querySelectorAll('[data-nvshow]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.nvshow===NV.show)));
   document.querySelectorAll('[data-nvneck]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.nvneck===NV.neck)));
@@ -7192,14 +7207,17 @@ $('nvLoop').onclick=()=>{nvLoopOn=!nvLoopOn;$('nvLoop').setAttribute('aria-press
   el.addEventListener('pointerup',up);el.addEventListener('pointercancel',up);
 })();
 window.__nv={get song(){return nvSong},get clock(){return nvClock},get now(){return nvNow},get playing(){return nvPlaying},beat:nvBeat};
-function nvMenu(on){$('nvMenu').hidden=!on;$('nvMenuBtn').setAttribute('aria-expanded',String(on))}
+function nvMenu(on){} // the options live in the menu panel now, always shown there
+$('nvMenu').hidden=false;
+function nvPanel(on){$('nvPanel').hidden=!on;$('nvPanelBtn').setAttribute('aria-expanded',String(on))}
+$('nvPanelBtn').onclick=e=>{e.stopPropagation();nvPanel($('nvPanel').hidden)};
+document.addEventListener('pointerdown',e=>{if(pOpen&&!$('nvPanel').hidden&&!e.target.closest('#nvPanel,#nvPanelBtn,#nvLib'))nvPanel(false)});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&pOpen&&!$('nvPanel').hidden&&$('nvLib').hidden){e.preventDefault();nvPanel(false);$('nvPanelBtn').focus()}});
+function nvTuneSync(){const t=nvSong&&nvSong.tuning||tuning;$('nvTune').textContent=t?tuningName(t):''}
 $('nvMenuBtn').onclick=e=>{e.stopPropagation();nvMenu($('nvMenu').hidden)};
 /* a short screen (a phone on its side) keeps the bar to one row: Show, Camera and Zoom move into the options menu */
 const nvShort=matchMedia('(max-height:500px)');
-function nvFit(){const m=$('nvMenuView');
-  if(nvShort.matches)m.append($('nvShow'),$('nvCam'),$('nvZoomLab'));
-  else{$('nvSongCtl').append($('nvShow'));$('nvSp').before($('nvZoomLab'),$('nvCam'))}
-  m.hidden=!nvShort.matches}
+function nvFit(){$('nvMenuView').hidden=true} // every control sits in the menu panel, nothing moves for short screens
 if(nvShort.addEventListener)nvShort.addEventListener('change',nvFit);else nvShort.addListener(nvFit);
 nvFit();
 document.addEventListener('click',e=>{if(!$('nvMenu').hidden&&!e.target.closest('#nvMenu,#nvMenuBtn'))nvMenu(false)});
@@ -7211,7 +7229,7 @@ function openPlayMode(){
   nvLoad();
   try{navigator.wakeLock?.request('screen').then(l=>{wakeLock=l}).catch(()=>{})}catch(e){}
 }
-function closePlayMode(){if(!pOpen)return;nvStop();pOpen=false;$('play').hidden=true;lockScroll();nvMenu(false);nvLib(false,false);
+function closePlayMode(){if(!pOpen)return;nvStop();nvPanel(false);pOpen=false;$('play').hidden=true;lockScroll();nvMenu(false);nvLib(false,false);
   cancelAnimationFrame(nvRAF);nvRAF=0;nvLast=0;nvFlashes=[];
   try{wakeLock&&wakeLock.release()}catch(e){}wakeLock=null;try{document.fullscreenElement&&document.exitFullscreen()}catch(e){}}
 $('pExit').onclick=()=>leavePlayMode(); // Play mode is the #/play-mode route (the router opens and closes it)
