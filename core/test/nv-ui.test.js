@@ -7,7 +7,7 @@ const path = require('path');
 
 const html = fs.readFileSync(path.join(__dirname, '..', '..', 'komuzlab.html'), 'utf8');
 const a = html.indexOf('/* nv-pure:start'), b = html.indexOf('/* nv-pure:end */');
-const N = new Function(html.slice(a, b) + '\nreturn {nvState, nvEase, nvLit, nvMoving, NV_FLASH, nvRange, nvBars, nvFlickDir, nvReach, nvPulse};')();
+const N = new Function(html.slice(a, b) + '\nreturn {nvState, nvEase, nvLit, nvMoving, NV_FLASH, nvRange, nvBars, nvFlickDir, nvReach, nvPulse, nvLibList};')();
 
 test('nvState: defaults when nothing is saved', () => {
   for (const s of [null, undefined, 'x', 7])
@@ -73,6 +73,35 @@ test('nvReach: presses beyond the komuz reach (14) play nothing', () => {
 test('nvPulse: the note glow pulses, but not under reduced motion', () => {
   assert.strictEqual(N.nvPulse(0.7, false), 0.7);
   assert.strictEqual(N.nvPulse(0.7, true), 0);
+});
+
+const L = require('../library');
+test('nvLibList: your playable songs newest first, then the built-ins in order, both narrowed by the search', () => {
+  const mine = [
+    { title: 'Old tab', tab: '1:0', updated: 1 },
+    { title: 'Only chords', chords: 'Am G', updated: 9 },
+    { title: 'New melody', mel: [{ p: [50], b: 1 }], updated: 5 },
+    { title: 'Empty', tab: '', mel: [], updated: 7 }];
+  const built = [{ sg: { title: 'Für Elise', by: 'Beethoven', updated: 3 } }, { sg: { title: 'Kara Zhorgo', by: 'Folk', updated: 2 } }, { sg: { title: 'Ode', by: 'Beethoven', updated: 1 } }];
+  const all = N.nvLibList(mine, built, '', L.searchLocal);
+  assert.deepStrictEqual(all.mine.map(s => s.title), ['New melody', 'Old tab'], 'only songs with a tab or melody, newest first');
+  assert.deepStrictEqual(all.built.map(x => x.sg.title), ['Für Elise', 'Kara Zhorgo', 'Ode']);
+  const bee = N.nvLibList(mine, built, 'beethoven', L.searchLocal);
+  assert.deepStrictEqual(bee.mine, []);
+  assert.deepStrictEqual(bee.built.map(x => x.sg.title), ['Für Elise', 'Ode']);
+  assert.deepStrictEqual(N.nvLibList(mine, built, 'fur', L.searchLocal).built.map(x => x.sg.title), ['Für Elise'], 'accents fold');
+  assert.deepStrictEqual(N.nvLibList(mine, built, 'old', L.searchLocal).mine.map(s => s.title), ['Old tab']);
+});
+test('Play mode songs sheet: a search box and one list over the stage, hidden at first', () => {
+  const s = html.indexOf('<div id="play"'), e = html.indexOf('<dialog', s);
+  const m = html.slice(s, e);
+  assert.match(m, /id="nvLib"[^>]*hidden/);
+  for (const id of ['nvLibQ', 'nvLibList']) assert.ok(m.includes(`id="${id}"`), id);
+  assert.match(m, /id="nvLibQ"[^>]*type="search"|type="search"[^>]*id="nvLibQ"/);
+  assert.match(html, /function nvPick\(it\)/);
+});
+test('openLib can load a song without leaving the screen (Play mode keeps its route)', () => {
+  assert.match(html, /if\(opts\.stay\)\{refreshView\(\);ctxUpdate\(\)\}else setView\('tabs'\)/);
 });
 
 test('Play mode markup: the neck, the strip and one bar', () => {

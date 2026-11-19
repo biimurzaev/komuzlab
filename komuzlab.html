@@ -549,6 +549,15 @@ button.lr-tag:disabled{opacity:.45;cursor:default}
 .pbtn:hover{background:var(--accent-soft)}
 .nv-mwrap{position:relative;flex:none}
 .nv-menu{top:auto;bottom:calc(100% + var(--space-75))}
+/* the Songs sheet over the stage: from the bottom on a phone, a panel in the middle on a wider screen */
+.nv-lib{position:absolute;inset:0;z-index:5;background:rgba(15,15,14,.6);display:flex;align-items:flex-end;justify-content:center}
+.nv-lib-in{width:100%;max-height:82%;display:flex;flex-direction:column;background:var(--surface);color:var(--ink);border:1px solid var(--line);border-bottom:0;border-radius:var(--radius-xl) var(--radius-xl) 0 0;box-shadow:0 8px 24px rgba(0,0,0,.3);padding-bottom:env(safe-area-inset-bottom,0px)}
+.nv-lib-hd{flex:none;display:flex;align-items:center;gap:var(--space-100);padding:var(--space-200) var(--space-200) var(--space-100)}
+.nv-lib-hd .lib-search{flex:1;min-width:0}
+.nv-lib-list{flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;padding:0 var(--space-100) var(--space-200)}
+.nv-lib-h{margin:var(--space-200) var(--space-100) var(--space-50);font-size:12px;line-height:16px;font-weight:500;color:var(--muted)}
+.nv-lib .lr{padding-right:0}
+@media (min-width:768px){.nv-lib{align-items:center}.nv-lib-in{width:min(520px,calc(100% - var(--space-400)));max-height:min(640px,calc(100% - var(--space-400)));border-bottom:1px solid var(--line);border-radius:var(--radius-xl)}}
 
 /* reduced motion: movement becomes a plain opacity change */
 @media (prefers-reduced-motion:reduce){
@@ -1228,7 +1237,7 @@ body.on-launch .topbar,body.on-launch .skip{display:none}
   <div id="nvStage" class="nv-stage"><canvas id="nvNeck" role="img" aria-label="Komuz neck: press a string to play it"></canvas></div>
   <div class="nv-bar" role="toolbar" aria-label="Play mode">
     <button class="pbtn" id="pExit" aria-label="Close play mode"><svg class="ic" aria-hidden="true"><use href="#i-x"/></svg></button>
-    <button class="btn ghost small" id="nvSongs"><svg class="ic" aria-hidden="true"><use href="#i-books"/></svg><span>Songs</span></button>
+    <button class="btn ghost small" id="nvSongs" aria-haspopup="dialog" aria-expanded="false" aria-controls="nvLib"><svg class="ic" aria-hidden="true"><use href="#i-books"/></svg><span>Songs</span></button>
     <span class="nv-grp" id="nvSongCtl" hidden>
       <button class="btn small" id="nvPlay"><svg class="ic" aria-hidden="true"><use href="#i-play"/></svg><span>Play</span></button>
       <label class="nv-lab">Tempo <input type="range" id="nvTempo" min="40" max="160" step="5" value="100"><span class="mono" id="nvTempoV">100</span></label>
@@ -1250,6 +1259,13 @@ body.on-launch .topbar,body.on-launch .skip{display:none}
     </div>
   </div>
   <div id="nvStripWrap" class="nv-strip" hidden><canvas id="nvStrip"></canvas></div>
+  <div id="nvLib" class="nv-lib" hidden>
+    <div class="nv-lib-in" role="dialog" aria-modal="true" aria-label="Songs">
+      <div class="nv-lib-hd"><div class="lib-search"><svg class="ic" aria-hidden="true"><use href="#i-search"/></svg><input id="nvLibQ" type="search" placeholder="Search by title, artist or source" aria-label="Search songs" autocomplete="off"></div>
+        <button class="pbtn" id="nvLibX" aria-label="Close songs"><svg class="ic" aria-hidden="true"><use href="#i-x"/></svg></button></div>
+      <div id="nvLibList" class="nv-lib-list"></div>
+    </div>
+  </div>
 </div>
 
 <dialog class="pdlg" id="privDlg" aria-labelledby="privTtl"><div class="pdlg-in">
@@ -5956,7 +5972,8 @@ function openLib(sg,opts={}){const prevSong={songMel,songOct,songSecOct,chordMod
     recRows($('tabRecOpts'),others,t=>{tuning={...t};renderTuning();openLib(sg);$('tabRec').hidden=true;strum([tuning[3],tuning[2],tuning[1]])});
     box.hidden=false;tabRecTun=tuningKey(tuning);
   }
-  setView('tabs');saveDraft();return true;
+  // stay: draw it on the screen showing now (Play mode keeps #/play-mode); else go to Play
+  if(opts.stay){refreshView();ctxUpdate()}else setView('tabs');saveDraft();return true;
 }
 
 /* ---------- tuner ---------- */
@@ -6773,6 +6790,11 @@ const NV_FLICK=0.8,nvFlickDir=v=>Math.abs(v)>NV_FLICK?-Math.sign(v):0;
 const NV_REACH=14,nvReach=h=>!!h&&h.off<=NV_REACH;
 /* the note glow's pulse (grows the glow, lifts the badge); none under reduced motion */
 const nvPulse=(glow,rm)=>rm?0:glow;
+/* the Songs sheet: your songs with a tab or melody (newest first; a chords-only song has nothing to play along to),
+   then the built-ins ([{sg}], in their order); both narrowed by q. search = KLib.searchLocal */
+const nvPlayable=sg=>!!sg&&(!!sg.tab||!!(sg.mel&&sg.mel.length));
+function nvLibList(mine,built,q,search){const hit=new Set(search(built.map(x=>x.sg),{q}));
+  return {mine:search(mine.filter(nvPlayable),{q,sort:'recent'}),built:built.filter(x=>hit.has(x.sg))}}
 /* nv-pure:end */
 const NV=nvState(lsGet('komuz-nv'));
 const nvSave=()=>lsSet('komuz-nv',{view:NV.view,zoom:NV.zoom,show:NV.show,names:NV.names});
@@ -7054,12 +7076,37 @@ function openPlayMode(){
   nvLoad();
   try{navigator.wakeLock?.request('screen').then(l=>{wakeLock=l}).catch(()=>{})}catch(e){}
 }
-function closePlayMode(){if(!pOpen)return;nvStop();pOpen=false;$('play').hidden=true;lockScroll();nvMenu(false);
+function closePlayMode(){if(!pOpen)return;nvStop();pOpen=false;$('play').hidden=true;lockScroll();nvMenu(false);nvLib(false,false);
   cancelAnimationFrame(nvRAF);nvRAF=0;nvLast=0;nvFlashes=[];
   try{wakeLock&&wakeLock.release()}catch(e){}wakeLock=null;try{document.fullscreenElement&&document.exitFullscreen()}catch(e){}}
 $('pExit').onclick=()=>leavePlayMode(); // Play mode is the #/play-mode route (the router opens and closes it)
 $('pFull').onclick=()=>{const el=$('play');try{if(document.fullscreenElement)document.exitFullscreen();else el.requestFullscreen?.().catch(()=>{})}catch(e){}};
 if(!document.fullscreenEnabled)$('pFull').hidden=true;
+/* Songs: the library in a sheet over the stage. Picking a song loads it on the Play screen underneath (the route stays
+   #/play-mode, so Back and Exit land on Play with that song open) and on the neck */
+function nvRow(title,meta,fn){const r=document.createElement('div');r.className='lr';r.setAttribute('role','listitem');
+  const b=document.createElement('button');b.type='button';b.className='lr-open';b.innerHTML='<span class="lr-t"><b></b><span></span></span>';
+  b.querySelector('b').textContent=title;b.querySelector('.lr-t span').textContent=meta;b.onclick=fn;r.appendChild(b);return r}
+function nvLibDraw(){const el=$('nvLibList'),q=$('nvLibQ').value.trim(),r=nvLibList(myAll(),libSongs(),q,KLib.searchLocal);el.textContent='';
+  const group=(name,rows)=>{if(!rows.length)return;const h=document.createElement('h2');h.className='nv-lib-h';h.textContent=name;
+    const l=document.createElement('div');listInto(l,rows);l.setAttribute('aria-label',name);el.append(h,l)};
+  // the tuning it opens in (openSaved makes an out-of-range tuning safe)
+  group('My songs',r.mine.map(sg=>nvRow(sg.title||'Untitled',sg.tuning?tuningName(safeT(sg.tuning)):'',()=>nvPick(myItem(sg)))));
+  // a built-in opens in the tuning its row names (the one it was ranked in), as in the library
+  group('Built-in',r.built.map(x=>nvRow(x.src.title,tuningName(x.e.tuning||tuning),()=>nvPick({...libItem(x),tune:x.e.tuning}))));
+  if(!el.children.length)el.appendChild(emptyNote(q?'No songs match “'+q+'”.':'No songs yet.'))}
+function nvLib(on,focus=true){const el=$('nvLib');if(on===!el.hidden)return;el.hidden=!on;$('nvSongs').setAttribute('aria-expanded',String(on));
+  if(on){nvMenu(false);nvLibDraw();$('nvLibList').scrollTop=0;if(focus)$('nvLibQ').focus({preventScroll:true})}
+  else if(focus)$('nvSongs').focus({preventScroll:true})}
+function nvPick(it){if(!it||!it.src)return;nvStop();
+  if(it.kind==='lib'){const was=tuning;if(it.tune&&tuningKey(it.tune)!==tuningKey(tuning)){tuning={...it.tune};renderTuning()}
+    if(openLib(it.src,{stay:true})===false){if(tuning!==was){tuning=was;renderTuning()}return}}
+  else{openSaved(it.src,{stay:true});ctxUpdate()}
+  nvLoad();nvLib(false)}
+$('nvSongs').onclick=()=>nvLib(true);$('nvLibX').onclick=()=>nvLib(false);
+$('nvLib').addEventListener('click',e=>{if(e.target===$('nvLib'))nvLib(false)});
+{let qT=0;$('nvLibQ').addEventListener('input',()=>{clearTimeout(qT);qT=setTimeout(nvLibDraw,150)})}
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&pOpen&&!$('nvLib').hidden){e.preventDefault();nvLib(false)}});
 
 /* ---------- song covers: the book art, drawn for each song from its title ---------- */
 function hashStr(t){let h=2166136261;for(const c of String(t)){h^=c.charCodeAt(0);h=Math.imul(h,16777619)}return h>>>0}
