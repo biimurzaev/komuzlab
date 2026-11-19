@@ -14,6 +14,7 @@ test('nvState: defaults when nothing is saved', () => {
     assert.deepStrictEqual(N.nvState(s), { view: 'side', zoom: 0.35, show: 'tab', names: true });
 });
 test('nvState: keeps valid saved values, drops bad ones, clamps zoom', () => {
+  assert.equal(N.nvState({ show: 'nums' }).show, 'nums');
   assert.deepStrictEqual(N.nvState({ view: 'rise', zoom: 0.8, show: 'sheet', names: false }), { view: 'rise', zoom: 0.8, show: 'sheet', names: false });
   assert.deepStrictEqual(N.nvState({ view: 'top', zoom: 'big', show: 'staff', names: 1 }), { view: 'side', zoom: 0.35, show: 'tab', names: true });
   assert.strictEqual(N.nvState({ zoom: 3 }).zoom, 1);

@@ -1253,7 +1253,7 @@ body.on-launch .topbar,body.on-launch .skip{display:none}
       <select id="nvSec" aria-label="Section"><option value="">Whole song</option></select>
       <span class="seg" id="nvChord" role="group" aria-label="Chords" hidden><button data-nvch="melody">Melody</button><button data-nvch="together">Chords</button></span>
       <button class="chip" id="nvLoop" aria-pressed="false"><svg class="ic" aria-hidden="true"><use href="#i-arrow-clockwise"/></svg><span>Loop</span></button>
-      <div class="seg" id="nvShow" role="group" aria-label="Show"><button data-nvshow="tab">Tab</button><button data-nvshow="sheet">Sheet</button></div>
+      <div class="seg" id="nvShow" role="group" aria-label="Show"><button data-nvshow="sheet">Sheet</button><button data-nvshow="tab">Fingers</button><button data-nvshow="nums">Numbers</button></div>
     </span>
     <label class="nv-lab" id="nvZoomLab">Zoom <input type="range" id="nvZoom" min="0" max="100" value="35"></label>
     <div class="seg" id="nvCam" role="group" aria-label="Camera"><button data-nvview="side">Across</button><button data-nvview="rise">Up the neck</button><button data-nvview="front">From the front</button></div>
@@ -6792,7 +6792,7 @@ const NV_DEF={view:'side',zoom:.35,show:'tab',names:true};
 /* the remembered choices, each checked (a bad or missing value falls back to the default) */
 function nvState(s){s=s&&typeof s==='object'?s:{};
   const z=typeof s.zoom==='number'&&isFinite(s.zoom)?Math.max(0,Math.min(1,s.zoom)):NV_DEF.zoom;
-  return {view:s.view==='rise'||s.view==='front'?s.view:'side',zoom:z,show:s.show==='sheet'?'sheet':'tab',names:typeof s.names==='boolean'?s.names:NV_DEF.names}}
+  return {view:s.view==='rise'||s.view==='front'?s.view:'side',zoom:z,show:s.show==='sheet'||s.show==='nums'?s.show:'tab',names:typeof s.names==='boolean'?s.names:NV_DEF.names}}
 /* one easing step toward a target; lands exactly on it once close, so the frames can stop */
 function nvEase(v,to,k){const n=v+(to-v)*k;return Math.abs(to-n)<1e-3?to:n}
 const NV_FLASH=0.6; // seconds a pressed spot stays lit
@@ -7005,12 +7005,13 @@ function nvDrawStrip(){const wrap=$('nvStripWrap');if(!nvSong||wrap.hidden)retur
     for(let s=1;s<=3;s++){g.fillStyle='#A99A88';g.fillText(String(s),16,ly(s));g.fillStyle='rgba(241,231,216,.16)';g.fillRect(L,ly(s)-.5,W-L-16,1)}
     g.save();g.beginPath();g.rect(L-10,0,W-L+10,H);g.clip();
     g.textAlign='left';g.font=font(400,11);g.fillStyle='#A99A88';for(const s of tl.secs){const x=X(s.b);if(x>-60&&x<W)g.fillText(s.name,x+3,R.sec)}
-    g.textAlign='center';let lastW=null;
+    // Fingers: finger numbers with the position marked where it changes; Numbers: the plain semitone on the string
+    g.textAlign='center';let lastW=null;const nums=NV.show==='nums';
     tl.ev.forEach((e,k)=>{const x=X(e.b),vis=x>L-20&&x<W+20;
-      if(e.f>0&&e.w!==lastW){lastW=e.w;if(vis){g.fillStyle='#E8875F';g.font=font(500,11);g.fillText('['+posTag(e.w)+']',x,R.pos)}}
+      if(!nums&&e.f>0&&e.w!==lastW){lastW=e.w;if(vis){g.fillStyle='#E8875F';g.font=font(500,11);g.fillText('['+posTag(e.w)+']',x,R.pos)}}
       if(!vis)return;const on=k===cur;
       for(const n of [e,...e.ex]){const yy=ly(n.s);g.fillStyle='#1C1815';g.fillRect(x-bx/2,yy-bx/2,bx,bx);
-        g.font=font(on?600:500,on?16:14);g.fillStyle=ink(k);g.fillText(String(n.f),x,yy+1)}});
+        g.font=font(on?600:500,on?16:14);g.fillStyle=ink(k);g.fillText(String(nums?n.off:n.f),x,yy+1)}});
     g.restore();
   }
   g.fillStyle='rgba(241,231,216,.9)';g.fillRect(o.ph-1,4,2,H-8);
