@@ -6996,8 +6996,8 @@ function nvDraw(tm){
   if(nvNow&&nvBand.on>.01&&!nums){const p=P((nvBand.a+nvBand.b)/2,1.2,-half(20)-6.5);g.font=`500 13px ${nvFont}`;g.fillStyle=`rgba(232,135,95,${nvBand.on})`;g.fillText('Position '+posTag(nvNow.win),p.x,p.y)}
   // strings
   for(let s=1;s<=3;s++){const p0=P(0,.35,sz(s,0)),p1=P(BR,1.7,sz(s,BR)),p2=P(TAIL,.3,sz(s,BR)*.6);line(p1,p2,1.2,'rgba(236,224,204,.7)');line(p0,p1,s===2?2:1.6,'rgba(236,224,204,.85)');line(p0,p1,.6,'rgba(255,255,255,.5)')}
-  // an open string has no press point: its marks sit midway along the neck, and the whole string glows (below)
-  const OPENX=J*.45,at=n=>{const x=n.off===0?OPENX:noteX(n.off);return P(x,.4,sz(n.s,x))};
+  // an open string keeps its marks at the nut, and the whole string glows (below)
+  const at=n=>{const x=noteX(n.off);return P(x,.4,sz(n.s,x))};
   // the song: faint rings on the notes after the next, an arc to the next, a glow and the finger number on the note in hand
   const cur=nvNow&&nvNow.cur,nxt=nvNow?nvNow.next:[];
   if(cur)for(const x of [cur,...(cur.ex||[])])if(x.off===0){const p0=P(0,.35,sz(x.s,0)),p1=P(BR,1.7,sz(x.s,BR)),pl=nvPulse(nvGlow,rm);
