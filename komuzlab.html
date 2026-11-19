@@ -7024,6 +7024,8 @@ function nvDraw(tm){
     g.fillStyle='#14110F';g.font=`600 14px ${nvFont}`;g.fillText(nums?cur.off:(cur.f===0?'0':cur.f),p.x,by+.5)}
   // pressed spots: a short glow, and the note's name above it
   for(const f of nvFlashes){const a=Math.max(0,1-(now-f.t0)/NV_FLASH),p=at(f),r=Math.max(7,p.k*1.4);
+    if(f.off===0){const p0=P(0,.35,sz(f.s,0)),p1=P(BR,1.7,sz(f.s,BR));g.save();g.lineCap='round';g.shadowColor=`rgba(255,170,110,${.95*a})`;g.shadowBlur=18;
+      line(p0,p1,6,`rgba(232,135,95,${.45*a})`);g.shadowBlur=6;line(p0,p1,2.4,`rgba(255,226,200,${.95*a})`);g.restore()} // an open string pressed or keyed glows whole, fading with the flash
     const gr=g.createRadialGradient(p.x,p.y,0,p.x,p.y,r*2.4);gr.addColorStop(0,`rgba(255,236,214,${.95*a})`);gr.addColorStop(.4,`rgba(232,135,95,${.5*a})`);gr.addColorStop(1,'rgba(232,135,95,0)');
     g.fillStyle=gr;g.beginPath();g.arc(p.x,p.y,r*2.4,0,7);g.fill();
     g.fillStyle=`rgba(255,244,232,${a})`;g.beginPath();g.arc(p.x,p.y,r*.45,0,7);g.fill();
