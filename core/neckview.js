@@ -38,6 +38,44 @@ function hitNote(c,px,py){const p=unproject(c,px,py,.35);if(!p)return null;
   if(bd>.6*gap(p.x))return null;
   let off=0,od=1e9;for(let o=0;o<=MAXO;o++){const d=Math.abs(p.x-noteX(o));if(d<od){od=d;off=o}}
   return {s,off}}
-const X={L,JOINT,MAXO,pressX,noteX,halfW,stringZ,dotZ,VIEWS,blendView,ambient,camFor,project,unproject,hitNote};
+/* ---- timeline: the tab as events in played beats; ev.i is the index in the notes array ---- */
+function timeline(notes,o){const sw=o&&o.swing,ev=[],secs=[];let raw=0;
+  notes.forEach((n,i)=>{const b=sw?sw(raw):raw;
+    if(n.sec!=null)secs.push({name:n.sec,b});
+    if(!n.miss)ev.push({i,b,d:n.d,s:n.s,f:n.f,w:n.w,off:n.off,m:n.m,sl:n.sl,ex:n.ex||[],sec:n.sec});
+    raw+=n.d});
+  return {ev,len:sw?sw(raw):raw,secs}}
+/* at().i is the index into tl.ev */
+function at(tl,beat){const ev=tl.ev;if(!ev.length)return {i:-1,cur:null,next:[],win:1};
+  let i=0;while(i+1<ev.length&&ev[i+1].b<=beat)i++;
+  let k=i,w=ev[i].w;while(!w&&k>0)w=ev[--k].w; // an open string keeps the previous window
+  return {i,cur:ev[i],next:ev.slice(i+1,i+3),win:Math.max(w||0,1)}}
+const band=win=>({a:noteX(win)-1.1,b:noteX(win+3)+1.1});
+/* ---- clock: pure and immutable; the page keeps one and swaps it. next indexes tl.ev ---- */
+const clock=bpm=>({playing:false,beat:0,t0:0,bpm,next:0});
+const beatAt=(c,now)=>c.playing?c.beat+(now-c.t0)*c.bpm/60:c.beat;
+const firstFrom=(tl,beat)=>{const i=tl.ev.findIndex(e=>e.b>=beat);return i<0?tl.ev.length:i};
+/* tl is optional: given, the queue restarts at the paused beat so notes cut by the pause are not skipped */
+const play=(c,now,tl)=>c.playing?c:{...c,playing:true,t0:now,next:tl?firstFrom(tl,c.beat):c.next};
+const pause=(c,now)=>c.playing?{...c,playing:false,beat:beatAt(c,now)}:c;
+const setTempo=(c,now,bpm)=>({...c,beat:beatAt(c,now),t0:now,bpm});
+function seek(c,tl,beat,now){const b=Math.max(0,Math.min(tl.len,beat));return {...c,beat:b,t0:now,next:firstFrom(tl,b)}}
+/* notes[].i is the ev's note index (what the page highlights); when is in the caller's clock seconds */
+function due(c,tl,now,ahead){if(ahead===undefined)ahead=0.2;if(!c.playing)return {c,notes:[]};
+  const cur=beatAt(c,now),hz=beatAt(c,now+ahead),notes=[];let n=c.next;
+  while(n<tl.ev.length&&tl.ev[n].b<hz){notes.push({i:tl.ev[n].i,when:now+(tl.ev[n].b-cur)*60/c.bpm});n++}
+  return {c:n===c.next?c:{...c,next:n},notes}}
+/* ---- strip ---- */
+const stripX=(b,beat,o)=>o.ph+(b-beat)*o.px;
+const beatFromDrag=(beat,dx,px)=>beat-dx/px;
+function snapSec(tl,beat,dir){
+  if(dir<0){let r=0;for(const s of tl.secs)if(s.b<beat-1)r=s.b;return r}
+  for(const s of tl.secs)if(s.b>beat)return s.b;return tl.len}
+/* ---- sheet: written diatonic step (an octave above sounding, like guitar music) ---- */
+const FL=['C','D','D','E','E','F','G','G','A','A','B','B'],FA=[0,-1,0,-1,0,0,-1,0,-1,0,-1,0],LETTERS='CDEFGAB';
+function writtenDia(m){const w=m+12,pc=((w%12)+12)%12;return {dia:(Math.floor(w/12)-1)*7+LETTERS.indexOf(FL[pc]),flat:FA[pc]<0}}
+const staffStep=(m,ref)=>writtenDia(m).dia-ref;
+const X={L,JOINT,MAXO,pressX,noteX,halfW,stringZ,dotZ,VIEWS,blendView,ambient,camFor,project,unproject,hitNote,
+  timeline,at,band,clock,beatAt,play,pause,setTempo,seek,due,stripX,beatFromDrag,snapSec,writtenDia,staffStep};
 if(typeof module!=='undefined'&&module.exports)module.exports=X;else root.KNeck=X;
 })(typeof self!=='undefined'?self:this);
