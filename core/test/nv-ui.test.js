@@ -145,7 +145,7 @@ test('Play mode markup: the neck, the strip and one bar', () => {
   assert.match(m, /id="nvStripWrap"[^>]*hidden/);
   assert.match(m, /id="nmWait"[^>]*hidden/);
   assert.match(m, /id="nvTempo"[^>]*min="40"[^>]*max="160"[^>]*step="5"/);
-  for (const v of ['side', 'rise']) assert.ok(m.includes(`data-nvview="${v}"`), v);
+  for (const v of ['side', 'rise', 'front']) assert.ok(m.includes(`data-nvview="${v}"`), v);
   for (const v of ['tab', 'sheet']) assert.ok(m.includes(`data-nvshow="${v}"`), v);
   assert.ok(m.includes('>Across<') && m.includes('>Up the neck<'));
 });

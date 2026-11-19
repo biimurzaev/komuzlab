@@ -4,13 +4,20 @@
 const L=100,MAXO=16;
 const pressX=o=>L*(1-Math.pow(2,-o/12));
 const noteX=o=>o===0?-1.6:pressX(o)-0.9;
-const JOINT=pressX(13)+1.5;
-const halfW=x=>3+0.012*x;
-const gap=x=>1.9+0.009*x;
+// proportions traced from a komuz drawing (nut to bridge = 100): the neck meets the body at half the string length,
+// the head is 22 long, the body stays about twice the neck's width, then swells into a round bottom widest at the bridge
+const JOINT=50,HEAD=22,BRIDGE=100,TAIL=116,END=120;
+const halfW=x=>2.55+0.004*x;
+const gap=x=>1.15+0.003*x;
+const BODY=[[50,2.75],[51,4.4],[52.5,5.4],[55,5.75],[62,5.9],[68,6.2],[73,6.6],[76,7.1],[79,8.1],[82,9.2],[85,10.4],[89,13.2],[93,15.6],[97,17.2],[100,17.8],[103,17.6],[107,16.4],[111,13.9],[114,11.6],[116.7,8.3],[118.5,5.2],[119.5,2.6],[120,0]];
+/* half width of the instrument's top at x: the neck up to the joint, then the body outline */
+function bodyHalf(x){if(x<JOINT)return halfW(Math.max(x,0));if(x>=END)return 0;
+  for(let i=1;i<BODY.length;i++)if(x<=BODY[i][0]){const a=BODY[i-1],b=BODY[i],t=(x-a[0])/(b[0]-a[0]);return a[1]+(b[1]-a[1])*t}return 0}
 const stringZ=(s,x)=>(s-2)*gap(x);
 const dotZ=x=>(stringZ(2,x)+stringZ(3,x))/2;
 const VIEWS={side:{yaw:.78,pitch:.95,roll:-.14,cx:.5,cy:.44,far:104,near:36,whole:34,lens:1.05},
-  rise:{yaw:1.0,pitch:.8,roll:-.05,cx:.46,cy:.48,far:100,near:40,whole:40,lens:1.1}};
+  rise:{yaw:1.0,pitch:.8,roll:-.05,cx:.46,cy:.48,far:100,near:40,whole:40,lens:1.1},
+  front:{yaw:3.1416,pitch:1.48,roll:0,cx:.5,cy:.5,far:170,near:44,whole:49,lens:1.05}}; // front: face-on, as if someone in front of you plays it: body left, neck right
 function blendView(a,b,t){const r={};for(const k in a)r[k]=a[k]*(1-t)+b[k]*t;return r}
 function ambient(t,amp){amp=amp||0;
   return {yaw:amp*(.05*Math.sin(.21*t)+.025*Math.sin(.53*t)),pitch:amp*.035*Math.sin(.17*t+1),roll:amp*.018*Math.sin(.13*t+2),dist:amp*.025*Math.sin(.11*t)}}
@@ -33,7 +40,7 @@ function unproject(c,px,py,y0){if(y0===undefined)y0=.35;const {C,F,R,U}=basis(c)
   if(Math.abs(D[1])<1e-9)return null;const t=(y0-C[1])/D[1];if(!(t>0))return null;
   return {x:C[0]+t*D[0],z:C[2]+t*D[2]}}
 function hitNote(c,px,py){const p=unproject(c,px,py,.35);if(!p)return null;
-  if(p.x<-4||p.x>noteX(MAXO)+2||Math.abs(p.z)>halfW(p.x))return null;
+  if(p.x<-4||p.x>noteX(MAXO)+2||Math.abs(p.z)>bodyHalf(p.x)+.3)return null;
   let s=1,bd=1e9;for(let i=1;i<=3;i++){const d=Math.abs(p.z-stringZ(i,p.x));if(d<bd){bd=d;s=i}}
   if(bd>.6*gap(p.x))return null;
   let off=0,od=1e9;for(let o=0;o<=MAXO;o++){const d=Math.abs(p.x-noteX(o));if(d<od){od=d;off=o}}
@@ -75,7 +82,7 @@ function snapSec(tl,beat,dir){
 const FL=['C','D','D','E','E','F','G','G','A','A','B','B'],FA=[0,-1,0,-1,0,0,-1,0,-1,0,-1,0],LETTERS='CDEFGAB';
 function writtenDia(m){const w=m+12,pc=((w%12)+12)%12;return {dia:(Math.floor(w/12)-1)*7+LETTERS.indexOf(FL[pc]),flat:FA[pc]<0}}
 const staffStep=(m,ref)=>writtenDia(m).dia-ref;
-const X={L,JOINT,MAXO,pressX,noteX,halfW,stringZ,dotZ,VIEWS,blendView,ambient,camFor,project,unproject,hitNote,
+const X={L,JOINT,HEAD,BRIDGE,TAIL,END,bodyHalf,MAXO,pressX,noteX,halfW,stringZ,dotZ,VIEWS,blendView,ambient,camFor,project,unproject,hitNote,
   timeline,at,band,clock,beatAt,play,pause,setTempo,seek,due,stripX,beatFromDrag,snapSec,writtenDia,staffStep};
 if(typeof module!=='undefined'&&module.exports)module.exports=X;else root.KNeck=X;
 })(typeof self!=='undefined'?self:this);

@@ -16,11 +16,11 @@ test('project: behind the camera does not flip',()=>{
   const p=project(c,c.tx+d[0]*(c.dist+10),d[1]*(c.dist+10),d[2]*(c.dist+10));
   assert.ok(Number.isFinite(p.x)&&Number.isFinite(p.y));assert.ok(p.k<=c.f/.5+1e-9)});
 test('unproject inverts project on the string plane',()=>{
-  for(const v of['side','rise'])for(const z of[0,1])for(const x of[0,20,40])for(const zz of[-2,0,2]){
+  for(const v of['side','rise','front'])for(const z of[0,1])for(const x of[0,20,40])for(const zz of[-2,0,2]){
     const c=mk(v,z,x),u=unproject(c,...Object.values(project(c,x,.35,zz)).slice(0,2));
     near(u.x,x,.01,v);near(u.z,zz,.01,v)}});
 test('hitNote maps a press to string and semitone',()=>{
-  for(const v of['side','rise']){const c=mk(v,0,0);
+  for(const v of['side','rise','front']){const c=mk(v,0,0);
     for(const s of[1,2,3])for(const o of[0,3,7,12]){const x=noteX(o),p=project(c,x,.35,stringZ(s,x));
       assert.deepEqual(hitNote(c,p.x,p.y),{s,off:o},v+s+'/'+o)}
     assert.equal(hitNote(c,5,5),null)}});
@@ -104,3 +104,18 @@ test('the view agrees with the tab',()=>{
     const notes=r.toks.filter(KCore.isNote).map(t=>{const off=t.f===0?0:t.w+t.f-1;return {s:t.s,f:t.f,w:t.w,d:t.d||1,off,m:tun[t.s]+off,sl:!!t.sl,sec:null,ex:[]}});
     const tl=timeline(notes,{swing:null});assert.equal(tl.ev.length,notes.length);assert.ok(notes.length>20);
     tl.ev.forEach((e,i)=>{const t=notes[i];assert.deepEqual([e.s,e.f,e.w,e.off],[t.s,t.f,t.w,t.off])})}});
+
+test('outline: body starts about twice the neck, widest at the bridge, round bottom', () => {
+  const K=require('../neckview.js');
+  assert.ok(K.bodyHalf(55)/K.halfW(49) > 1.9 && K.bodyHalf(55)/K.halfW(49) < 2.4);
+  for(let x=K.JOINT;x<=K.END;x+=.5)assert.ok(K.bodyHalf(x)<=K.bodyHalf(K.BRIDGE)+1e-9, 'widest at the bridge '+x);
+  assert.ok(Math.abs(K.bodyHalf(K.BRIDGE)-17.8)<.01);
+  assert.equal(K.bodyHalf(K.END),0);
+  assert.ok(K.bodyHalf(68)<7, 'narrow waist before the swell');
+});
+test('front camera: body on the left of the screen, neck to the right, string 3 above string 1', () => {
+  const K=require('../neckview.js');const c=K.camFor({view:K.VIEWS.front,zoom:0,focusX:0,W:800,H:600,t:0,amp:0});
+  const body=K.project(c,K.BRIDGE,0,0),nut=K.project(c,0,0,0);assert.ok(body.x<nut.x);
+  assert.ok(Math.abs(body.y-nut.y)<2, 'horizontal');
+  assert.ok(K.project(c,20,.35,K.stringZ(3,20)).y<K.project(c,20,.35,K.stringZ(1,20)).y);
+});
