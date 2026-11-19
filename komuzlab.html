@@ -1263,6 +1263,8 @@ body.on-launch .topbar,body.on-launch .skip{display:none}
       <button class="pbtn" id="nvMenuBtn" aria-label="More options" aria-expanded="false" aria-controls="nvMenu"><svg class="ic" aria-hidden="true"><use href="#i-sliders-horizontal"/></svg></button>
       <div class="vw-pop nv-menu" id="nvMenu" role="dialog" aria-label="Play mode options" hidden>
         <div class="nv-mview" id="nvMenuView" hidden></div>
+        <div class="lbl">Backdrop</div>
+        <div class="seg" id="nvBgSeg" role="group" aria-label="Backdrop"><button data-nvbg="wall">Yurt wall</button><button data-nvbg="roof">Yurt roof</button><button data-nvbg="studio">Plain</button></div>
         <div class="lbl">On the neck</div>
         <div class="seg" id="nvNeckShow" role="group" aria-label="On the neck"><button data-nvneck="fingers">Fingers 1–4 + position</button><button data-nvneck="nums">Numbers 1–15</button></div>
         <label class="opt"><input type="checkbox" id="nvNames"><span>Note names</span></label>
@@ -4459,9 +4461,9 @@ const MODELS=[
    top:['#dcbb80','#e7cb94','#cfa96c','#f0dbab','#c59d62','#e2c389'],grain:['#b98f58','#f4e2b8','#a67e4c','#d1ad73'],edge:'#8a6238',edgeW:18,edgeA:.3,edgeN:2,
    back:['#a57c4b','#b98f58','#8f683e','#c49a62','#7d5a36'],
    neck:['#7a4630','#93573a','#5c3323','#a86a45','#6b3c29','#84503a'],head:['#3a2019','#4a2a20','#2a1712','#553126'],
-   nw0:.062,nw1:.058,hw:0,ht:.008,bend:.42,tip:.07,
+   nw0:.062,nw1:.058,hw:0,ht:.008,bend:0,tip:.07,
    peg:['#2a1a15','#3a251d','#1c110e','#4a3026'],bridge:['#8d4a30','#a55d3c','#703824','#b87049'],
-   pegs:'left',tail:'knot'},
+   pegs:'left',tail:'leather'},
   {id:'toktogul',name:{en:'Toktogul',ky:'Токтогул'},seed:88,tone:2700,
    pts:[[0,0],[.006,.07],[.025,.15],[.07,.235],[.15,.29],[.25,.305],[.38,.272],[.52,.224],[.67,.176],[.82,.138],[.94,.118],[1,.11]],
    rough:1,D:.112,hole:[.02,.5],
@@ -4477,9 +4479,9 @@ const MODELS=[
    top:['#ead7b4','#f3e5c8','#dfc9a2','#f7ecd4','#e4cfa8','#eedcba'],grain:['#d2b98e','#fbf2de','#c9ad80','#e0c9a0'],edge:'#b9986a',edgeW:14,edgeA:.26,edgeN:2,
    back:['#d2b88e','#dfc8a0','#bfa278','#e6d2ae','#b0926a'],
    neck:['#4a2630','#5c2f3a','#381c26','#6b3a44','#2e1720','#532a36'],head:['#2a1820','#35202a','#1e1118','#40262f'],
-   nw0:.062,nw1:.058,hw:0,ht:.01,bend:.06,tip:.07,
+   nw0:.062,nw1:.058,hw:0,ht:.01,bend:0,tip:.07,
    peg:['#6b3528','#814534','#52271d','#96553f'],bridge:['#d9bd92','#e8d2ab','#c4a478','#f0dfbe'],
-   pegs:'left',tail:'piece'}
+   pegs:'left',tail:'leather'}
 ];
 function halfW(m,t,side=1){
   const p=m.pts;t=clamp(t,0,1);let k=0;while(k<p.length-2&&t>p[k+1][0])k++;
@@ -4942,7 +4944,7 @@ function mount(root,opts={}){
         vec3 n=normalize(vN);if(!gl_FrontFacing)n=-n;
         vec3 v=normalize(vV);
         vec3 alb=texture2D(map,vUv).rgb;
-        float top=lift*step(.5,vUv.x);
+        float top=lift>1.5?1.:lift*step(.5,vUv.x); // lift 2: the whole piece keeps the light, soft shading (no dark band on the far side)
         float bn=(texture2D(brush,vP.xy*mix(vec2(1.9,1.1),vec2(6.,3.6),top)+vP.z*.7).r-.5)*mix(1.,.45,top);
         float ndl=dot(n,normalize(vec3(-.42,.55,.72)))+bn*.42;
         float band=smoothstep(mix(-.16,-.5,top),mix(-.02,.12,top),ndl)*.45+smoothstep(.36,.47,ndl)*.55;
@@ -4991,7 +4993,7 @@ function mount(root,opts={}){
     function buildModel(m){
       const g=new THREE.Group();g.visible=false;tiltG.add(g);
       const add=(geo,mat,parent=g,inkM=inkSmall)=>{const me=new THREE.Mesh(geo,mat);parent.add(me);me.add(new THREE.Mesh(geo,inkM));return me};
-      const bodyMat=toon(tex(paintBodyTex(m)),1), neckMat=toon(tex(paintNeckTex(m)));
+      const bodyMat=toon(tex(paintBodyTex(m)),2), neckMat=toon(tex(paintNeckTex(m)),2);
       const pegMat=toon(tex(paintWood(m.peg,m.seed+1),true)), brMat=toon(tex(paintWood(m.bridge,m.seed+2),true));
       const body=add(loft(96,56,tt=>bodyRing(m,Math.pow(tt,1.6)),true,false,true),bodyMat,g,inkBig);
       const neck=add(loft(72,28,tt=>neckRing(m,lerp(NY0,NY1,1-Math.pow(1-tt,1.5))),false,true,true),neckMat,g,inkBig);
@@ -5004,7 +5006,13 @@ function mount(root,opts={}){
       let anchors;
       const gut=new THREE.MeshBasicMaterial({color:0xd9ccb0});mats.push(gut);
       const thin=(a,b,r,mat)=>{const d=new THREE.Vector3().subVectors(b,a),len=d.length(),me=new THREE.Mesh(new THREE.CylinderGeometry(r,r,len,5,1,true),mat);me.position.copy(a).addScaledVector(d,.5);me.quaternion.setFromUnitVectors(Yv,d.normalize());g.add(me);return me};
-      if(m.tail==='knot'){
+      if(m.tail==='leather'){
+        // a black leather strap over the bottom of the body: the strings are tied to its top end
+        const lea=toon(tex(paintWood(['#1a1412','#241c18','#120e0c','#2c221d'],7),true));
+        const st=add(new THREE.BoxGeometry(.05,.15,.008),lea);st.position.set(0,Y0+.07,top+.002);
+        const wr=add(new THREE.BoxGeometry(.044,.016,.05),lea);wr.position.set(0,Y0-.002,-.012);
+        anchors=[-1,0,1].map(k=>new THREE.Vector3(k*.01,Y0+.14,top+.008));
+      }else if(m.tail==='knot'){
         const kn=add(new THREE.SphereGeometry(.017,10,8),toon(tex(paintWood(['#d8ccb0','#efe6cf','#b9ab8c','#c9bb9c'],9),true)));kn.position.set(0,Y0-.006,.006);kn.scale.set(1.2,1,.9);
         thin(new THREE.Vector3(0,Y0-.01,.004),new THREE.Vector3(-.05,Y0-.075,-.004),.004,gut);
         thin(new THREE.Vector3(0,Y0-.01,.004),new THREE.Vector3(-.012,Y0-.09,.002),.004,gut);
@@ -5023,10 +5031,10 @@ function mount(root,opts={}){
         const y=PEG_Y[k],r=neckRing(m,y);let p,dir,bar,len=.105;
         if(m.pegs==='top'){p=new THREE.Vector3(-.012,y,r.zo+r.zf-.004);dir=new THREE.Vector3(-.42,0,1).normalize();bar='z';len=.1}
         else if(m.pegs==='sides'){const s=k%2?1:-1;p=new THREE.Vector3(s*(r.wL-.006),y,r.zo-.028);dir=new THREE.Vector3(s,0,.12).normalize();bar='x'}
-        else{p=new THREE.Vector3(-(r.wL-.006),y,r.zo-.03);dir=new THREE.Vector3(-1,0,.1).normalize();bar='x';len=k===1?.135:.1}
+        else{p=new THREE.Vector3(-(r.wL-.006),y,r.zo-.03);dir=new THREE.Vector3(-1,0,.1).normalize();bar='x';len=.055} // short ears
         const G=new THREE.Group();G.position.copy(p);G.quaternion.setFromUnitVectors(Yv,dir);g.add(G);
         const sh=add(new THREE.CylinderGeometry(.011,.014,len,8),pegMat,G);sh.position.y=len/2;
-        const hd=add(bar==='x'?new THREE.BoxGeometry(.082,.024,.03):new THREE.BoxGeometry(.03,.024,.082),pegMat,G);hd.position.y=len;
+        const hd=add(bar==='x'?(m.pegs==='left'?new THREE.BoxGeometry(.05,.02,.024):new THREE.BoxGeometry(.082,.024,.03)):new THREE.BoxGeometry(.03,.024,.082),pegMat,G);hd.position.y=len;
         return m.pegs==='top'?p.clone().addScaledVector(dir,.03):new THREE.Vector3((k-1)*.012,y,r.zo+r.zf+.003);
       });
       // strings: gut with an ink edge so they read on pale wood and on the dark neck
@@ -5162,7 +5170,49 @@ function unmount(){
 }
 function onOpen(cb){if(typeof cb==='function')openCbs.push(cb)}
 /* _setAngle(ry,rx): debug, holds the komuz at a fixed turn (null releases it) */
-window.KLLaunch={mount,unmount,onOpen,get mounted(){return !!inst},_setAngle(ry,rx){if(inst)inst.fixed=ry==null?null:[ry,rx||0]}};
+/* Play mode backdrops, painted in the intro's dry-brush style but dim and soft so the komuz stays in front.
+   kind 'wall': a yurt wall hung with shyrdak felt (ram's-horn diamonds, a zigzag border); 'roof': the roof poles
+   rising to a tunduk above the screen. Same picture every time (fixed seed). */
+function backdrop(c,cw,ch,kind){
+  seed=kind==='roof'?41:17;
+  const S=Math.min(cw,ch);
+  c.fillStyle='#1b1411';c.fillRect(0,0,cw,ch);
+  for(let i=0;i<110;i++){const x=R()*cw,y=R()*ch,a=(R()-.5)*.5+(kind==='roof'?R()*TAU:0);
+    dab(c,x,y,S*(.25+R()*.6),S*(.04+R()*.1),a,pick(['#2a201b','#171110','#33281f','#241b17','#3a2c24']),.3+R()*.3,.55)}
+  const horn=(x,y,size,a,col,al)=>{const ux=Math.cos(a),uy=Math.sin(a),rx=-uy,ry=ux,M=(lx,ly)=>[x+rx*lx*size+ux*ly*size,y+ry*lx*size+uy*ly*size];
+    for(const s of[-1,1]){const pts=[M(0,0),M(0,.3)];
+      for(let k=0;k<=22;k++){const u=k/22,rr=.45-.3*u,th=Math.PI-u*1.8*Math.PI;pts.push(M(s*(.45+rr*Math.cos(th)),.56+rr*Math.sin(th)))}
+      stroke(c,pts,size*.09,col,al,{dry:.55,gap:1.8,dash:size*.8,wob:.4})}};
+  if(kind==='roof'){
+    const cx=cw*.5,cy=-ch*.45,far=Math.hypot(cw,ch)*1.4,N=46;
+    for(let i=0;i<N;i++){const a=Math.PI*.1+i/(N-1)*Math.PI*.8,p=[cx+Math.cos(a)*ch*.3,cy+Math.sin(a)*ch*.3],q=[cx+Math.cos(a)*far,cy+Math.sin(a)*far];
+      stroke(c,line(p[0],p[1],q[0],q[1],6),S*.022,'#120b09',.45,{dry:.55,w0:.7,w1:2.6,dash:140});
+      stroke(c,line(p[0],p[1],q[0],q[1],6),S*.016,mix('#5a2721','#9a4a39',.3+.7*Math.cos(a-Math.PI/2)**2),.5,{dry:.45,w0:.7,w1:2.4,dash:120,wob:.5})}
+    // a felt band with ram's horns along the bottom, where the roof meets the wall
+    const by=ch*.86;c.fillStyle='rgba(60,22,18,.55)';c.fillRect(0,by-S*.06,cw,S*.12);
+    for(let x=S*.06;x<cw;x+=S*.16)horn(x,by+S*.04,S*.075,-Math.PI/2,'#cdb89a',.22);
+  }else{
+    // zigzag border along the top, then rows of diamonds with four horns each
+    const top=ch*.16;c.fillStyle='rgba(70,24,20,.6)';c.fillRect(0,0,cw,top);
+    const zz=[];for(let x=-S*.05,k=0;x<cw+S*.1;x+=S*.05,k++)zz.push([x,top+(k%2?S*.04:-S*.01)]);
+    stroke(c,zz,S*.022,'#d8c8a6',.28,{dry:.5,dash:S*.4});
+    for(let x=S*.08;x<cw;x+=S*.14)horn(x,top*.5,S*.06,-Math.PI/2,'#c9a77a',.2);
+    const D=S*.34;let row=0;
+    for(let y=top+D*.55;y<ch+D;y+=D*.6,row++)for(let x=(row%2?D*.5:0);x<cw+D;x+=D){
+      const d=[[x,y-D*.42],[x+D*.42,y],[x,y+D*.42],[x-D*.42,y],[x,y-D*.42]];
+      stroke(c,d,S*.012,'#7f3027',.3,{dry:.5,dash:S*.3});
+      for(let k=0;k<4;k++)horn(x,y,D*.17,k*Math.PI/2,row%2?'#b98c6c':'#8c3a2f',.2);
+      dab(c,x,y,D*.08,D*.08,0,'#c9a77a',.18,.5)}
+  }
+  // warm light from above, then keep it dim: the komuz is what you look at
+  c.globalCompositeOperation='screen';let g=c.createRadialGradient(cw*.5,-ch*.1,0,cw*.5,-ch*.1,ch*1.1);
+  g.addColorStop(0,'rgba(240,214,176,.22)');g.addColorStop(1,'rgba(0,0,0,0)');c.fillStyle=g;c.fillRect(0,0,cw,ch);
+  c.globalCompositeOperation='source-over';
+  c.fillStyle='rgba(12,8,7,.38)';c.fillRect(0,0,cw,ch);
+  g=c.createRadialGradient(cw*.5,ch*.5,S*.3,cw*.5,ch*.5,Math.hypot(cw,ch)*.62);g.addColorStop(0,'rgba(10,7,6,0)');g.addColorStop(1,'rgba(10,7,6,.7)');
+  c.fillStyle=g;c.fillRect(0,0,cw,ch);
+}
+window.KLLaunch={mount,unmount,onOpen,backdrop,get mounted(){return !!inst},_setAngle(ry,rx){if(inst)inst.fixed=ry==null?null:[ry,rx||0]}};
 })();
 </script>
 <script>
@@ -6798,7 +6848,7 @@ const NV_DEF={view:'side',zoom:.35,show:'tab',names:true};
 /* the remembered choices, each checked (a bad or missing value falls back to the default) */
 function nvState(s){s=s&&typeof s==='object'?s:{};
   const z=typeof s.zoom==='number'&&isFinite(s.zoom)?Math.max(0,Math.min(1,s.zoom)):NV_DEF.zoom;
-  return {view:s.view==='rise'||s.view==='front'?s.view:'side',zoom:z,show:s.show==='sheet'||s.show==='nums'?s.show:'tab',names:typeof s.names==='boolean'?s.names:NV_DEF.names,neck:s.neck==='nums'?'nums':'fingers'}}
+  return {view:s.view==='rise'||s.view==='front'?s.view:'side',zoom:z,show:s.show==='sheet'||s.show==='nums'?s.show:'tab',names:typeof s.names==='boolean'?s.names:NV_DEF.names,neck:s.neck==='nums'?'nums':'fingers',bg:s.bg==='studio'||s.bg==='roof'?s.bg:'wall'}}
 /* one easing step toward a target; lands exactly on it once close, so the frames can stop */
 function nvEase(v,to,k){const n=v+(to-v)*k;return Math.abs(to-n)<1e-3?to:n}
 const NV_FLASH=0.6; // seconds a pressed spot stays lit
@@ -6833,7 +6883,7 @@ function nvLanes(H){const gap=Math.min(30,(H-30)/3),l1=gap+4,box=Math.min(18,gap
 const nvStaffSp=H=>Math.min(9,H/14);
 /* nv-pure:end */
 const NV=nvState(lsGet('komuz-nv'));
-const nvSave=()=>lsSet('komuz-nv',{view:NV.view,zoom:NV.zoom,show:NV.show,names:NV.names,neck:NV.neck});
+const nvSave=()=>lsSet('komuz-nv',{view:NV.view,zoom:NV.zoom,show:NV.show,names:NV.names,neck:NV.neck,bg:NV.bg});
 let pOpen=false,nvRAF=0,nvLast=0,wakeLock=null,nvW=0,nvH=0,nvDPR=1,nvFont='system-ui',nvCamera=null;
 /* filled by the song (play along): nvNow = KNeck.at(…) {cur,next,win} or null; nvPlaying while it plays; nvGlow = 1 on each new note */
 let nvNow=null,nvPlaying=false,nvGlow=0;
@@ -6885,7 +6935,8 @@ function nvDraw(tm){
   const circ=(cx,cz,r,n)=>Array.from({length:n||28},(_,i)=>{const a=i/(n||28)*Math.PI*2;return [cx+Math.cos(a)*r,cz+Math.sin(a)*r]});
   g.setTransform(nvDPR,0,0,nvDPR,0,0);g.clearRect(0,0,W,H);
   // studio backdrop: charcoal, lit from above
-  const vg=g.createRadialGradient(W*.55,H*.15,0,W*.5,H*.4,Math.max(W,H)*.9);vg.addColorStop(0,'#4B4A48');vg.addColorStop(.5,'#272625');vg.addColorStop(1,'#0F0F0E');g.fillStyle=vg;g.fillRect(0,0,W,H);
+  if(nvBgC&&nvBgC.width)g.drawImage(nvBgC,0,0,W,H);
+  else{const vg=g.createRadialGradient(W*.55,H*.15,0,W*.5,H*.4,Math.max(W,H)*.9);vg.addColorStop(0,'#4B4A48');vg.addColorStop(.5,'#272625');vg.addColorStop(1,'#0F0F0E');g.fillStyle=vg;g.fillRect(0,0,W,H)}
   const X0=-K.HEAD,X1=K.END,BR=K.BRIDGE,TAIL=K.TAIL;
   // body (outline traced from a komuz drawing): about twice the neck's width at the joint, a narrow waist of dark wood,
   // then the light spruce top swelling into a round bottom, widest at the bridge; the ram's-horn inlay where it swells
@@ -6910,7 +6961,8 @@ function nvDraw(tm){
   path(flat([[xs-1,-.6],[xs+2.4,-.4],[xs+2.4,.4],[xs-1,.6]]));g.fillStyle=dark;g.fill();
   for(const sg of [-1,1]){horn(xs+2.6,3.1,sg,2.7,1.35,.72);horn(xs+.4,6.6,sg,1.2,1.15,.34)}
   path(flat(circ(xs+2.6,0,.95)));g.fillStyle=dark;g.fill();path(flat(circ(xs+2.6,0,.44)));g.fillStyle=spruce;g.fill();
-  path(flat([[TAIL-1,-1.6],[X1,-2.2],[X1,2.2],[TAIL-1,1.6]]));g.fillStyle=dark;g.fill();
+  // black leather strap over the bottom, the strings tied to its top
+  path(flat([[TAIL-3,-1.5],[X1,-2.2],[X1,2.2],[TAIL-3,1.5]]));g.fillStyle='#161110';g.fill();
   g.restore();
   // bridge
   poly([P(BR-.8,1.6,-3.6),P(BR+.8,1.6,-3.6),P(BR+.8,1.6,3.6),P(BR-.8,1.6,3.6)],'#B07A45');poly([P(BR-.8,0,3.6),P(BR+.8,0,3.6),P(BR+.8,1.6,3.6),P(BR-.8,1.6,3.6)],'#5E3418');
@@ -6918,7 +6970,7 @@ function nvDraw(tm){
   const hh=half(0),tip=Array.from({length:13},(_,i)=>{const a=Math.PI/2+i/12*Math.PI;return [X0+hh+Math.cos(a)*hh,Math.sin(a)*hh]});
   poly(flat([[0,-hh],...tip.slice().reverse(),[0,hh]]),'#6C321E');
   poly([P(X0+hh,0,hh),P(0,0,hh),P(0,-3.4,hh),P(X0+hh,-3.4,hh)],'#3E1B0F');
-  for(const px of [-4.4,-11.3,-17.3]){const a=P(px,-1.2,hh),b=P(px,-1.2,hh+2.8);line(a,b,Math.max(3,a.k*1.1),'#8D4D2C');g.fillStyle='#A0603A';g.beginPath();g.arc(b.x,b.y,Math.max(2.5,b.k*.9),0,7);g.fill()}
+  for(const px of [-4.4,-11.3,-17.3]){const a=P(px,-1.2,hh),b=P(px,-1.2,hh+1.7);line(a,b,Math.max(3,a.k*1.1),'#8D4D2C');g.fillStyle='#A0603A';g.beginPath();g.arc(b.x,b.y,Math.max(2.5,b.k*.9),0,7);g.fill()}
   poly([P(0,0,half(0)),P(J,0,half(J)),P(J,-3.4,half(J)),P(0,-3.4,half(0))],'#3E1B0F');
   const nb=[P(0,0,-half(0)),P(J,0,-half(J)),P(J,0,half(J)),P(0,0,half(0))];
   {const a=P(0,0,0),b=P(J,0,0),gr=g.createLinearGradient(a.x,a.y,b.x,b.y);gr.addColorStop(0,'#86452A');gr.addColorStop(1,'#7A3B22');poly(nb,gr)}
@@ -7028,6 +7080,7 @@ function nvSize(){if(!pOpen)return;nvDPR=Math.min(2,window.devicePixelRatio||1);
   const st=$('nvStage'),sw=$('nvStripWrap'),c=$('nvNeck'),s=$('nvStrip');
   nvW=st.clientWidth;nvH=st.clientHeight;c.width=Math.round(nvW*nvDPR);c.height=Math.round(nvH*nvDPR);
   s.width=Math.round(sw.clientWidth*nvDPR);s.height=Math.round(sw.clientHeight*nvDPR);
+  clearTimeout(nvBgT);if(!nvBgC)nvBgPaint();else nvBgT=setTimeout(()=>{nvBgPaint();nvKick()},200); // repaint the backdrop once resizing settles
   nvDraw(performance.now());nvKick()}
 if(window.ResizeObserver){const ro=new ResizeObserver(()=>nvSize());ro.observe($('nvStage'));ro.observe($('nvStripWrap'))}else addEventListener('resize',nvSize);
 /* pressing: each pointer is turned into a string and a semitone on the fingerboard; several at once */
@@ -7041,9 +7094,16 @@ function nvSync(){
   document.querySelectorAll('[data-nvview]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.nvview===NV.view)));
   document.querySelectorAll('[data-nvshow]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.nvshow===NV.show)));
   document.querySelectorAll('[data-nvneck]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.nvneck===NV.neck)));
+  document.querySelectorAll('[data-nvbg]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.nvbg===NV.bg)));
   $('nvZoom').value=Math.round(NV.zoom*100);$('nvNames').checked=NV.names;$('nvReal').checked=soundMode==='komuz'}
 function nvSetView(v){if(v===NV.view||!KNeck.VIEWS[v])return;NVC.from=nvView();NVC.to=KNeck.VIEWS[v];NVC.blend=0;NV.view=v;nvSave();nvSync();nvKick()}
 document.querySelectorAll('[data-nvview]').forEach(b=>b.onclick=()=>nvSetView(b.dataset.nvview));
+/* the painted backdrop (KLLaunch.backdrop), painted once per size and choice */
+let nvBgC=null,nvBgKey='',nvBgT=0;
+function nvBgPaint(){const k=NV.bg+'|'+nvW+'x'+nvH;if(k===nvBgKey)return;nvBgKey=k;
+  if(NV.bg==='studio'||!window.KLLaunch||!KLLaunch.backdrop||!nvW||!nvH){nvBgC=null;return}
+  const cv=document.createElement('canvas');cv.width=nvW;cv.height=nvH;try{KLLaunch.backdrop(cv.getContext('2d'),nvW,nvH,NV.bg);nvBgC=cv}catch(e){nvBgC=null}}
+document.querySelectorAll('[data-nvbg]').forEach(b=>b.onclick=()=>{NV.bg=b.dataset.nvbg;nvSave();nvSync();nvBgPaint();nvKick()});
 document.querySelectorAll('[data-nvneck]').forEach(b=>b.onclick=()=>{NV.neck=b.dataset.nvneck;nvSave();nvSync();nvKick()});
 document.querySelectorAll('[data-nvshow]').forEach(b=>b.onclick=()=>{NV.show=b.dataset.nvshow;nvSave();nvSync();nvKick()});
 $('nvZoom').oninput=()=>{NV.zoom=Number($('nvZoom').value)/100;nvSave();nvKick()};
