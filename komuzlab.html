@@ -6999,11 +6999,11 @@ function nvDraw(tm){
   // the song: faint rings on the notes after the next, an arc to the next, a glow and the finger number on the note in hand
   const cur=nvNow&&nvNow.cur,nxt=nvNow?nvNow.next:[];
   if(cur){
-    nxt.slice(1).reverse().forEach((n,i)=>{const p=at(n);g.beginPath();g.arc(p.x,p.y,Math.max(5,p.k*1.1),0,7);g.strokeStyle=`rgba(241,231,216,${.25+i*.15})`;g.lineWidth=1.5;g.stroke()});
-    if(nxt[0]){const p=at(cur),q=at(nxt[0]),d=Math.hypot(p.x-q.x,p.y-q.y);if(d>4){
-      const mx=(p.x+q.x)/2,my=Math.min(p.y,q.y)-30-d*.25;
-      g.save();g.setLineDash([4,5]);g.lineDashOffset=rm?0:-t*20;g.beginPath();g.moveTo(p.x,p.y-8);g.quadraticCurveTo(mx,my,q.x,q.y-8);g.strokeStyle='rgba(241,231,216,.55)';g.lineWidth=1.5;g.stroke();g.restore();
-      g.beginPath();g.arc(q.x,q.y,Math.max(6,q.k*1.2),0,7);g.strokeStyle='rgba(232,135,95,.8)';g.lineWidth=2;g.stroke()}}
+    // the next two notes: an arc and a ring to each, the farther one 50% more transparent; drawn farthest first
+    [1,0].forEach(j=>{const n=nxt[j];if(!n)return;const a=j?.5:1,p=at(j?nxt[0]:cur),q=at(n),d=Math.hypot(p.x-q.x,p.y-q.y);
+      if(d>4){const mx=(p.x+q.x)/2,my=Math.min(p.y,q.y)-30-d*.25;
+        g.save();g.setLineDash([4,5]);g.lineDashOffset=rm?0:-t*20;g.beginPath();g.moveTo(p.x,p.y-8);g.quadraticCurveTo(mx,my,q.x,q.y-8);g.strokeStyle=`rgba(241,231,216,${.55*a})`;g.lineWidth=1.5;g.stroke();g.restore()}
+      g.beginPath();g.arc(q.x,q.y,Math.max(6,q.k*1.2),0,7);g.strokeStyle=`rgba(232,135,95,${.8*a})`;g.lineWidth=2;g.stroke()});
     // chord tones played with it: their own glow and a smaller finger number
     for(const x of cur.ex||[]){const p=at(x),r=Math.max(7,p.k*1.4);
       const gr=g.createRadialGradient(p.x,p.y,0,p.x,p.y,r*2.3);gr.addColorStop(0,'rgba(255,190,140,.85)');gr.addColorStop(.35,'rgba(232,135,95,.45)');gr.addColorStop(1,'rgba(232,135,95,0)');
