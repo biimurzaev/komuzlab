@@ -7,7 +7,7 @@ const path = require('path');
 
 const html = fs.readFileSync(path.join(__dirname, '..', '..', 'komuzlab.html'), 'utf8');
 const a = html.indexOf('/* nv-pure:start'), b = html.indexOf('/* nv-pure:end */');
-const N = new Function(html.slice(a, b) + '\nreturn {nvState, nvEase, nvLit, nvMoving, NV_FLASH};')();
+const N = new Function(html.slice(a, b) + '\nreturn {nvState, nvEase, nvLit, nvMoving, NV_FLASH, nvRange, nvBars, nvFlickDir, nvReach, nvPulse};')();
 
 test('nvState: defaults when nothing is saved', () => {
   for (const s of [null, undefined, 'x', 7])
@@ -44,6 +44,37 @@ test('nvMoving: frames run only while something moves', () => {
   assert.strictEqual(N.nvMoving({ ...still, easing: true }), true); // zoom focus or band easing
 });
 
+const TL = { ev: [], len: 12, secs: [{ name: 'A', b: 0 }, { name: 'B', b: 4 }, { name: 'A', b: 8 }] };
+test('nvRange: Whole song, or one section up to the next', () => {
+  assert.deepStrictEqual(N.nvRange(TL, ''), { a: 0, b: 12 });
+  assert.deepStrictEqual(N.nvRange(TL, '1'), { a: 4, b: 8 });
+  assert.deepStrictEqual(N.nvRange(TL, '2'), { a: 8, b: 12 }, 'the last section ends with the song');
+  assert.deepStrictEqual(N.nvRange(TL, '7'), { a: 0, b: 12 }, 'a stale choice plays the whole song');
+  assert.deepStrictEqual(N.nvRange({ ev: [], len: 5, secs: [] }, '0'), { a: 0, b: 5 });
+});
+test('nvBars: a line every bar of the time signature, 4/4 when none, after the pickup', () => {
+  assert.deepStrictEqual(N.nvBars(10, null, 0), [0, 4, 8]);
+  assert.deepStrictEqual(N.nvBars(9, [3, 4], 0), [0, 3, 6, 9]);
+  assert.deepStrictEqual(N.nvBars(7, [6, 8], 1), [0, 1, 4, 7]);
+  assert.deepStrictEqual(N.nvBars(8, [2, 4], 0, b => b * 2), [0, 4, 8], 'bar starts mapped like the notes (swing)');
+});
+test('nvFlickDir: a fast release snaps to the section behind the motion, a slow one stays', () => {
+  assert.strictEqual(N.nvFlickDir(0.5), 0);
+  assert.strictEqual(N.nvFlickDir(-0.8), 0);
+  assert.strictEqual(N.nvFlickDir(1.2), -1, 'dragged right = back in time: the previous section');
+  assert.strictEqual(N.nvFlickDir(-2), 1);
+});
+test('nvReach: presses beyond the komuz reach (14) play nothing', () => {
+  assert.strictEqual(N.nvReach({ s: 1, off: 14 }), true);
+  assert.strictEqual(N.nvReach({ s: 2, off: 15 }), false);
+  assert.strictEqual(N.nvReach({ s: 3, off: 16 }), false);
+  assert.strictEqual(N.nvReach(null), false);
+});
+test('nvPulse: the note glow pulses, but not under reduced motion', () => {
+  assert.strictEqual(N.nvPulse(0.7, false), 0.7);
+  assert.strictEqual(N.nvPulse(0.7, true), 0);
+});
+
 test('Play mode markup: the neck, the strip and one bar', () => {
   const s = html.indexOf('<div id="play"'), e = html.indexOf('<dialog', s);
   const m = html.slice(s, e);
@@ -68,4 +99,6 @@ test('Play mode keeps the router hooks', () => {
   assert.match(html, /function closePlayMode\(\)/);
   assert.match(html, /function nvDraw\(tm\)/);
   assert.match(html, /function nvFlash\(s,off\)/);
+  assert.match(html, /function nvLoad\(\)/);
+  assert.match(html, /function nvStop\(\)/);
 });

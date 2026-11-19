@@ -729,7 +729,7 @@ body.on-launch .topbar,body.on-launch .skip{display:none}
 <symbol id="i-skip-back" viewBox="0 0 256 256"><path d="M199.81,34a16,16,0,0,0-16.24.43L64,109.23V40a8,8,0,0,0-16,0V216a8,8,0,0,0,16,0V146.77l119.57,74.78A15.95,15.95,0,0,0,208,208.12V47.88A15.86,15.86,0,0,0,199.81,34ZM192,208,64.16,128,192,48.07Z"/></symbol>
 <symbol id="i-skip-forward" viewBox="0 0 256 256"><path d="M200,32a8,8,0,0,0-8,8v69.23L72.43,34.45A15.95,15.95,0,0,0,48,47.88V208.12a16,16,0,0,0,24.43,13.43L192,146.77V216a8,8,0,0,0,16,0V40A8,8,0,0,0,200,32ZM64,207.93V48.05l127.84,80Z"/></symbol>
 <symbol id="i-sliders-horizontal" viewBox="0 0 256 256"><path d="M40,88H73a32,32,0,0,0,62,0h81a8,8,0,0,0,0-16H135a32,32,0,0,0-62,0H40a8,8,0,0,0,0,16Zm64-24A16,16,0,1,1,88,80,16,16,0,0,1,104,64ZM216,168H199a32,32,0,0,0-62,0H40a8,8,0,0,0,0,16h97a32,32,0,0,0,62,0h17a8,8,0,0,0,0-16Zm-48,24a16,16,0,1,1,16-16A16,16,0,0,1,168,192Z"/></symbol>
-<symbol id="i-stop" viewBox="0 0 256 256"><path d="M200,40H56A16,16,0,0,0,40,56V200a16,16,0,0,0,16,16H200a16,16,0,0,0,16-16V56A16,16,0,0,0,200,40Zm0,160H56V56H200V200Z"/></symbol>
+<symbol id="i-stop" viewBox="0 0 256 256"><path d="M200,40H56A16,16,0,0,0,40,56V200a16,16,0,0,0,16,16H200a16,16,0,0,0,16-16V56A16,16,0,0,0,200,40Zm0,160H56V56H200V200Z"/></symbol><symbol id="i-pause" viewBox="0 0 256 256"><path d="M200,32H160a16,16,0,0,0-16,16V208a16,16,0,0,0,16,16h40a16,16,0,0,0,16-16V48A16,16,0,0,0,200,32Zm0,176H160V48h40ZM96,32H56A16,16,0,0,0,40,48V208a16,16,0,0,0,16,16H96a16,16,0,0,0,16-16V48A16,16,0,0,0,96,32Zm0,176H56V48H96Z"/></symbol>
 <symbol id="i-tray-arrow-down" viewBox="0 0 256 256"><path d="M208,32H48A16,16,0,0,0,32,48V208a16,16,0,0,0,16,16H208a16,16,0,0,0,16-16V48A16,16,0,0,0,208,32Zm0,16V152h-28.7A15.86,15.86,0,0,0,168,156.69L148.69,176H107.31L88,156.69A15.86,15.86,0,0,0,76.69,152H48V48Zm0,160H48V168H76.69L96,187.31A15.86,15.86,0,0,0,107.31,192h41.38A15.86,15.86,0,0,0,160,187.31L179.31,168H208v40ZM90.34,125.66a8,8,0,0,1,11.32-11.32L120,132.69V72a8,8,0,0,1,16,0v60.69l18.34-18.35a8,8,0,0,1,11.32,11.32l-32,32a8,8,0,0,1-11.32,0Z"/></symbol>
 <symbol id="i-waveform" viewBox="0 0 256 256"><path d="M56,96v64a8,8,0,0,1-16,0V96a8,8,0,0,1,16,0ZM88,24a8,8,0,0,0-8,8V224a8,8,0,0,0,16,0V32A8,8,0,0,0,88,24Zm40,32a8,8,0,0,0-8,8V192a8,8,0,0,0,16,0V64A8,8,0,0,0,128,56Zm40,32a8,8,0,0,0-8,8v64a8,8,0,0,0,16,0V96A8,8,0,0,0,168,88Zm40-16a8,8,0,0,0-8,8v96a8,8,0,0,0,16,0V80A8,8,0,0,0,208,72Z"/></symbol>
 <symbol id="i-heart" viewBox="0 0 256 256"><path d="M178,40c-20.65,0-38.73,8.88-50,23.89C116.73,48.88,98.65,40,78,40a62.07,62.07,0,0,0-62,62c0,70,103.79,126.66,108.21,129a8,8,0,0,0,7.58,0C136.21,228.66,240,172,240,102A62.07,62.07,0,0,0,178,40ZM128,214.8C109.74,204.16,32,155.69,32,102A46.06,46.06,0,0,1,78,56c19.45,0,35.78,10.36,42.6,27a8,8,0,0,0,14.8,0c6.82-16.67,23.15-27,42.6-27a46.06,46.06,0,0,1,46,46C224,155.61,146.24,204.15,128,214.8Z"/></symbol>
@@ -6761,6 +6761,18 @@ const NV_FLASH=0.6; // seconds a pressed spot stays lit
 const nvLit=(fl,t)=>fl.filter(f=>t-f.t0<NV_FLASH);
 /* frames run only while something moves: a camera glide, the float settling, a lit spot, a playing song, an easing */
 const nvMoving=m=>m.blend<1||m.amp!==m.ampTo||m.lit>0||!!m.playing||!!m.easing;
+/* the beats a Section choice plays: '' the whole song, k the k-th section start up to the next one (tl from KNeck.timeline) */
+function nvRange(tl,k){const s=tl.secs,i=k===''||k==null?-1:Number(k);
+  return i>=0&&i<s.length?{a:s[i].b,b:i+1<s.length?s[i+1].b:tl.len}:{a:0,b:tl.len}}
+/* bar lines in played beats: bars of the time signature (4/4 when none) after the pickup; map = the notes' swing */
+function nvBars(len,ts,pickup,map){map=map||(b=>b);const full=ts&&ts[0]&&ts[1]?ts[0]*4/ts[1]:4,out=[0];
+  for(let t=pickup>0&&pickup<full?pickup:full;map(t)<=len+1e-6;t+=full)out.push(map(t));return out}
+/* a strip released faster than NV_FLICK px/ms snaps to a section start behind the motion (dragging right goes back) */
+const NV_FLICK=0.8,nvFlickDir=v=>Math.abs(v)>NV_FLICK?-Math.sign(v):0;
+/* the komuz reaches 14 semitones above the open string; a press past that plays nothing */
+const NV_REACH=14,nvReach=h=>!!h&&h.off<=NV_REACH;
+/* the note glow's pulse (grows the glow, lifts the badge); none under reduced motion */
+const nvPulse=(glow,rm)=>rm?0:glow;
 /* nv-pure:end */
 const NV=nvState(lsGet('komuz-nv'));
 const nvSave=()=>lsSet('komuz-nv',{view:NV.view,zoom:NV.zoom,show:NV.show,names:NV.names});
@@ -6780,6 +6792,8 @@ function nvFlash(s,off){if(!pOpen)return;const t=nvSec();
   nvFlashes=nvLit(nvFlashes,t).filter(f=>f.s!==s||f.off!==off).concat({s,off,t0:t});nvKick()}
 function nvKick(){if(!pOpen||nvRAF)return;nvRAF=requestAnimationFrame(nvFrame)}
 function nvStep(dt){
+  if(nvSong){const a=KNeck.at(nvSong.tl,nvBeat()); // the neck follows the song's clock
+    if(a.i!==nvAtI){if(nvPlaying)nvGlow=1;nvAtI=a.i}nvNow=a}
   const rm=RM.matches,ampTo=nvPlaying&&!rm?1:0;
   NVC.blend=rm?1:Math.min(1,NVC.blend+dt/0.8);
   NVC.amp=rm?0:nvEase(NVC.amp,ampTo,Math.min(1,dt*1.2));
@@ -6878,11 +6892,11 @@ function nvDraw(tm){
       const mx=(p.x+q.x)/2,my=Math.min(p.y,q.y)-30-d*.25;
       g.save();g.setLineDash([4,5]);g.lineDashOffset=rm?0:-t*20;g.beginPath();g.moveTo(p.x,p.y-8);g.quadraticCurveTo(mx,my,q.x,q.y-8);g.strokeStyle='rgba(241,231,216,.55)';g.lineWidth=1.5;g.stroke();g.restore();
       g.beginPath();g.arc(q.x,q.y,Math.max(6,q.k*1.2),0,7);g.strokeStyle='rgba(232,135,95,.8)';g.lineWidth=2;g.stroke()}}
-    const p=at(cur),r=Math.max(8,p.k*1.6)*(1+nvGlow*.5);
+    const p=at(cur),pulse=nvPulse(nvGlow,rm),r=Math.max(8,p.k*1.6)*(1+pulse*.5);
     const gr=g.createRadialGradient(p.x,p.y,0,p.x,p.y,r*2.6);gr.addColorStop(0,'rgba(255,190,140,.95)');gr.addColorStop(.35,'rgba(232,135,95,.55)');gr.addColorStop(1,'rgba(232,135,95,0)');
     g.fillStyle=gr;g.beginPath();g.arc(p.x,p.y,r*2.6,0,7);g.fill();
     g.fillStyle='#FFE3CF';g.beginPath();g.arc(p.x,p.y,r*.55,0,7);g.fill();
-    const by=Math.max(18,p.y-44-nvGlow*6);line({x:p.x,y:p.y-r*.6},{x:p.x,y:by+13},1,'rgba(241,231,216,.45)');
+    const by=Math.max(18,p.y-44-pulse*6);line({x:p.x,y:p.y-r*.6},{x:p.x,y:by+13},1,'rgba(241,231,216,.45)');
     g.fillStyle='#F1E7D8';g.beginPath();g.arc(p.x,by,13,0,7);g.fill();
     g.fillStyle='#14110F';g.font=`600 14px ${nvFont}`;g.fillText(cur.f===0?'0':cur.f,p.x,by+.5)}
   // pressed spots: a short glow, and the note's name above it
@@ -6893,6 +6907,53 @@ function nvDraw(tm){
     if(NV.names){const tx=nm(tuning[f.s]+f.off),y=Math.max(14,p.y-r*1.6-10);g.font=`600 13px ${nvFont}`;const w=g.measureText(tx).width+14;
       g.fillStyle=`rgba(20,17,15,${.8*a})`;g.beginPath();g.roundRect?g.roundRect(p.x-w/2,y-11,w,22,11):g.rect(p.x-w/2,y-11,w,22);g.fill();
       g.fillStyle=`rgba(241,231,216,${a})`;g.fillText(tx,p.x,y+.5)}}
+  nvDrawStrip();
+}
+/* the strip under the neck: the song's tab (or its notes on a staff) scrolling past a playhead, the same px per beat in both */
+const nvPx=()=>Math.max(56,$('nvStripWrap').clientWidth/9);
+function nvDrawStrip(){const wrap=$('nvStripWrap');if(!nvSong||wrap.hidden)return;
+  const cv=$('nvStrip'),g=cv.getContext('2d'),W=wrap.clientWidth,H=wrap.clientHeight;if(!W||!H)return;
+  const tl=nvSong.tl,o={ph:Math.min(.3*W,160),px:nvPx()},beat=nvBeat(),X=b=>KNeck.stripX(b,beat,o),cur=nvNow?nvNow.i:-1;
+  const ink=k=>k===cur?'#F3C9B4':k<cur?'rgba(241,231,216,.4)':'#F1E7D8',font=(w,s)=>`${w} ${s}px ${nvFont}`;
+  const vline=(x,y1,y2,c)=>{g.fillStyle=c;g.fillRect(Math.round(x)-.5,y1,1,y2-y1)};
+  g.setTransform(nvDPR,0,0,nvDPR,0,0);g.clearRect(0,0,W,H);g.textBaseline='middle';
+  if(NV.show==='sheet'){
+    // one treble staff with the "8": written an octave above the sounding pitch, bottom line E (written dia 30), as on the Play screen
+    const L=56,sp=9,bot=H/2+2*sp,y=d=>bot-(d-30)*sp/2,lc='rgba(241,231,216,.35)';
+    for(let i=0;i<5;i++){g.fillStyle=lc;g.fillRect(16,bot-i*sp-.5,W-32,1)}
+    g.fillStyle='#A99A88';g.textAlign='left';g.textBaseline='alphabetic';g.font='44px "Segoe UI Symbol","Noto Music",serif';g.fillText('𝄞',18,bot+sp*.6);
+    g.font=font(600,11);g.textAlign='center';g.fillText('8',29,bot+sp*2.9);g.textBaseline='middle';
+    g.save();g.beginPath();g.rect(L-10,0,W-L+10,H);g.clip();
+    for(const b of nvSong.bars){const x=X(b);if(x>L-10&&x<W)vline(x,bot-4*sp,bot,'rgba(241,231,216,.55)')}
+    g.textAlign='left';g.font=font(400,11);g.fillStyle='#A99A88';for(const s of tl.secs){const x=X(s.b);if(x>-60&&x<W)g.fillText(s.name,x+3,12)}
+    g.textAlign='center';
+    tl.ev.forEach((e,k)=>{const x=X(e.b);if(x<L-10||x>W+10)return;const c=ink(k),hs=[e,...e.ex].map(n=>KNeck.writtenDia(n.m));
+      for(const h of hs){const hy=y(h.dia);g.fillStyle=lc;
+        for(let d=28;d>=h.dia;d-=2)g.fillRect(x-9,y(d)-.5,18,1);
+        for(let d=40;d<=h.dia;d+=2)g.fillRect(x-9,y(d)-.5,18,1);
+        g.save();g.translate(x,hy);g.rotate(-.35);g.beginPath();g.ellipse(0,0,5.6,4,0,0,7);
+        if(e.d>=2){g.strokeStyle=c;g.lineWidth=1.6;g.stroke()}else{g.fillStyle=c;g.fill()}g.restore();
+        if(h.flat){g.fillStyle=c;g.font=font(400,14);g.fillText('♭',x-13,hy-1)}}
+      if(e.d<4){const ds=hs.map(h=>h.dia),lo=Math.min(...ds),hi=Math.max(...ds),up=(lo+hi)/2<34,sx=up?x+5:x-5;
+        g.strokeStyle=c;g.lineWidth=1.2;g.beginPath();g.moveTo(sx,up?y(lo):y(hi));g.lineTo(sx,up?y(hi)-28:y(lo)+28);g.stroke()}
+      if(k===cur){g.fillStyle=c;g.font=font(600,11);g.fillText(e.f+['','¹','²','³'][e.s],x,H-10)}});
+    g.restore();
+  }else{
+    // three string lanes (1 on top, as in the tab), finger numbers, [position] where the window changes, section names
+    const L=32,ly=s=>34+(s-1)*30;
+    g.textAlign='center';g.font=font(400,12);
+    for(let s=1;s<=3;s++){g.fillStyle='#A99A88';g.fillText(String(s),16,ly(s));g.fillStyle='rgba(241,231,216,.16)';g.fillRect(L,ly(s)-.5,W-L-16,1)}
+    g.save();g.beginPath();g.rect(L-10,0,W-L+10,H);g.clip();
+    g.textAlign='left';g.font=font(400,11);g.fillStyle='#A99A88';for(const s of tl.secs){const x=X(s.b);if(x>-60&&x<W)g.fillText(s.name,x+3,H-12)}
+    g.textAlign='center';let lastW=null;
+    tl.ev.forEach((e,k)=>{const x=X(e.b),vis=x>L-20&&x<W+20;
+      if(e.f>0&&e.w!==lastW){lastW=e.w;if(vis){g.fillStyle='#E8875F';g.font=font(500,11);g.fillText('['+posTag(e.w)+']',x,12)}}
+      if(!vis)return;const on=k===cur;
+      for(const n of [e,...e.ex]){const yy=ly(n.s);g.fillStyle='#1C1815';g.fillRect(x-9,yy-9,18,18);
+        g.font=font(on?600:500,on?16:14);g.fillStyle=ink(k);g.fillText(String(n.f),x,yy+1)}});
+    g.restore();
+  }
+  g.fillStyle='rgba(241,231,216,.9)';g.fillRect(o.ph-1,4,2,H-8);
 }
 /* both canvases follow the stage at the device pixel ratio (at most 2) */
 function nvSize(){if(!pOpen)return;nvDPR=Math.min(2,window.devicePixelRatio||1);
@@ -6904,7 +6965,7 @@ if(window.ResizeObserver){const ro=new ResizeObserver(()=>nvSize());ro.observe($
 /* pressing: each pointer is turned into a string and a semitone on the fingerboard; several at once */
 (function(){const cv=$('nvNeck');
   cv.addEventListener('pointerdown',ev=>{if(!pOpen)return;ev.preventDefault();
-    const r=cv.getBoundingClientRect(),h=KNeck.hitNote(nvCamera||nvCamAt(performance.now()),ev.clientX-r.left,ev.clientY-r.top);if(!h)return;
+    const r=cv.getBoundingClientRect(),h=KNeck.hitNote(nvCamera||nvCamAt(performance.now()),ev.clientX-r.left,ev.clientY-r.top);if(!nvReach(h))return;
     pluck(tuning[h.s]+h.off,0,h.s);nvFlash(h.s,h.off)});
   cv.addEventListener('contextmenu',e=>e.preventDefault());
 })();
@@ -6918,7 +6979,70 @@ document.querySelectorAll('[data-nvshow]').forEach(b=>b.onclick=()=>{NV.show=b.d
 $('nvZoom').oninput=()=>{NV.zoom=Number($('nvZoom').value)/100;nvSave();nvKick()};
 $('nvNames').onchange=()=>{NV.names=$('nvNames').checked;nvSave();nvKick()};
 $('nvReal').onchange=()=>setSound($('nvReal').checked?'komuz':'simple');
-$('nvTempo').oninput=()=>{$('nvTempoV').textContent=$('nvTempo').value};
+/* ---- play along: the song from the Play screen (staffNotes) on KNeck's beat clock, read against the audio clock.
+   Playback is the Transport owner 'along'; a 25 ms timer queues the notes due in the next 0.2 s. ---- */
+let nvSong=null,nvClock=KNeck.clock(100),nvAtI=-1,nvPrevK=-1,nvLoopOn=false;
+const nvAudioNow=()=>ctx?ctx.currentTime:0;
+const nvBeat=()=>nvSong?KNeck.beatAt(nvClock,nvAudioNow()):0;
+const nvRng=()=>nvRange(nvSong.tl,$('nvSec').value);
+function nvPlayUI(){icoText($('nvPlay'),nvPlaying?'pause':'play',nvPlaying?'Pause':'Play')}
+/* build the song from the current tab; with no notes, only the instrument shows */
+function nvLoad(){nvStop();
+  const tl=staffNotes.some(n=>!n.miss)?KNeck.timeline(staffNotes,{swing:player.swing?swT:null}):null;
+  nvSong=tl?{title:songTitle(),tl,tuning:{...tuning},kOf:new Map(tl.ev.map((e,k)=>[e.i,k])),bars:nvBars(tl.len,songTs,songPickup,player.swing?swT:null)}:null;
+  $('nvTempo').value=Number($('tempo').value)||100;$('nvTempoV').textContent=$('nvTempo').value;
+  nvClock=KNeck.clock(Number($('nvTempo').value));nvAtI=-1;nvPrevK=-1;nvGlow=0;
+  $('nvSec').innerHTML='<option value="">Whole song</option>'+(tl?tl.secs.map((s,k)=>`<option value="${k}">${escH(s.name)}</option>`).join(''):'');
+  $('nvSec').hidden=!tl||!tl.secs.length;
+  nvNow=tl?KNeck.at(tl,0):null;
+  $('nvSongCtl').hidden=!tl;$('nvStripWrap').hidden=!tl;nvPlayUI();
+  nvSize()}
+/* stops play-along (the Transport's onStop pauses the clock) */
+function nvStop(){if(Transport.is('along'))Transport.stop();else nvStopped()}
+function nvStopped(){if(nvSong)nvClock=KNeck.pause(nvClock,nvAudioNow());nvPlaying=false;nvPlayUI();nvKick()}
+function nvPlay(){if(!nvSong||nvPlaying)return;const c=ac();if(!c)return;
+  if(!Transport.is('along'))Transport.start('along',T=>T.onStop(nvStopped));
+  const now=c.currentTime,r=nvRng(),b=KNeck.beatAt(nvClock,now);
+  if(b<r.a||b>=r.b-1e-6)nvClock=KNeck.seek(nvClock,nvSong.tl,r.a,now);
+  nvClock=KNeck.play(nvClock,now,nvSong.tl);nvPlaying=true;nvPrevK=-1;nvPlayUI();nvTick();nvKick()}
+function nvPause(){if(!nvPlaying)return;nvClock=KNeck.pause(nvClock,nvAudioNow());nvPlaying=false;Transport.cut();nvPlayUI();nvKick()}
+/* one tick: at the range end loop back (on time) or pause there; then sound the notes now due */
+function nvTick(){if(!nvPlaying||!Transport.is('along'))return;
+  const tl=nvSong.tl,now=nvAudioNow(),r=nvRng();
+  if(KNeck.beatAt(nvClock,now+.03)>=r.b){const tEnd=now+(r.b-KNeck.beatAt(nvClock,now))*60/nvClock.bpm;
+    if(nvLoopOn){nvClock=KNeck.seek(nvClock,tl,r.a,tEnd);nvPrevK=-1}
+    else{nvClock=KNeck.pause(nvClock,tEnd);nvPlaying=false;nvPlayUI();nvKick();return}}
+  const d=KNeck.due(nvClock,tl,now);nvClock=d.c;
+  for(const q of d.notes){const k=nvSong.kOf.get(q.i);if(tl.ev[k].b<r.b-1e-9)nvSound(k,Math.max(0,q.when-now))}
+  Transport.timer(nvTick,25)}
+/* a note as the tab says: a slide from the note just played on the same string glides, else a pluck; chord tones pluck */
+function nvSound(k,dt){const ev=nvSong.tl.ev,e=ev[k],p=ev[k-1];
+  if(p&&p.sl&&p.s===e.s&&nvPrevK===k-1)glide(e.m,dt,e.s,Math.min(.12,p.d*30/nvClock.bpm));else pluck(e.m,dt,e.s);
+  e.ex.forEach(x=>pluck(x.m,dt,x.s));nvPrevK=k}
+/* move the clock; while playing the queued notes are cut and queued again from there */
+function nvSeek(beat){const r=nvRng(),now=nvAudioNow();
+  nvClock=KNeck.seek(nvClock,nvSong.tl,Math.max(r.a,Math.min(r.b,beat)),now);
+  if(nvPlaying){Transport.cut();nvPrevK=-1;nvTick()}nvKick()}
+$('nvPlay').onclick=()=>nvPlaying?nvPause():nvPlay();
+$('nvTempo').oninput=()=>{const v=Number($('nvTempo').value);$('nvTempoV').textContent=v;
+  $('tempo').value=v;$('tempoVal').textContent=v;if(nvSong)nvClock=KNeck.setTempo(nvClock,nvAudioNow(),v)};
+$('nvSec').onchange=()=>{if(nvSong)nvSeek(nvRng().a)};
+$('nvLoop').onclick=()=>{nvLoopOn=!nvLoopOn;$('nvLoop').setAttribute('aria-pressed',String(nvLoopOn))};
+/* scrub: drag the strip to move through the song (silent while dragging, the neck follows); a flick snaps to a section start */
+(function(){const el=$('nvStrip');let drag=null;
+  el.addEventListener('pointerdown',e=>{if(!nvSong||drag)return;e.preventDefault();try{el.setPointerCapture(e.pointerId)}catch(_){}
+    const was=nvPlaying;if(was){nvClock=KNeck.pause(nvClock,nvAudioNow());nvPlaying=false;Transport.cut()}
+    drag={id:e.pointerId,x0:e.clientX,b0:nvClock.beat,was,pts:[{x:e.clientX,t:e.timeStamp}]}});
+  el.addEventListener('pointermove',e=>{if(!drag||e.pointerId!==drag.id)return;
+    nvSeek(KNeck.beatFromDrag(drag.b0,e.clientX-drag.x0,nvPx()));
+    drag.pts.push({x:e.clientX,t:e.timeStamp});while(drag.pts.length>2&&e.timeStamp-drag.pts[0].t>100)drag.pts.shift()});
+  const up=e=>{if(!drag||e.pointerId!==drag.id)return;const d=drag;drag=null;
+    const a=d.pts[0],b=d.pts[d.pts.length-1],v=b.t>a.t&&e.timeStamp-b.t<80?(b.x-a.x)/(b.t-a.t):0,dir=e.type==='pointerup'?nvFlickDir(v):0;
+    if(dir)nvSeek(KNeck.snapSec(nvSong.tl,nvClock.beat,dir));
+    Transport.cut();if(d.was&&nvClock.beat<nvRng().b-1e-6)nvPlay();else nvPlayUI()};
+  el.addEventListener('pointerup',up);el.addEventListener('pointercancel',up);
+})();
+window.__nv={get song(){return nvSong},get clock(){return nvClock},get now(){return nvNow},get playing(){return nvPlaying},beat:nvBeat};
 function nvMenu(on){$('nvMenu').hidden=!on;$('nvMenuBtn').setAttribute('aria-expanded',String(on))}
 $('nvMenuBtn').onclick=e=>{e.stopPropagation();nvMenu($('nvMenu').hidden)};
 document.addEventListener('click',e=>{if(!$('nvMenu').hidden&&!e.target.closest('#nvMenu,#nvMenuBtn'))nvMenu(false)});
@@ -6927,10 +7051,10 @@ function openPlayMode(){
   if(pOpen)return;pOpen=true;Transport.stop();$('play').hidden=false;lockScroll();
   loadSamples();nvSync();nvFont=getComputedStyle(document.body).fontFamily;
   NVC.from=NVC.to=KNeck.VIEWS[NV.view];NVC.blend=1;
-  nvSize();
+  nvLoad();
   try{navigator.wakeLock?.request('screen').then(l=>{wakeLock=l}).catch(()=>{})}catch(e){}
 }
-function closePlayMode(){if(!pOpen)return;pOpen=false;$('play').hidden=true;lockScroll();nvMenu(false);
+function closePlayMode(){if(!pOpen)return;nvStop();pOpen=false;$('play').hidden=true;lockScroll();nvMenu(false);
   cancelAnimationFrame(nvRAF);nvRAF=0;nvLast=0;nvFlashes=[];
   try{wakeLock&&wakeLock.release()}catch(e){}wakeLock=null;try{document.fullscreenElement&&document.exitFullscreen()}catch(e){}}
 $('pExit').onclick=()=>leavePlayMode(); // Play mode is the #/play-mode route (the router opens and closes it)
