@@ -452,6 +452,13 @@ details.edit[open] summary::before{transform:rotate(45deg)}
 @media (max-width:480px){.fold-hint{display:none}}
 .fit-fold.warn{border-color:color-mix(in srgb,var(--danger,#B3261E) 35%,var(--line));background:color-mix(in srgb,var(--danger,#B3261E) 6%,var(--paper))}
 .fit-fold.warn>summary{color:var(--danger,#B3261E)}
+.wr-hold{position:fixed;z-index:70;display:flex;gap:2px;padding:4px;border-radius:14px;background:var(--ink);box-shadow:0 10px 28px rgba(0,0,0,.3)}
+.wr-hold[hidden]{display:none}
+.wr-hold button{min-width:40px;height:40px;border:0;border-radius:10px;background:none;color:var(--surface);font:500 16px/1 var(--font);cursor:pointer;display:grid;place-items:center}
+.wr-hold button[hidden]{display:none}
+.wr-hold button:hover,.wr-hold button[aria-pressed="true"]{background:rgba(255,255,255,.14)}
+.wr-hold button.del{color:#F2A08F}.wr-hold .ic{width:18px;height:18px}
+#wrBubble.del{background:var(--danger,#B3261E);color:#fff}
 .linkbtn{border:0;background:none;padding:0;font:inherit;color:var(--accent);text-decoration:underline;cursor:pointer}
 .pick-empty{align-items:flex-start;padding:var(--space-300) var(--space-200)}
 .pick-empty h2{font-size:24px;line-height:32px;font-weight:500;margin:0}
@@ -1419,6 +1426,12 @@ body.on-launch .topbar,body.on-launch .skip{display:none}
   </div>
 </div>
 
+<div class="wr-hold" id="wrHold" role="menu" aria-label="Note" hidden>
+  <button type="button" role="menuitem" data-hold="sharp" aria-label="Sharp">♯</button><button type="button" role="menuitem" data-hold="flat" aria-label="Flat">♭</button><button type="button" role="menuitem" data-hold="nat" aria-label="Natural">♮</button>
+  <button type="button" role="menuitem" data-hold="dot" aria-label="Dot">·</button><button type="button" role="menuitem" data-hold="tie">tie</button>
+  <button type="button" role="menuitem" data-hold="rest">rest</button><button type="button" role="menuitem" data-hold="note">note</button>
+  <button type="button" role="menuitem" data-hold="del" class="del" aria-label="Delete"><svg class="ic" aria-hidden="true"><use href="#i-x"/></svg></button>
+</div>
 <dialog class="pdlg" id="wrDraftDlg" aria-labelledby="wrDraftTtl"><div class="pdlg-in">
   <h2 id="wrDraftTtl">You have an unsaved sheet</h2>
   <p><b id="wrDraftName"></b><br><span id="wrDraftMeta"></span></p>
@@ -6464,6 +6477,7 @@ $('outDlg').addEventListener('click',e=>{if(e.target===$('outDlg'))$('outDlg').c
 function privState(sure){const u=cloud&&cloud.user();$('privAcct').hidden=!u;$('privGuest').hidden=!!u;$('privDel').hidden=sure;$('privSure').hidden=!sure;$('privMsg').textContent=''}
 function privOpen(){const d=$('privDlg');privState(false);if(!d.open)try{d.showModal()}catch(e){d.setAttribute('open','')}}
 $('privClose').onclick=()=>$('privDlg').close();
+$('wrHold').addEventListener('click',e=>{const b=e.target.closest('[data-hold]');if(b)wrHoldAct(b.dataset.hold)});
 /* Notes about this tab: one line; it shows when there is something to say and warns when notes are out of reach */
 function fitFoldSync(){const f=$('fitFold');if(!f)return;const mb=$('missBox'),sub=$('staffSub').textContent.trim(),fn=!$('fitNote').hidden&&$('fitNote').textContent.trim();
   const miss=!mb.hidden&&$('missText').textContent.trim();const m=miss&&/^(\d+|One|one)\s+notes?/.exec(miss);
@@ -8289,9 +8303,56 @@ function wrInfo(){
 }
 function wrSaveDraft(){lsSet('komuz-write-draft',{score:wr.score,cur:wr.cur,songId:wr.songId,dirty:wr.dirty,title:$('wrTitle').value})}
 /* next = {score, cur?} as the KScore ops return it, or a bare Score */
+/* auto-fix bars: after an edit, notes flow forward or back across bar lines so every bar is full (the last may be
+   short); a note that crosses a bar line is split and tied. Only plain sheets: one time signature, key and clef, no
+   repeats, endings, bar sections or triplets (else the sheet is left as it is and shows the bar in red). */
+function wrReflow(sc,cur){
+  const B=sc.bars,E=1e-6;if(!B.length)return null;
+  for(let i=1;i<B.length;i++)for(const k of ['ts','key','clef','sec','repStart','repEnd','ending','tempo'])if(B[i][k]!=null)return null;
+  if(B[0].repStart||B[0].repEnd||B[0].ending||B.some(b=>b.ev.some(e=>e.tup)))return null;
+  let bad=false;for(let i=0;i<B.length;i++){const st=KScore.barStatus(sc,i).state;if(st!=='ok'){bad=true;break}}
+  if(!bad&&!(B.length>1&&!B[B.length-1].ev.length&&!(cur&&cur.bar===B.length-1)))return null;
+  const ts=B[0].ts||[4,4],full=ts[0]*4/ts[1];
+  let ci=0;if(cur){for(let i=0;i<cur.bar&&i<B.length;i++)ci+=B[i].ev.length;ci+=cur.ev}
+  // tied pieces of one note (same pitches) join back when they make a single written value; the packing below splits again where needed
+  const flat=[];for(const e of B.flatMap(b=>b.ev)){const p=flat[flat.length-1];
+    if(p&&p.tie&&!e.rest&&!p.rest&&p.ps&&e.ps&&p.ps.map(q=>q.m).join()===e.ps.map(q=>q.m).join()&&!e.sec){const v=KScore.splitBeats(KScore.evBeats(p)+KScore.evBeats(e));
+      if(v&&v.length===1){const m=structuredClone(p);m.base=v[0].base;m.dots=v[0].dots;if(e.tie)m.tie=true;else delete m.tie;flat[flat.length-1]=m;if(ci>=flat.length)ci--;continue}}
+    flat.push(e)}
+  const first=Object.assign({},structuredClone(B[0]),{ev:[]}),out=[first];let bar=first,cap=KScore.barCap(sc,0),used=0,newCi=null,k=0;
+  const next=()=>{bar={ev:[]};out.push(bar);cap=full;used=0};
+  for(const e0 of flat){
+    if(k===ci&&newCi==null)newCi={bar:out.length-1+(cap-used<=E?1:0),ev:cap-used<=E?0:bar.ev.length};
+    k++;let d=KScore.evBeats(e0),e=structuredClone(e0),firstPart=true;
+    while(d>E){
+      if(cap-used<=E)next();
+      const room=cap-used;
+      if(d<=room+E){bar.ev.push(e);used+=d;break}
+      const a=KScore.splitBeats(room),b=KScore.splitBeats(d-room);
+      if(!a||!b)return null; // a length that cannot be written: leave the sheet alone
+      const note=!e.rest&&e.ps&&e.ps.length;
+      a.forEach(v=>{const x=structuredClone(e);x.base=v.base;x.dots=v.dots;if(!firstPart){delete x.sec;delete x.look}if(note)x.tie=true;bar.ev.push(x);firstPart=false});
+      used=cap;d-=room;
+      // what is left keeps the original tie out of the event; parts of a rest stay rests
+      e=structuredClone(e0);delete e.sec;delete e.look;
+      if(d>E&&b.length===1){e.base=b[0].base;e.dots=b[0].dots}
+      else if(d>E){ // more than one value left: write them now, bar by bar, through the loop again
+        const parts=b.map(v=>({...structuredClone(e),base:v.base,dots:v.dots}));
+        for(let q=0;q<parts.length;q++){const x=parts[q],dx=KScore.evBeats(x);if(cap-used<=E)next();
+          if(note&&(q<parts.length-1||e0.tie))x.tie=true;else delete x.tie;bar.ev.push(x);used+=dx}
+        d=0;break}
+    }
+  }
+  if(newCi==null)newCi={bar:out.length-1,ev:bar.ev.length};
+  while(out.length>1&&!out[out.length-1].ev.length&&newCi.bar<out.length-1)out.pop();
+  const r=KScore.respell({...structuredClone(sc),bars:out});
+  newCi.bar=Math.min(newCi.bar,out.length-1);newCi.ev=Math.min(newCi.ev,out[newCi.bar].ev.length);
+  return {score:r,cur:newCi};
+}
 function wrPush(next){
-  const n=next&&next.bars?{score:next}:next;
+  let n=next&&next.bars?{score:next}:next;
   if(!n||!n.score)return;
+  try{const rf=wrReflow(n.score,n.cur||wr.cur);if(rf)n={score:rf.score,cur:rf.cur}}catch(e){console.warn('Write: auto-fix bars skipped',e)}
   wrPlayStop();
   wr.undo.push({score:wr.score,cur:wr.cur});if(wr.undo.length>200)wr.undo.shift();
   wr.redo=[];wr.score=n.score;
@@ -8874,6 +8935,36 @@ function wrLenMove(g,e,dx){
   wr.score=i===i0?base:KScore.setLength(base,pt,{base:WR_LENS[i],dots:ev.dots||0,tup:ev.tup===3?3:0}).score;
   renderWrite();
 }
+/* the hold menu: acts on one note (it becomes the selected note) */
+function wrHoldMenu(pt,x,y){
+  const m=$('wrHold'),ev=wrEvAt(pt);if(!m||!ev)return;
+  wrNoRange();wr.sel=pt;renderWrite();
+  const note=wrSounding(ev);
+  m.querySelectorAll('[data-hold]').forEach(b=>{const k=b.dataset.hold;b.hidden=(['sharp','flat','nat','tie'].includes(k)&&!note)||(k==='rest'&&!note)||(k==='note'&&note);
+    if(k==='dot')b.setAttribute('aria-pressed',ev.dots?'true':'false');if(k==='tie')b.setAttribute('aria-pressed',ev.tie?'true':'false')});
+  m.hidden=false;const r=m.getBoundingClientRect(),W=document.documentElement.clientWidth;
+  m.style.left=Math.max(8,Math.min(W-r.width-8,x-r.width/2))+'px';m.style.top=Math.max(8,y-r.height-28)+'px';
+  m.dataset.bar=pt.bar;m.dataset.ev=pt.ev;
+  try{navigator.vibrate&&navigator.vibrate(12)}catch(_){}
+}
+function wrHoldClose(){const m=$('wrHold');if(m)m.hidden=true}
+function wrHoldAct(k){
+  const m=$('wrHold'),pt={bar:+m.dataset.bar,ev:+m.dataset.ev},ev=wrEvAt(pt);wrHoldClose();if(!ev)return;
+  const s=wr.score;
+  if(k==='del'){wr.sel=null;wrPush(KScore.remove(s,pt));return}
+  if(k==='sharp'||k==='flat'||k==='nat'){wrEdit(KScore.setAlter(s,pt,k==='sharp'?1:k==='flat'?-1:0));return}
+  if(k==='dot'){wrEdit(KScore.setLength(s,pt,{base:ev.base,dots:ev.dots?0:1,tup:ev.tup===3?3:0}));return}
+  if(k==='tie'){wrEdit(KScore.toggleTie(s,pt));return}
+  const sc=structuredClone(s),e=sc.bars[pt.bar].ev[pt.ev];
+  if(k==='rest'){e.rest=true;e.ps=[];delete e.tie}
+  else{ // a rest becomes a note at the pitch of the note before it (else Si4)
+    const flat=sc.bars.flatMap(b=>b.ev),i=sc.bars.slice(0,pt.bar).reduce((a,b)=>a+b.ev.length,0)+pt.ev;
+    let prev=null;for(let j=i-1;j>=0;j--)if(flat[j].ps&&flat[j].ps.length){prev=flat[j].ps[0];break}
+    delete e.rest;e.ps=[prev?{m:prev.m,dia:prev.dia}:{m:71,dia:34}]}
+  wrPush({score:KScore.respell(sc),cur:wr.cur});
+}
+document.addEventListener('pointerdown',e=>{const m=$('wrHold');if(m&&!m.hidden&&!m.contains(e.target))wrHoldClose()},true);
+document.addEventListener('keydown',e=>{if(e.key==='Escape')wrHoldClose()});
 function wrShiftMove(g,e){
   const base=g.base,ev=base&&base.bars[g.h.bar]&&base.bars[g.h.bar].ev[g.h.onEv];
   const L=wr.lay&&wr.lay.lines[g.h.line];if(!ev||!L||!wrSounding(ev))return;
@@ -8888,6 +8979,7 @@ function wrShiftMove(g,e){
   g.semis=semis;
   wr.score=semis&&wrRangeOk()?KScore.transposeRange(base,wr.range.a,wr.range.b,semis).score:base;
   renderWrite();
+  try{if(typeof pluck==='function')ev.ps.forEach(q=>pluck(q.m+semis,0,null,.5))}catch(_){}
 }
 var wrPtrs=new Map(),wrG=null; // pointers down on the staff ({x, y, t: ms of their last event}); the gesture in progress
 /* forget every tracked pointer and the gesture in progress: an up/cancel that never came (lost capture), leaving the
@@ -8940,6 +9032,7 @@ function wrPinchEnd(){
     const p0=wrPoint(e.clientX,e.clientY),staff=!!p0&&wrInStaffBand(wr.lay,p0.x,p0.y);
     wrG={id:e.pointerId,touch,h,dia0:h.dia,x0:e.clientX,y0:e.clientY,t0:now,moved:false,mode:h.onEv!=null?'select':touch?'place':'band0',
       p0,staff,inRange:h.onEv!=null&&wrRangeOk()&&wrInRange(wr.range,h.bar,h.onEv)};
+    if(h.onEv!=null){const g0=wrG,cx=e.clientX,cy=e.clientY;g0.hold=setTimeout(()=>{if(wrG===g0&&!g0.moved){g0.mode='menu';wrHideHints();wrHoldMenu({bar:h.bar,ev:h.onEv},cx,cy)}},480)}
     if(wrG.mode==='place'||(wrG.mode==='band0'&&staff&&!wr.range&&!wr.selMode)){const top=wrShowGhost(h,e.clientX);wrShowBubble(wrHitName(h),e.clientX,touch?e.clientY-56:top-6)}
   });
   st.addEventListener('pointermove',e=>{
@@ -8959,10 +9052,12 @@ function wrPinchEnd(){
         }
       }
       const dx=e.clientX-g.x0;
+      if(g.mode==='menu')return;
       if(!g.moved&&Math.hypot(dx,dy)>6){
-        g.moved=true;
+        g.moved=true;clearTimeout(g.hold);
         if(g.mode==='select'){ // a drag from a head edits that note (from a selected range: moves the range)
-          if(g.inRange)g.mode='shift';
+          const one=wr.range&&wrCmp(wr.range.a,wr.range.b)===0;
+          if(g.inRange&&!one)g.mode='shift';
           else{const pt={bar:g.h.bar,ev:g.h.onEv};wr.range={a:pt,b:{...pt}};wr.rgap=null;wr.sel=null;g.mode='edit';g.axis=null;g.lenStep=0}}
         else if(g.mode==='band0')g.mode='band'; // the mouse dragged from off a head: select
         if(g.mode==='band')wrHideHints();
@@ -8971,6 +9066,9 @@ function wrPinchEnd(){
       if(g.mode==='band'){wrShowDragBand(g.x0,g.y0,e.clientX,e.clientY);return}
       if(g.mode==='shift'){wrShiftMove(g,e);return}
       if(g.mode==='edit'){
+        if(g.axis){const R=st.getBoundingClientRect(),off=e.clientY<R.top-24||e.clientY>R.bottom+24||Math.abs(dy)>110;
+          if(off){if(!g.del){g.del=true;wr.score=g.base;renderWrite()}wrHideHints();wrShowBubble('Let go to delete',e.clientX,e.clientY-24);$('wrBubble').classList.add('del');return}
+          if(g.del){g.del=false;$('wrBubble').classList.remove('del');g.semis=0;g.lenDone=false}}
         if(!g.axis){if(Math.hypot(dx,dy)<10)return;g.axis=Math.abs(dx)>Math.abs(dy)?'len':'pitch';wrPlayStop();g.base=wr.score;g.semis=0;wrHideHints()}
         if(g.axis==='pitch'){wrShiftMove(g,e);return}
         wrLenMove(g,e,dx);return}
@@ -8998,9 +9096,11 @@ function wrPinchEnd(){
     const g=wrG;
     if(g&&g.pinch){if(wrPtrs.size<2)wrPinchEnd();if(!wrPtrs.size)wrG=null;return}
     if(!g||g.id!==e.pointerId)return;
+    clearTimeout(g.hold);if(g.mode==='menu'){wrG=null;return}
     wrG=null;wrHideHints();
     if(g.mode==='edit'){ // one note: the drag is one undo step
-      const base=g.base;if(!base){renderWrite();return}
+      const base=g.base;$('wrBubble').classList.remove('del');if(!base){renderWrite();return}
+      if(g.del&&!cancel){wr.score=base;wrNoRange();wr.sel=null;wrPush(KScore.remove(base,{bar:g.h.bar,ev:g.h.onEv}));wrSay('Note deleted. Undo brings it back.');return}
       const now=wr.score;wr.score=base;
       if(!cancel&&now!==base)wrPush({score:g.axis==='pitch'&&g.semis&&wrRangeOk()?KScore.transposeRange(base,wr.range.a,wr.range.b,g.semis).score:now});else renderWrite();
       return;
