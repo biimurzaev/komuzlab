@@ -1077,7 +1077,6 @@ body.on-launch .topbar,body.on-launch .skip{display:none}
   <section class="panel" id="v-write" hidden>
     <div>
       <h2>Write the sheet</h2>
-      <p class="msg" id="wrRestore" hidden>You have an unsaved sheet<span id="wrRestoreT"></span>. <button type="button" class="linkbtn" id="wrRestoreBtn">Open it</button></p>
       <button class="wr-head" id="wrInfo" aria-expanded="false" aria-controls="wrPick" title="Time, key, clef and tempo from this bar on"></button>
     </div>
     <div class="row">
@@ -1420,6 +1419,13 @@ body.on-launch .topbar,body.on-launch .skip{display:none}
   </div>
 </div>
 
+<dialog class="pdlg" id="wrDraftDlg" aria-labelledby="wrDraftTtl"><div class="pdlg-in">
+  <h2 id="wrDraftTtl">You have an unsaved sheet</h2>
+  <p><b id="wrDraftName"></b><br><span id="wrDraftMeta"></span></p>
+  <div class="pdlg-act" id="wrDraftMain"><button type="button" class="btn ghost small del" id="wrDraftDel">Discard</button><span style="flex:1"></span><button type="button" class="btn ghost small" id="wrDraftLater">Later</button><button type="button" class="btn small" id="wrDraftOpen">Open</button></div>
+  <div class="pdlg-in" id="wrDraftSure" hidden><p>Delete this sheet for good? It cannot be brought back.</p>
+    <div class="pdlg-act"><button type="button" class="btn ghost small" id="wrDraftNo">Keep it</button><button type="button" class="btn ghost small del" id="wrDraftYes">Delete</button></div></div>
+</div></dialog>
 <dialog class="pdlg" id="tuneDlg" aria-labelledby="tuneDlgTtl"><div class="pdlg-in">
   <h2 id="tuneDlgTtl">Tuning</h2>
   <div id="tuneDlgBody"></div>
@@ -8273,7 +8279,7 @@ function wrInfo(){
   const b=Math.min(wr.cur.bar,s.bars.length-1),c=KScore.ctx(s,b);
   $('wrInfo').textContent=c.ts[0]+'/'+c.ts[1]+' · '+wrBadge(c.key)+' · bar '+(b+1)+' of '+s.bars.length;
 }
-function wrSaveDraft(){const rb=$('wrRestore');if(rb)rb.hidden=true;lsSet('komuz-write-draft',{score:wr.score,cur:wr.cur,songId:wr.songId,dirty:wr.dirty,title:$('wrTitle').value})}
+function wrSaveDraft(){lsSet('komuz-write-draft',{score:wr.score,cur:wr.cur,songId:wr.songId,dirty:wr.dirty,title:$('wrTitle').value})}
 /* next = {score, cur?} as the KScore ops return it, or a bare Score */
 function wrPush(next){
   const n=next&&next.bars?{score:next}:next;
@@ -8287,13 +8293,26 @@ function wrPush(next){
   wr.dirty=true;
   wrSaveDraft();renderWrite(); // renderWrite never throws; the draft is saved first anyway
 }
+/* the pop-up for an unsaved sheet: Open it, Later (it stays aside), or Discard (asks first) */
+function wrPendingAsk(){const pend=lsGet('komuz-write-pending')||[],d=pend[0],dl=$('wrDraftDlg');if(!d||dl.open)return;
+  const bars=d.score.bars.length,notes=d.score.bars.reduce((a,b)=>a+b.ev.length,0);
+  $('wrDraftName').textContent=d.title?'“'+d.title+'”':'A sheet without a name';
+  $('wrDraftMeta').textContent=notes+(notes===1?' note':' notes')+' in '+bars+(bars===1?' bar':' bars')+(pend.length>1?' · '+(pend.length-1)+' more after this one':'');
+  $('wrDraftMain').hidden=false;$('wrDraftSure').hidden=true;dl.showModal()}
+function wrPendingDrop(){const pend=lsGet('komuz-write-pending')||[];pend.shift();lsSet('komuz-write-pending',pend)}
+$('wrDraftOpen').onclick=()=>{const d=(lsGet('komuz-write-pending')||[])[0];$('wrDraftDlg').close();if(!d)return;wrPendingDrop();wrLoad(d.score,{songId:d.songId,dirty:true,title:d.title})};
+$('wrDraftLater').onclick=()=>$('wrDraftDlg').close();
+$('wrDraftDel').onclick=()=>{$('wrDraftMain').hidden=true;$('wrDraftSure').hidden=false;$('wrDraftNo').focus()};
+$('wrDraftNo').onclick=()=>{$('wrDraftMain').hidden=false;$('wrDraftSure').hidden=true};
+$('wrDraftYes').onclick=()=>{wrPendingDrop();$('wrDraftDlg').close();setTimeout(wrPendingAsk,150)};
 function openWrite(){
   if(!wr.score){
     const d=lsGet('komuz-write-draft');
     wr.score=KScore.newScore();wr.cur={bar:0,ev:0};
     const has=d&&d.score&&d.score.bars&&d.score.bars.some(b=>b.ev&&b.ev.length);
-    $('wrRestore').hidden=!has;if(has)$('wrRestoreT').textContent=d.title?' (“'+d.title+'”)':'';
-    $('wrRestoreBtn').onclick=()=>{$('wrRestore').hidden=true;wrLoad(d.score,{songId:d.songId,dirty:d.dirty,title:d.title})};
+    // an unsaved sheet from last time is kept aside (komuz-write-pending, newest first) so the new sheet cannot overwrite it
+    if(has&&d.dirty){const pend=(lsGet('komuz-write-pending')||[]).filter(x=>JSON.stringify(x.score)!==JSON.stringify(d.score));pend.unshift(d);lsSet('komuz-write-pending',pend.slice(0,5));lsSet('komuz-write-draft',null)}
+    setTimeout(wrPendingAsk,0);
   }
   wrInfo();
   if(window.Vex&&Vex.Flow){renderWrite();return}
