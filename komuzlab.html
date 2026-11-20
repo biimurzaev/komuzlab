@@ -7153,7 +7153,7 @@ function nvLoad(){nvStop();nvChordSync();
   $('nvSec').hidden=!tl||!tl.secs.length;
   nvNow=tl?KNeck.at(tl,0):null;
   $('nvSongCtl').hidden=!tl;$('nvShow').hidden=!tl;$('nvStripWrap').hidden=!tl;nvPlayUI();
-  nvSize()}
+  nvTuneSync();nvSize()}
 /* stops play-along (the Transport's onStop pauses the clock) */
 function nvStop(){if(Transport.is('along'))Transport.stop();else nvStopped()}
 function nvStopped(){if(nvSong)nvClock=KNeck.pause(nvClock,nvAudioNow());nvPlaying=false;nvPlayUI();nvKick()}
