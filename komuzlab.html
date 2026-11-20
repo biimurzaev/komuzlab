@@ -414,6 +414,16 @@ details.edit[open] summary::before{transform:rotate(45deg)}
 #libMsg:empty,#libNote:empty{display:none}
 .lib,#libMine,#libShared,#shelfRows{display:flex;flex-direction:column;gap:var(--space-400)}
 #libShared{gap:var(--space-200)}
+.home-cont{display:flex;flex-direction:column;gap:var(--space-50);background:var(--surface);border:1px solid var(--line);border-radius:var(--radius-2xl);padding:var(--space-200)}
+.home-cont h2{font-size:24px;line-height:32px;font-weight:500;letter-spacing:-.01em;margin:0}
+.home-cont .sub{margin:0}
+.home-acts{display:flex;gap:var(--space-100);margin-top:var(--space-100)}.home-acts .btn{flex:1;min-height:48px}
+.home-add{display:flex;flex-direction:column;gap:var(--space-75);margin-top:var(--space-200)}
+.home-addrow{display:grid;grid-template-columns:repeat(3,1fr);gap:var(--space-100)}
+.home-tile{display:flex;flex-direction:column;gap:4px;padding:var(--space-100);background:var(--surface);border:1px solid var(--line);border-radius:var(--radius-xl,14px);color:var(--ink);text-decoration:none;text-align:left;font:inherit;cursor:pointer}
+.home-tile:hover{border-color:var(--line-strong)}.home-tile:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.home-tile b{font-size:15px;line-height:20px;font-weight:500}.home-tile small{font-size:12px;line-height:16px;color:var(--muted)}
+.home-felt{display:block;width:100%;height:14px;margin:var(--space-200) 0 var(--space-100);color:var(--accent);opacity:.5}
 .lib-first,.lib-all{display:flex;flex-direction:column;gap:var(--space-100)}
 .lib-first h2,.lib-allhead h2,.shelf-hd h2{font-size:20px;line-height:28px;font-weight:600}
 .lib-allhead{display:flex;align-items:baseline;gap:var(--space-100)}
@@ -807,11 +817,29 @@ body.on-launch .topbar,body.on-launch .skip{display:none}
 <div class="wrap lib-wrap">
   <div class="scr-head lib-head">
     <h1 class="scr-ttl">Songs</h1>
-    <label class="btn ghost small" for="shelfFile" id="shAddBtn" title="A PDF or photo of printed music, a MusicXML or a MIDI file"><svg class="ic" aria-hidden="true"><use href="#i-plus"/></svg><span>Add song</span></label>
+    <label class="btn ghost small" for="shelfFile" id="shAddBtn" hidden title="A PDF or photo of printed music, a MusicXML or a MIDI file"><svg class="ic" aria-hidden="true"><use href="#i-plus"/></svg><span>Add song</span></label>
     <input type="file" id="shelfFile" accept="image/*,.heic,.pdf,application/pdf,.musicxml,.xml,.mxl,.mid,.midi" multiple hidden>
   </div>
   <div class="row" id="shAddBusy" hidden><span class="msg" id="shAddBusyText">Reading…</span><button class="btn ghost small" id="shAddStop">Stop</button></div>
   <p class="msg" id="shAddMsg" hidden></p>
+  <section class="home-cont" id="homeCont" aria-labelledby="homeTtl" hidden>
+    <span class="lbl">Continue learning</span>
+    <h2 id="homeTtl"></h2>
+    <p class="sub" id="homeMeta"></p>
+    <div class="home-acts">
+      <button type="button" class="btn" id="homePractice"><svg class="ic" aria-hidden="true"><use href="#i-play"/></svg><span>Practice</span></button>
+      <button type="button" class="btn ghost" id="homePlay3d">Play in 3D</button>
+    </div>
+  </section>
+  <div class="home-add" role="group" aria-label="Add a song">
+    <span class="lbl">Add a song</span>
+    <div class="home-addrow">
+      <label class="home-tile" for="shelfFile"><b>Upload</b><small>Sheet music, MIDI or a photo</small></label>
+      <a class="home-tile" href="#/write"><b>Write</b><small>Tap the notes in</small></a>
+      <button type="button" class="home-tile" id="homeHum"><b>Hum</b><small>Sing it, get the notes</small></button>
+    </div>
+  </div>
+  <svg class="home-felt" viewBox="0 0 240 14" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><defs><pattern id="feltHorn" width="40" height="14" patternUnits="userSpaceOnUse"><path d="M0 7h9M31 7h9M20 2l5 5-5 5-5-5z" fill="none" stroke="currentColor" stroke-width="1.2"/><path d="M15 7c-3 0-5-2-5-4s2-2.5 3-1.5-.5 2.5-1.5 1.5M25 7c3 0 5-2 5-4s-2-2.5-3-1.5.5 2.5 1.5 1.5M15 7c-3 0-5 2-5 4s2 2.5 3 1.5-.5-2.5-1.5-1.5M25 7c3 0 5 2 5 4s-2 2.5-3 1.5.5-2.5 1.5-1.5" fill="none" stroke="currentColor" stroke-width="1.1" stroke-linecap="round"/></pattern></defs><rect width="240" height="14" fill="url(#feltHorn)"/></svg>
   <div class="lib-search"><svg class="ic" aria-hidden="true"><use href="#i-search"/></svg><input type="search" id="libQ" placeholder="Search by title, artist or source" autocomplete="off" aria-label="Search songs"></div>
   <div class="lib-tabs" role="tablist" aria-label="Library">
     <button type="button" role="tab" id="tabMine" aria-selected="true" aria-controls="libMine">My library</button>
@@ -6858,7 +6886,7 @@ $('shelfFile').addEventListener('change',async e=>{
     const r=await addSheetAsSong(sh,{});
     m.textContent=`Added “${r.title}” · ${plural(sh.notes.length,'note')}${sh.readBy?' · read from a photo, check it by ear':''}. It's on your first shelf.`;
   }catch(err){m.className='msg err';m.textContent=err.message||'Could not read this file.'}
-  $('shAddBusy').hidden=true;btn.hidden=false;m.hidden=!m.textContent;
+  $('shAddBusy').hidden=true;btn.hidden=true;m.hidden=!m.textContent;
 });
 $('shAddStop').onclick=()=>{if(shAbort)shAbort.abort()};
 
@@ -7312,7 +7340,7 @@ function nvPick(it){if(!it||!it.src)return;nvStop();
   if(it.kind==='lib'){const was=tuning;if(it.tune&&tuningKey(it.tune)!==tuningKey(tuning)){tuning={...it.tune};renderTuning()}
     if(openLib(it.src,{stay:true})===false){if(tuning!==was){tuning=was;renderTuning()}return}}
   else{openSaved(it.src,{stay:true});ctxUpdate()}
-  nvLoad();nvLib(false)}
+  if(typeof homeRemember==='function')homeRemember(it);nvLoad();nvLib(false)}
 $('nvSongs').onclick=()=>nvLib(true);$('nvLibX').onclick=()=>nvLib(false);
 $('nvLib').addEventListener('click',e=>{if(e.target===$('nvLib'))nvLib(false)});
 {let qT=0;$('nvLibQ').addEventListener('input',()=>{clearTimeout(qT);qT=setTimeout(nvLibDraw,150)})}
@@ -7770,7 +7798,21 @@ function hearItem(it){if(!it||!it.n)return;const f=itemFit(it);const sh=f.ok?f.l
 function openItem(it){if(!it||!it.src)return;Transport.stop();menuClose();
   // openSaved is told to stay, so this adds exactly one history entry (Songs → Play or Chords) and Back returns to Songs
   if(it.kind==='lib'){if(openLib(it.src)===false)return}else openSaved(it.src,{stay:true});
-  setView(openView(it.kind,it.src))}
+  homeRemember(it);setView(openView(it.kind,it.src))}
+/* home (top of Songs): Continue learning = the last song opened, kept in komuz-last with the tuning it opened in */
+function homeRemember(it){lsSet('komuz-last',{kind:it.kind,title:it.title,by:it.by||'',src:it.src,tune:{...tuning}});homeRender()}
+function homeRender(){const L=lsGet('komuz-last'),c=$('homeCont');if(!c)return;c.hidden=!(L&&L.src);if(c.hidden)return;
+  $('homeTtl').textContent=L.title||'Untitled song';
+  const bits=[L.by&&!/^Saved · /.test(L.by)?L.by:null,L.tune?tuningName(L.tune):null];$('homeMeta').textContent=bits.filter(Boolean).join(' · ')}
+function homeOpen(mode){const L=lsGet('komuz-last');if(!L||!L.src)return;Transport.stop();
+  if(L.kind==='lib'){const was=tuning;if(L.tune&&tuningKey(L.tune)!==tuningKey(tuning)){tuning={...L.tune};renderTuning()}
+    if(openLib(L.src,{stay:true})===false){if(tuning!==was){tuning=was;renderTuning()}return}}
+  else openSaved(L.src,{stay:true});
+  if(mode==='3d')location.hash='#/play-mode';else setView(openView(L.kind,L.src))}
+$('homePractice').onclick=()=>homeOpen('practice');
+$('homePlay3d').onclick=()=>homeOpen('3d');
+$('homeHum').onclick=()=>{if(typeof humOpen==='function')humOpen({})};
+homeRender();
 /* detail sheet: grows out of the row it was opened from */
 const BLOTS=[[150,330,0],[340,600,120],[250,120,220],[90,760,300],[400,250,360],[260,860,420],[230,470,180]];
 let dtItem=null,dtRaf=0,dtFrom=null;
