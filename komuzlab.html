@@ -2065,14 +2065,17 @@ function finger(events,t,opts){
 /* chord tones playable together with the melody note in window w: one per string, distinct fingers; string 3 last */
 function chordExtras(ps,m,t,w,tok){
   const used=new Set([tok.s]),fingers=new Set(tok.f?[tok.f]:[]),out=[];
-  const others=[...new Set(ps)].filter(p=>p!==m).sort((a,b)=>b-a);
-  for(const p of others){if(used.size>=3)break;
+  const others=[...new Set(ps)].filter(p=>p!==m).sort((a,b)=>b-a),played=new Set([((m%12)+12)%12]);
+  for(const p0 of others){if(used.size>=3)break;
+    const pc=((p0%12)+12)%12;if(played.has(pc))continue; // that note already sounds (in some octave)
     let best=null;
-    for(const s of [1,2,3]){if(used.has(s))continue;const off=p-t[s];let f=null;
-      if(off===0)f=0;else if(s!==3&&off>=w&&off<=w+3&&!fingers.has(off-w+1))f=off-w+1; // chord notes on string 3 only as an open string
-      if(f==null)continue;
-      if(!best||(best.s===3&&s!==3))best={f,s}}
-    if(best){out.push(best);used.add(best.s);if(best.f)fingers.add(best.f)}}
+    for(const p of [p0,p0-12,p0+12,p0-24,p0+24]){
+      for(const s of [1,2,3]){if(used.has(s))continue;const off=p-t[s];let f=null;
+        if(off===0)f=0;else if(s!==3&&off>=w&&off<=w+3&&!fingers.has(off-w+1))f=off-w+1; // chord notes on string 3 only as an open string
+        if(f==null)continue;
+        if(!best||(best.s===3&&s!==3))best={f,s}}
+      if(best)break}
+    if(best){out.push(best);used.add(best.s);played.add(pc);if(best.f)fingers.add(best.f)}}
   return out;
 }
 
@@ -6312,7 +6315,7 @@ function lsSet(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}
 function currentSong(title){const tt={...(tabTuning||tuning)};const mel=songMel||KCore.melFromTab($('tabInput').value,tt);
   const shown=!shownAsWritten&&convToks&&!convToks.some(t=>t.miss);const so_=Object.keys(songSecOct).filter(k=>songSecOct[k]);
   return {swing:player.swing,title,tuning:{...tuning},chords:$('chordInput').value,chordPins,tab:shown?convToks.map(tokText).join(' '):$('tabInput').value,tabTuning:shown?{...tuning}:tt,mel:melPack(mel),oct:songOct,secOct:so_.length?Object.fromEntries(so_.map(k=>[k,songSecOct[k]])):null,chordMode,updated:Date.now()}}
-function openSaved(sg,opts={}){chordPins=sg.chordPins||{};songScore=sg.score&&sg.score.bars&&sg.score.bars.length?sg.score:null;songTs=sg.ts||null;songPickup=sg.pickup||0;songMel=sg.mel&&sg.mel.length?melUnpack(sg.mel):null;lastGoodKey='';curOct=0;songOct=sg.oct??null;songSecOct=secOctOf(sg.secOct);chordMode=sg.chordMode||'melody';lastGood=null;setSwing(sg.swing);if(sg.tempo){$('tempo').value=sg.tempo;$('tempoVal').textContent=sg.tempo}tuning=safeT(sg.tuning);tabTuning=normT(sg.tabTuning||sg.tuning);$('chordInput').value=sg.chords||'';$('tabInput').value=sg.tab||'';$('songTitle').value=sg.title;selChord=0;selShape=null;refresh();if(!opts.stay)setView(sg.tab&&!sg.chords?'tabs':'chords');saveDraft()}
+function openSaved(sg,opts={}){chordPins=sg.chordPins||{};songScore=sg.score&&sg.score.bars&&sg.score.bars.length?sg.score:null;songTs=sg.ts||null;songPickup=sg.pickup||0;songMel=sg.mel&&sg.mel.length?melUnpack(sg.mel):null;lastGoodKey='';curOct=0;songOct=sg.oct??null;songSecOct=secOctOf(sg.secOct);chordMode=sg.chordMode||(songMel&&songMel.some(x=>x[0].length>1)?'together':'melody');lastGood=null;setSwing(sg.swing);if(sg.tempo){$('tempo').value=sg.tempo;$('tempoVal').textContent=sg.tempo}tuning=safeT(sg.tuning);tabTuning=normT(sg.tabTuning||sg.tuning);$('chordInput').value=sg.chords||'';$('tabInput').value=sg.tab||'';$('songTitle').value=sg.title;selChord=0;selShape=null;refresh();if(!opts.stay)setView(sg.tab&&!sg.chords?'tabs':'chords');saveDraft()}
 async function removeSong(sg){
   songs=songs.filter(x=>x!==sg);renderSongs();
   const offShelves=()=>{if(sg.id&&shelves&&shelves.some(x=>x.songIds.includes(sg.id))){shelves=KLib.setSongShelves(shelves,sg.id,[]);shelvesSave();renderSongs()}};
@@ -8439,7 +8442,6 @@ function wrBarNotes(VF,s,i,prevEv){
     else{
       const ps=ev.ps.slice().reverse(); // low -> high
       n=new VF.StaveNote({keys:ps.map(p=>wrVfKey(p.dia)),duration:ev.base,dots:ev.dots||0,clef,auto_stem:true});
-      if(ps.length>1){const bad=wrChordReach(ps.map(p=>p.m));ps.forEach((p,j)=>{if(bad.has(p.m))try{n.setKeyStyle(j,{fillStyle:'#B3261E',strokeStyle:'#B3261E'})}catch(_){}})}
       const prev=k?bar.ev[k-1]:prevEv,tiedIn=prev&&prev.tie&&!prev.rest&&prev.ps;
       ps.forEach((p,j)=>{
         if(p.shown==null||WR_ACC[p.shown]==null)return;
@@ -8993,13 +8995,12 @@ function wrLenMove(g,e,dx){
   wr.score=sc;renderWrite();
 }
 /* chords: up to 3 notes at once (three strings) */
-const WR_MAXCH=3;
+const WR_MAXCH=Infinity; // no limit while writing: the tab decides what a komuz can play
 function wrChordFull(pt){const ev=wrEvAt(pt);if(ev&&wrSounding(ev)&&ev.ps.length>=WR_MAXCH){wrSay('A komuz plays up to 3 notes at once.');
   try{const p=wrPoint(0,0);if(p)wrShowBubble('Up to 3 notes at once',p.r.left+40,p.r.top+20);setTimeout(wrHideHints,1400)}catch(_){}return true}return false}
 function wrChordAdd(pt,dia){const ev=wrEvAt(pt);if(!ev||dia==null||wrChordFull(pt))return;
   const o={dia};if(wr.tool.alter!=null)o.alter=wr.tool.alter;wr.tool.alter=null;
   const r=KScore.addToChord(wr.score,pt,o);wr.sel=null;wrNoRange();wrPush({score:r.score,cur:wr.cur});
-  {const e2=wrEvAt(pt);if(e2&&e2.ps&&wrChordReach(e2.ps.map(q=>q.m)).size)wrSay('The red note cannot sound with the others in '+tuningName(tuning)+'.')}
   try{const e2=wrEvAt(pt);if(e2&&e2.ps&&typeof pluck==='function')e2.ps.forEach(q=>pluck(q.m,0,null,.45))}catch(_){}}
 /* chords by name for the current tuning: each string plays one chord note within 7 half steps of open; the root and
    the third must sound; the cheapest hand shape first. Only chords that contain the note's own pitch are offered. */
@@ -9027,7 +9028,7 @@ function wrChordOpts(pc,key){
    three notes); a rest takes the chord as the komuz strings play it */
 function wrChordVoice(top,o){
   if(top==null)return o.ms.slice();
-  const want=(o.pcs.length>3?[o.pcs[1],o.pcs[3],o.pcs[0],o.pcs[2]]:[o.pcs[0],o.pcs[1],o.pcs[2]]).filter(x=>x!==((top%12)+12)%12).slice(0,WR_MAXCH-1);
+  const want=(o.pcs.length>3?[o.pcs[1],o.pcs[3],o.pcs[0],o.pcs[2]]:[o.pcs[0],o.pcs[1],o.pcs[2]]).filter(x=>x!==((top%12)+12)%12).slice(0,2);
   return [top].concat(want.map(x=>{let m=top-1;while(((m%12)+12)%12!==x)m--;return m}));
 }
 function wrChordSet(pt,o){const sc=structuredClone(wr.score),e=sc.bars[pt.bar]&&sc.bars[pt.bar].ev[pt.ev];if(!e)return;

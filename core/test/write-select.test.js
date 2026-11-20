@@ -65,6 +65,8 @@ test('staff band: inside a bar on the lines (or a few ledger lines off) enters n
   assert.equal(W.wrInStaffBand(lay, 100, 150), false, 'far below');
   assert.equal(W.wrInStaffBand(lay, 30, 80), false, 'left margin (clef/key) of the bar');
   assert.equal(W.wrInStaffBand(lay, 205, 80), true, 'a later bar: its start is fine');
-  assert.equal(W.wrInStaffBand(lay, 320, 80), false, 'right of the last bar');
+  assert.equal(W.wrInStaffBand(lay, 320, 80), true, 'right of the last bar: the empty bars after the end take notes');
+  assert.equal(W.wrInStaffBand(lay, 320, 5), false, 'right of the last bar, far above');
+  assert.equal(W.wrInStaffBand(lay, 100, 230, ), false, 'far below every line');
   assert.equal(W.wrInStaffBand(lay, 100, 200), false, 'below every line');
 });

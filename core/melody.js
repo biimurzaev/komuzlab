@@ -100,14 +100,17 @@ function finger(events,t,opts){
 /* chord tones playable together with the melody note in window w: one per string, distinct fingers; string 3 last */
 function chordExtras(ps,m,t,w,tok){
   const used=new Set([tok.s]),fingers=new Set(tok.f?[tok.f]:[]),out=[];
-  const others=[...new Set(ps)].filter(p=>p!==m).sort((a,b)=>b-a);
-  for(const p of others){if(used.size>=3)break;
+  const others=[...new Set(ps)].filter(p=>p!==m).sort((a,b)=>b-a),played=new Set([((m%12)+12)%12]);
+  for(const p0 of others){if(used.size>=3)break;
+    const pc=((p0%12)+12)%12;if(played.has(pc))continue; // that note already sounds (in some octave)
     let best=null;
-    for(const s of [1,2,3]){if(used.has(s))continue;const off=p-t[s];let f=null;
-      if(off===0)f=0;else if(s!==3&&off>=w&&off<=w+3&&!fingers.has(off-w+1))f=off-w+1; // chord notes on string 3 only as an open string
-      if(f==null)continue;
-      if(!best||(best.s===3&&s!==3))best={f,s}}
-    if(best){out.push(best);used.add(best.s);if(best.f)fingers.add(best.f)}}
+    for(const p of [p0,p0-12,p0+12,p0-24,p0+24]){
+      for(const s of [1,2,3]){if(used.has(s))continue;const off=p-t[s];let f=null;
+        if(off===0)f=0;else if(s!==3&&off>=w&&off<=w+3&&!fingers.has(off-w+1))f=off-w+1; // chord notes on string 3 only as an open string
+        if(f==null)continue;
+        if(!best||(best.s===3&&s!==3))best={f,s}}
+      if(best)break}
+    if(best){out.push(best);used.add(best.s);played.add(pc);if(best.f)fingers.add(best.f)}}
   return out;
 }
 
