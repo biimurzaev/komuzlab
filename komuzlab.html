@@ -431,10 +431,21 @@ details.edit[open] summary::before{transform:rotate(45deg)}
 .lib,#libMine,#libShared,#shelfRows{display:flex;flex-direction:column;gap:var(--space-400)}
 #libShared{gap:var(--space-200)}
 .nv-qsm span{display:none}
+.wr-selbar.clip-only>button:not(#wrSelPaste),.wr-selbar.clip-only>.wr-selgap{display:none}
+.wr-paltog{display:none}
+@media (max-width:768px){
+  .wr-pal{bottom:calc(84px + env(safe-area-inset-bottom,0px))}
+  .wr-paltog{display:flex;align-self:center;align-items:center;gap:4px;border:0;background:none;color:var(--muted);font:500 12px/16px var(--font);padding:2px 10px;cursor:pointer}
+  .wr-paltog .ic{width:16px;height:16px}
+  .wr-pal.wr-pal-min{padding:var(--space-50)}
+  .wr-pal.wr-pal-min>:not(.wr-paltog){display:none!important}
+  .wr-pal.wr-pal-min .wr-paltog .ic{transform:rotate(180deg)}
+}
 .linkbtn{border:0;background:none;padding:0;font:inherit;color:var(--accent);text-decoration:underline;cursor:pointer}
 .pick-empty{align-items:flex-start;padding:var(--space-300) var(--space-200)}
 .pick-empty h2{font-size:24px;line-height:32px;font-weight:500;margin:0}
 .pick-acts{display:flex;flex-wrap:wrap;gap:var(--space-100);margin-top:var(--space-100)}
+[data-screen="write"] [data-slot="ctx"]{display:none}
 [data-screen="play"].is-empty>:not(.scr-head):not(#playEmpty){display:none!important}
 .home-cont{display:flex;flex-direction:column;gap:var(--space-50);background:var(--surface);border:1px solid var(--line);border-radius:var(--radius-2xl);padding:var(--space-200)}
 .home-cont h2{font-size:24px;line-height:32px;font-weight:500;letter-spacing:-.01em;margin:0}
@@ -1089,10 +1100,11 @@ body.on-launch .topbar,body.on-launch .skip{display:none}
     <button class="btn ghost small" id="wrRetry" hidden>Try again</button>
     <div class="wr-staff" id="wrStaff"></div>
     <div class="wr-pal" id="wrPal" role="toolbar" aria-label="Notes">
+      <button type="button" class="wr-paltog" id="wrPalTog" aria-expanded="true" aria-controls="wrPal"><svg class="ic" aria-hidden="true"><use href="#i-caret-down"/></svg><span>Hide keys</span></button>
       <div class="wr-selbar" id="wrSelBar" role="group" aria-label="Selection" hidden>
         <span class="wr-seln" id="wrSelN" aria-live="polite"></span>
         <button class="btn ghost small" data-sel="copy" title="Copy (Ctrl+C)">Copy</button>
-        <button class="btn ghost small" data-sel="cut" title="Cut: the notes become rests (Ctrl+X)">Cut</button>
+        <button class="btn ghost small" data-sel="cut" title="Cut (Ctrl+X)">Cut</button>
         <button class="btn ghost small" id="wrSelPaste" data-sel="paste" title="Paste over from the selection start (Ctrl+V)">Paste</button>
         <span class="wr-selgap" aria-hidden="true"></span>
         <button class="btn ghost small" data-sel="-2" aria-label="Down a whole tone" title="Down a whole tone (Shift+↓)">−1 tone</button>
@@ -1100,7 +1112,7 @@ body.on-launch .topbar,body.on-launch .skip{display:none}
         <button class="btn ghost small" data-sel="1" aria-label="Up a semitone" title="Up a semitone (↑)">+½</button>
         <button class="btn ghost small" data-sel="2" aria-label="Up a whole tone" title="Up a whole tone (Shift+↑)">+1 tone</button>
         <span class="wr-selgap" aria-hidden="true"></span>
-        <button class="btn ghost small" data-sel="clear" title="Clear: the notes become rests (Delete)">Clear</button>
+        <button class="btn ghost small" data-sel="clear" title="Delete the notes (Delete)">Delete</button>
       </div>
       <div class="wr-row wr-r1">
         <button class="wr-ib wr-mu" data-len="w" aria-label="Whole note" title="Whole note (1)">𝅝</button>
@@ -8530,7 +8542,9 @@ function wrDraw(){
     g.save();g.setStrokeStyle(col.blue);g.setLineWidth(2);g.beginPath();g.moveTo(cx,line.top-8);g.lineTo(cx,line.top+4*SP+8);g.stroke();g.restore();
     lay.cursor={x:cx*z,bar:cb,ev:ce};
   }
-  GH.forEach(top=>{g.save();g.setStrokeStyle(wrAlpha(col.muted,.35));g.setLineWidth(1);for(let l=0;l<5;l++){g.beginPath();g.moveTo(1,top+l*SP);g.lineTo(full-2,top+l*SP);g.stroke()}g.restore()});
+  {const gc=wrAlpha(col.ink,.32),ghost=(x,y,w,clef)=>{if(w<24)return;try{const st=new VF.Stave(x,y,w,{space_above_staff_ln:0,space_below_staff_ln:0,fill_style:gc});st.setStyle({strokeStyle:gc,fillStyle:gc});if(clef)st.addClef(KScore.ctx(s,s.bars.length-1).clef||'treble');st.setContext(g).draw()}catch(e){}};
+    const lastL=L[L.length-1];if(lastL){const used=1+lastL.w.reduce((a,b)=>a+b,0),rest=W-used;if(rest>=48){const n=Math.max(1,Math.round(rest/Math.max(120,W/4))),bw=rest/n;for(let k=0;k<n;k++)ghost(used+k*bw,lastL.top,bw,false)}}
+    GH.forEach(top=>{const n=Math.max(2,Math.round(W/Math.max(140,W/4))),bw=(W-1)/n;for(let k=0;k<n;k++)ghost(1+k*bw,top,bw,k===0)})}
   if(wr.range&&svg)wrDrawBand(svg,lay,z,col);
   wr.lay=lay;
   wrInfo();
@@ -8550,8 +8564,12 @@ const wrEvAt=p=>p&&wr.score&&wr.score.bars[p.bar]?wr.score.bars[p.bar].ev[p.ev]:
 const wrClefAt=i=>KScore.ctx(wr.score,Math.min(i,wr.score.bars.length-1)).clef;
 const wrTarget=()=>wrEditTarget(wr.score.bars,wr.cur,wr.sel);
 const wrSounding=e=>e&&!e.rest&&e.ps&&e.ps.length;
+/* phones: the keypad folds down to one "Show keys" line, remembered in komuz-keys-min */
+function wrPalMin(on){const pal=$('wrPal'),b=$('wrPalTog');pal.classList.toggle('wr-pal-min',on);b.setAttribute('aria-expanded',String(!on));b.querySelector('span').textContent=on?'Show keys':'Hide keys';lsSet('komuz-keys-min',on)}
+$('wrPalTog').onclick=()=>wrPalMin(!$('wrPal').classList.contains('wr-pal-min'));
+if(lsGet('komuz-keys-min')===true)wrPalMin(true);
 function wrSyncPal(){
-  const pal=$('wrPal');if(!pal)return;
+  const pal=$('wrPal');if(!pal)return;if(typeof wrSyncSelBar==='function')wrSyncSelBar();
   const t=wr.tool,pr=(b,on)=>b&&b.setAttribute('aria-pressed',on?'true':'false');
   pal.querySelectorAll('[data-len]').forEach(b=>pr(b,b.dataset.len===t.base));
   pal.querySelectorAll('[data-alt]').forEach(b=>pr(b,t.alter!=null&&+b.dataset.alt===t.alter));
@@ -8687,7 +8705,12 @@ function wrCopy(){
 }
 function wrClearSel(){
   const r=wrSelRange();if(!r)return;
-  const res=KScore.clearRange(wr.score,r.a,r.b);wrNoRange();wr.sel=null;wrPush(res);
+  const list=KScore.rangeList(wr.score,r.a,r.b);if(!list.length)return;
+  const hit=new Set(list.map(q=>q.bar)),lo=list[0];let sc=wr.score;
+  for(let k=list.length-1;k>=0;k--)sc=KScore.remove(sc,list[k]).score;
+  for(let i=sc.bars.length-1;i>0;i--)if(hit.has(i)&&!sc.bars[i].ev.length)sc=KScore.remove(sc,{bar:i,ev:0}).score;
+  const b=Math.min(lo.bar,sc.bars.length-1),cur={bar:b,ev:Math.min(b===lo.bar?lo.ev:sc.bars[b].ev.length,sc.bars[b].ev.length)};
+  wrNoRange();wr.sel=null;wrPush({score:sc,cur});
 }
 function wrCut(){if(wrCopy())wrClearSel()}
 /* paste over from the range start (or the cursor); the cursor ends after the pasted notes */
@@ -8722,8 +8745,8 @@ function wrDrawBand(svg,lay,z,col){
 }
 function wrSyncSelBar(){
   const bar=$('wrSelBar');if(!bar)return;
-  const n=wrRangeCount();bar.hidden=!n;
-  if(n)$('wrSelN').textContent=n+(n===1?' note':' notes');
+  const n=wrRangeCount();bar.hidden=!n&&!wrClip;bar.classList.toggle('clip-only',!n);
+  $('wrSelN').textContent=n?n+(n===1?' note':' notes'):'Copied '+(wrClip?wrClip.events.length:0)+' · tap where to paste';
   $('wrSelPaste').disabled=!wrClip;
   const sm=$('wrPal').querySelector('[data-act="selmode"]');if(sm)sm.setAttribute('aria-pressed',wr.selMode?'true':'false');
 }
