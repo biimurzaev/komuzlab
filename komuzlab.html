@@ -182,6 +182,7 @@ kbd{font-family:var(--mono);border:1px solid var(--line-strong);border-radius:va
 .knav-list .knav-ac{display:none}
 .pdlg{width:min(480px,calc(100vw - 32px));max-height:calc(100dvh - 32px);padding:var(--space-300);border:1px solid var(--line);border-radius:var(--radius-2xl);background:var(--surface);color:var(--ink);overflow:auto;overscroll-behavior:contain}
 .pdlg::backdrop{background:var(--scrim)}
+.pdlg #tunePanel{border:0;padding:0;background:none;box-shadow:none}
 .pdlg-in{display:flex;flex-direction:column;gap:var(--space-100)}
 .pdlg p{font-size:14px;line-height:20px;color:var(--muted)}
 .pdlg h3{font-size:16px;line-height:24px;font-weight:500;color:var(--ink);margin-top:var(--space-100)}
@@ -538,7 +539,8 @@ button.lr-tag:disabled{opacity:.45;cursor:default}
 .nv-top{position:absolute;top:0;left:0;right:0;z-index:2;display:flex;align-items:center;justify-content:space-between;gap:var(--space-100);padding:var(--space-75);background:linear-gradient(rgba(10,7,6,.55),rgba(10,7,6,0));pointer-events:none}
 .nv-top>*{pointer-events:auto}
 .nv-top .nv-tb{width:40px;height:40px;border-radius:12px;background:rgba(28,24,21,.6);border:1px solid rgba(244,232,214,.16);color:#F1E7D8}
-.nv-tune{pointer-events:none;color:#F1E7D8;font-size:15px;line-height:20px;font-weight:500;text-shadow:0 1px 3px rgba(0,0,0,.6);text-align:center}
+.nv-tune:hover{border-color:rgba(241,231,216,.36)}.nv-tune:focus-visible{outline:2px solid #F1E7D8;outline-offset:2px}
+.nv-tune{pointer-events:auto;cursor:pointer;background:rgba(15,15,14,.45);border:1px solid rgba(241,231,216,.16);border-radius:999px;padding:6px 14px;min-height:36px;font-family:inherit;justify-self:center;color:#F1E7D8;font-size:15px;line-height:20px;font-weight:500;text-shadow:0 1px 3px rgba(0,0,0,.6);text-align:center}
 .nv-bar.nv-panel{position:absolute;top:60px;left:var(--space-75);z-index:5;width:min(440px,calc(100% - 24px));max-height:calc(100% - 72px);overflow-y:auto;border:1px solid var(--line);border-radius:16px;box-shadow:0 12px 32px rgba(0,0,0,.35);flex-wrap:wrap!important}
 .nv-panel .nv-mwrap{width:100%}.nv-panel .nv-menu{position:static;inset:auto;margin:0;box-shadow:none;border:0;padding:0;width:100%;max-height:none;background:none}
 .nv-panel #nvMenuBtn,.nv-panel #nvSp{display:none}
@@ -843,7 +845,7 @@ body.on-launch .topbar,body.on-launch .skip{display:none}
     <div class="sc-it"><span class="lbl">Song</span><b id="ctxTitle">Untitled song</b></div>
     <div class="sc-it"><span class="lbl">Tuning</span><b id="ctxTune"></b></div>
     <button type="button" class="btn ghost small" id="ctxSaveTog" aria-expanded="false" aria-controls="ctxSave">Save song</button>
-    <a class="btn ghost small" href="#/tune" id="ctxChange">Change tuning</a>
+    <button type="button" class="btn ghost small" id="ctxChange" aria-haspopup="dialog">Change tuning</button>
     <div class="sc-save" id="ctxSave" hidden>
       <p class="sub" id="saveWhere">Saves the tuning, chords and tab you have now.</p>
       <div class="row">
@@ -1092,7 +1094,7 @@ body.on-launch .topbar,body.on-launch .skip{display:none}
 
 <section data-screen="tune" class="wrap" aria-label="Tune" hidden>
   <div class="scr-head"><h1 class="scr-ttl">Tune</h1></div>
-  <section class="panel" aria-label="Tuning">
+  <span id="tunePanelHome" hidden></span><section class="panel" id="tunePanel" aria-label="Tuning">
     <div class="row" style="justify-content:space-between">
       <div>
         <div class="lbl">Tuning (string 3 · 2 · 1)</div>
@@ -1255,7 +1257,7 @@ body.on-launch .topbar,body.on-launch .skip{display:none}
   <div id="nvStage" class="nv-stage"><canvas id="nvNeck" role="img" aria-label="Komuz neck: press a string to play it"></canvas>
     <div class="nv-top">
       <button class="pbtn nv-tb" id="nvPanelBtn" aria-label="Menu" aria-expanded="false" aria-controls="nvPanel"><svg class="ic" aria-hidden="true"><use href="#i-list"/></svg></button>
-      <div class="nv-tune" id="nvTune" aria-label="Tuning"></div>
+      <button type="button" class="nv-tune" id="nvTune" aria-haspopup="dialog" title="Change tuning"></button>
       <button class="pbtn nv-tb" id="pExit" aria-label="Close play mode"><svg class="ic" aria-hidden="true"><use href="#i-x"/></svg></button>
     </div>
   </div>
@@ -1298,6 +1300,11 @@ body.on-launch .topbar,body.on-launch .skip{display:none}
   </div>
 </div>
 
+<dialog class="pdlg" id="tuneDlg" aria-labelledby="tuneDlgTtl"><div class="pdlg-in">
+  <h2 id="tuneDlgTtl">Tuning</h2>
+  <div id="tuneDlgBody"></div>
+  <div class="pdlg-act"><a class="btn ghost small" href="#/tune" id="tuneDlgTuner">Open the tuner</a><button type="button" class="btn small" id="tuneDlgDone">Done</button></div>
+</div></dialog>
 <dialog class="pdlg" id="privDlg" aria-labelledby="privTtl"><div class="pdlg-in">
   <h2 id="privTtl">Privacy</h2>
   <p>Without an account, your songs and shelves stay in this browser. Nothing is sent anywhere.</p>
@@ -6331,6 +6338,14 @@ $('outDlg').addEventListener('click',e=>{if(e.target===$('outDlg'))$('outDlg').c
 function privState(sure){const u=cloud&&cloud.user();$('privAcct').hidden=!u;$('privGuest').hidden=!!u;$('privDel').hidden=sure;$('privSure').hidden=!sure;$('privMsg').textContent=''}
 function privOpen(){const d=$('privDlg');privState(false);if(!d.open)try{d.showModal()}catch(e){d.setAttribute('open','')}}
 $('privClose').onclick=()=>$('privDlg').close();
+/* tuning pop-up: the Tune screen's tuning panel (strings, presets, sound) moves into a dialog over Play or Play mode and
+   moves back when it closes; in Play mode the neck reloads in the new tuning */
+function openTuneDlg(){const d=$('tuneDlg');if(d.open)return;$('tuneDlgBody').appendChild($('tunePanel'));renderTuning();d.showModal()}
+$('tuneDlg').addEventListener('close',()=>{$('tunePanelHome').after($('tunePanel'));if(!$('play').hidden&&typeof nvLoad==='function')nvLoad()});
+$('tuneDlgDone').onclick=()=>$('tuneDlg').close();
+$('tuneDlgTuner').onclick=()=>$('tuneDlg').close();
+$('ctxChange').onclick=openTuneDlg;
+$('nvTune').onclick=openTuneDlg;
 $('privDlg').addEventListener('click',e=>{if(e.target===$('privDlg'))$('privDlg').close()});
 $('privDel').onclick=()=>{privState(true);$('privNo').focus()};$('privNo').onclick=()=>privState(false);
 $('privYes').onclick=async()=>{const b=$('privYes');b.disabled=true;
