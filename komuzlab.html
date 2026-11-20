@@ -8864,6 +8864,16 @@ function wrShowDragBand(x0,y0,x1,y1){
   d.style.width=Math.abs(x1-x0)+'px';d.style.height=Math.max(4,Math.abs(y1-y0))+'px';d.hidden=false;
 }
 /* dragging a selected head: the range follows by the staff steps moved (spelt as the grabbed note), drawn live */
+/* sideways on a note: shorter (left) or longer (right), one step per 32 px; dots and triplets are kept */
+const WR_LENS=['16','8','q','h','w'],WR_LEN_NAMES={'16':'Sixteenth','8':'Eighth',q:'Quarter',h:'Half',w:'Whole'};
+function wrLenMove(g,e,dx){
+  const base=g.base,pt={bar:g.h.bar,ev:g.h.onEv},ev=base&&base.bars[pt.bar]&&base.bars[pt.bar].ev[pt.ev];if(!ev)return;
+  const i0=Math.max(0,WR_LENS.indexOf(ev.base)),i=Math.max(0,Math.min(WR_LENS.length-1,i0+Math.round(dx/32)));
+  wrShowBubble((WR_LEN_NAMES[WR_LENS[i]]||'')+(ev.dots?' dotted':''),e.clientX,e.clientY-24);
+  if(i===g.lenStep+i0&&g.lenDone)return;g.lenStep=i-i0;g.lenDone=true;
+  wr.score=i===i0?base:KScore.setLength(base,pt,{base:WR_LENS[i],dots:ev.dots||0,tup:ev.tup===3?3:0}).score;
+  renderWrite();
+}
 function wrShiftMove(g,e){
   const base=g.base,ev=base&&base.bars[g.h.bar]&&base.bars[g.h.bar].ev[g.h.onEv];
   const L=wr.lay&&wr.lay.lines[g.h.line];if(!ev||!L||!wrSounding(ev))return;
@@ -8951,13 +8961,19 @@ function wrPinchEnd(){
       const dx=e.clientX-g.x0;
       if(!g.moved&&Math.hypot(dx,dy)>6){
         g.moved=true;
-        if(g.mode==='select')g.mode=g.inRange?'shift':'place'; // a drag from a head enters a note; from a selected one moves the range
+        if(g.mode==='select'){ // a drag from a head edits that note (from a selected range: moves the range)
+          if(g.inRange)g.mode='shift';
+          else{const pt={bar:g.h.bar,ev:g.h.onEv};wr.range={a:pt,b:{...pt}};wr.rgap=null;wr.sel=null;g.mode='edit';g.axis=null;g.lenStep=0}}
         else if(g.mode==='band0')g.mode='band'; // the mouse dragged from off a head: select
         if(g.mode==='band')wrHideHints();
         if(g.mode==='shift'){wrPlayStop();g.base=wr.score;g.semis=0;wrHideHints()}
       }
       if(g.mode==='band'){wrShowDragBand(g.x0,g.y0,e.clientX,e.clientY);return}
       if(g.mode==='shift'){wrShiftMove(g,e);return}
+      if(g.mode==='edit'){
+        if(!g.axis){if(Math.hypot(dx,dy)<10)return;g.axis=Math.abs(dx)>Math.abs(dy)?'len':'pitch';wrPlayStop();g.base=wr.score;g.semis=0;wrHideHints()}
+        if(g.axis==='pitch'){wrShiftMove(g,e);return}
+        wrLenMove(g,e,dx);return}
       if(g.mode!=='place')return;
       const L=wr.lay&&wr.lay.lines[g.h.line];if(!L)return;
       const clef=wrClefAt(g.h.bar);
@@ -8983,6 +8999,12 @@ function wrPinchEnd(){
     if(g&&g.pinch){if(wrPtrs.size<2)wrPinchEnd();if(!wrPtrs.size)wrG=null;return}
     if(!g||g.id!==e.pointerId)return;
     wrG=null;wrHideHints();
+    if(g.mode==='edit'){ // one note: the drag is one undo step
+      const base=g.base;if(!base){renderWrite();return}
+      const now=wr.score;wr.score=base;
+      if(!cancel&&now!==base)wrPush({score:g.axis==='pitch'&&g.semis&&wrRangeOk()?KScore.transposeRange(base,wr.range.a,wr.range.b,g.semis).score:now});else renderWrite();
+      return;
+    }
     if(g.mode==='shift'){ // the range drag: put the score back, then the move as one undo step
       const base=g.base;if(base)wr.score=base;
       if(!cancel&&base&&g.semis&&wrRangeOk())wrPush({score:KScore.transposeRange(base,wr.range.a,wr.range.b,g.semis).score});else renderWrite();
