@@ -557,12 +557,11 @@ button.lr-tag:disabled{opacity:.45;cursor:default}
 .nv-cmenu[hidden]{display:none}
 .nv-cm-h{font-size:12px;line-height:16px;color:rgba(241,231,216,.6);padding:6px 10px 4px}
 .nv-cmenu button{text-align:left;border:0;background:none;color:#F1E7D8;font:400 14px/20px var(--font);padding:8px 10px;border-radius:8px;cursor:pointer}.nv-cmenu button:hover{background:rgba(241,231,216,.10)}
-.nv-chot{display:none}
-.nv-cx{position:absolute;top:var(--space-100);right:var(--space-100);z-index:4;height:36px;padding:0 14px;border-radius:999px;border:1px solid rgba(241,231,216,.2);background:rgba(15,13,12,.7);color:#F1E7D8;font:500 13px/20px var(--font);cursor:pointer}
-.nv-cx[hidden]{display:none}
+.nv-cx{display:none;position:absolute;top:var(--space-100);right:var(--space-100);z-index:4;width:40px;height:40px;place-items:center;padding:0;border-radius:999px;border:1px solid rgba(241,231,216,.18);background:rgba(15,13,12,.5);color:#F1E7D8;cursor:pointer;opacity:.45;transition:opacity .2s}
+.nv-cx:hover,.nv-cx:focus-visible{opacity:1}.nv-cx .ic{width:20px;height:20px}
+.play.nv-clean .nv-cx{display:grid}
 @media (max-width:400px){.nv-qcam span{display:none}}
 .play.nv-clean .nv-top,.play.nv-clean .nv-quick,.play.nv-clean #nvPanel{display:none!important}
-.play.nv-clean .nv-chot{display:block;position:absolute;top:0;right:0;width:64px;height:64px;z-index:4;background:none;border:0;opacity:0;cursor:default}
 .play.nv-clean-neck #nvStripWrap{display:none!important}
 .nv-strip{flex:none;height:132px;position:relative;background:#1C1815;border-top:1px solid rgba(244,232,214,.10);touch-action:none}
 .nv-bar{flex:none;display:flex;flex-wrap:wrap;align-items:center;gap:var(--space-75) var(--space-100);padding:var(--space-75) var(--space-100);background:var(--surface);border-top:1px solid var(--line);position:relative}
@@ -769,7 +768,7 @@ body.on-launch .topbar,body.on-launch .skip{display:none}
 <symbol id="i-music-notes" viewBox="0 0 256 256"><path d="M212.92,17.69a8,8,0,0,0-6.86-1.45l-128,32A8,8,0,0,0,72,56V166.08A36,36,0,1,0,88,196V110.25l112-28v51.83A36,36,0,1,0,216,164V24A8,8,0,0,0,212.92,17.69ZM52,216a20,20,0,1,1,20-20A20,20,0,0,1,52,216ZM88,93.75V62.25l112-28v31.5ZM180,184a20,20,0,1,1,20-20A20,20,0,0,1,180,184Z"/></symbol>
 <symbol id="i-pencil-simple-line" viewBox="0 0 256 256"><path d="M227.32,73.37,182.63,28.69a16,16,0,0,0-22.63,0L36.69,152A15.86,15.86,0,0,0,32,163.31V208a16,16,0,0,0,16,16H216a8,8,0,0,0,0-16H115.32l112-112A16,16,0,0,0,227.32,73.37ZM92.69,208H48V163.31l88-88L180.69,120ZM192,108.69,147.32,64l24-24L216,84.69Z"/></symbol>
 <symbol id="i-play-circle" viewBox="0 0 256 256"><path d="M128,24A104,104,0,1,0,232,128,104.11,104.11,0,0,0,128,24Zm0,192a88,88,0,1,1,88-88A88.1,88.1,0,0,1,128,216Zm48.24-94.78-64-40A8,8,0,0,0,100,88v80a8,8,0,0,0,12.24,6.78l64-40a8,8,0,0,0,0-13.56ZM116,153.57V102.43L156.91,128Z"/></symbol>
-<symbol id="i-camera" viewBox="0 0 256 256"><path d="M208,56H180.28L166.65,35.56A8,8,0,0,0,160,32H96a8,8,0,0,0-6.65,3.56L75.71,56H48A24,24,0,0,0,24,80V192a24,24,0,0,0,24,24H208a24,24,0,0,0,24-24V80A24,24,0,0,0,208,56Zm8,136a8,8,0,0,1-8,8H48a8,8,0,0,1-8-8V80a8,8,0,0,1,8-8H80a8,8,0,0,0,6.66-3.56L100.28,48h55.43l13.63,20.44A8,8,0,0,0,176,72h32a8,8,0,0,1,8,8ZM128,88a44,44,0,1,0,44,44A44.05,44.05,0,0,0,128,88Zm0,72a28,28,0,1,1,28-28A28,28,0,0,1,128,160Z"/></symbol><symbol id="i-play" viewBox="0 0 256 256"><path d="M232.4,114.49,88.32,26.35a16,16,0,0,0-16.2-.3A15.86,15.86,0,0,0,64,39.87V216.13A15.94,15.94,0,0,0,80,232a16.07,16.07,0,0,0,8.36-2.35L232.4,141.51a15.81,15.81,0,0,0,0-27ZM80,215.94V40l143.83,88Z"/></symbol>
+<symbol id="i-camera" viewBox="0 0 256 256"><path d="M208,56H180.28L166.65,35.56A8,8,0,0,0,160,32H96a8,8,0,0,0-6.65,3.56L75.71,56H48A24,24,0,0,0,24,80V192a24,24,0,0,0,24,24H208a24,24,0,0,0,24-24V80A24,24,0,0,0,208,56Zm8,136a8,8,0,0,1-8,8H48a8,8,0,0,1-8-8V80a8,8,0,0,1,8-8H80a8,8,0,0,0,6.66-3.56L100.28,48h55.43l13.63,20.44A8,8,0,0,0,176,72h32a8,8,0,0,1,8,8ZM128,88a44,44,0,1,0,44,44A44.05,44.05,0,0,0,128,88Zm0,72a28,28,0,1,1,28-28A28,28,0,0,1,128,160Z"/></symbol><symbol id="i-eye" viewBox="0 0 256 256"><path d="M247.31,124.76c-.35-.79-8.82-19.58-27.65-38.41C194.57,61.26,162.88,48,128,48S61.43,61.26,36.34,86.35C17.51,105.18,9,124,8.69,124.76a8,8,0,0,0,0,6.5c.35.79,8.82,19.57,27.65,38.4C61.43,194.74,93.12,208,128,208s66.57-13.26,91.66-38.34c18.83-18.83,27.3-37.61,27.65-38.4A8,8,0,0,0,247.31,124.76ZM128,192c-30.78,0-57.67-11.19-79.93-33.25A133.47,133.47,0,0,1,25,128,133.33,133.33,0,0,1,48.07,97.25C70.33,75.19,97.22,64,128,64s57.67,11.19,79.93,33.25A133.46,133.46,0,0,1,231.05,128C223.84,141.46,192.43,192,128,192Zm0-112a48,48,0,1,0,48,48A48.05,48.05,0,0,0,128,80Zm0,80a32,32,0,1,1,32-32A32,32,0,0,1,128,160Z"/></symbol><symbol id="i-play" viewBox="0 0 256 256"><path d="M232.4,114.49,88.32,26.35a16,16,0,0,0-16.2-.3A15.86,15.86,0,0,0,64,39.87V216.13A15.94,15.94,0,0,0,80,232a16.07,16.07,0,0,0,8.36-2.35L232.4,141.51a15.81,15.81,0,0,0,0-27ZM80,215.94V40l143.83,88Z"/></symbol>
 <symbol id="i-plus" viewBox="0 0 256 256"><path d="M224,128a8,8,0,0,1-8,8H136v80a8,8,0,0,1-16,0V136H40a8,8,0,0,1,0-16h80V40a8,8,0,0,1,16,0v80h80A8,8,0,0,1,224,128Z"/></symbol>
 <symbol id="i-search" viewBox="0 0 256 256"><path d="M229.66,218.34l-50.07-50.06a88.11,88.11,0,1,0-11.31,11.31l50.06,50.07a8,8,0,0,0,11.32-11.32ZM40,112a72,72,0,1,1,72,72A72.08,72.08,0,0,1,40,112Z"/></symbol>
 <symbol id="i-skip-back" viewBox="0 0 256 256"><path d="M199.81,34a16,16,0,0,0-16.24.43L64,109.23V40a8,8,0,0,0-16,0V216a8,8,0,0,0,16,0V146.77l119.57,74.78A15.95,15.95,0,0,0,208,208.12V47.88A15.86,15.86,0,0,0,199.81,34ZM192,208,64.16,128,192,48.07Z"/></symbol>
@@ -1284,8 +1283,7 @@ body.on-launch .topbar,body.on-launch .skip{display:none}
       <span class="nv-qwrap"><button type="button" class="nv-qb" id="nvQClean" aria-label="Clean view for screen capture" title="Clean view for screen capture" aria-expanded="false" aria-controls="nvCleanMenu"><svg class="ic" aria-hidden="true"><use href="#i-arrows-out-simple"/></svg></button>
         <span class="nv-cmenu" id="nvCleanMenu" role="menu" hidden><span class="nv-cm-h">Clean view for screen capture</span><button type="button" role="menuitem" data-clean="neck">Komuz only</button><button type="button" role="menuitem" data-clean="strip">Komuz and the tab strip</button></span></span>
     </div>
-    <button type="button" class="nv-chot" id="nvCleanHot" aria-label="Show the exit button" tabindex="-1"></button>
-    <button type="button" class="nv-cx" id="nvCleanX" hidden>Exit clean view · Esc</button>
+    <button type="button" class="nv-cx" id="nvCleanX" aria-label="Show the controls again (Esc)" title="Show the controls (Esc)"><svg class="ic" aria-hidden="true"><use href="#i-eye"/></svg></button>
   </div>
   <div class="nv-bar nv-panel" id="nvPanel" role="dialog" aria-label="Play mode menu" hidden>
     <button class="btn ghost small" id="nvSongs" aria-haspopup="dialog" aria-expanded="false" aria-controls="nvLib"><svg class="ic" aria-hidden="true"><use href="#i-books"/></svg><span>Songs</span></button>
@@ -7228,18 +7226,15 @@ $('nvQBack').onclick=()=>nvSeek(nvRng().a);
 const NV_CAMS=[['side','Across'],['rise','Up the neck'],['front','From the front']];
 function nvQCamSync(){const c=NV_CAMS.find(x=>x[0]===NV.view)||NV_CAMS[0];$('nvQCamL').textContent=c[1];$('nvQCam').setAttribute('aria-label','Camera: '+c[1]+'. Change the camera')}
 $('nvQCam').onclick=()=>{const i=NV_CAMS.findIndex(x=>x[0]===NV.view);nvSetView(NV_CAMS[(i+1)%NV_CAMS.length][0]);nvQCamSync()};
-/* clean view for screen capture: every control hidden; "neck" also hides the tab strip. Esc, or the top-right corner, leaves */
-let nvCleanT=0;
+/* clean view for screen capture: every control hidden; "neck" also hides the tab strip. A faint eye button (top right) or Esc brings them back */
 function nvCleanMenu(on){$('nvCleanMenu').hidden=!on;$('nvQClean').setAttribute('aria-expanded',on)}
 $('nvQClean').onclick=e=>{e.stopPropagation();nvCleanMenu($('nvCleanMenu').hidden)};
 document.addEventListener('pointerdown',e=>{if(!$('nvCleanMenu').hidden&&!e.target.closest('.nv-qwrap'))nvCleanMenu(false)});
 function nvClean(kind){const pl=$('play');nvCleanMenu(false);if(typeof nvPanel==='function'&&!$('nvPanel').hidden)nvPanel(false);
-  pl.classList.toggle('nv-clean',!!kind);pl.classList.toggle('nv-clean-neck',kind==='neck');$('nvCleanX').hidden=true;
-  if(kind)nvCleanPeek();else{clearTimeout(nvCleanT);$('nvQClean').focus()}nvSize()}
-function nvCleanPeek(){const x=$('nvCleanX');x.hidden=false;clearTimeout(nvCleanT);nvCleanT=setTimeout(()=>{x.hidden=true},2500)}
+  pl.classList.toggle('nv-clean',!!kind);pl.classList.toggle('nv-clean-neck',kind==='neck');
+  if(!kind)$('nvQClean').focus();nvSize()}
 document.querySelectorAll('[data-clean]').forEach(b=>b.onclick=()=>nvClean(b.dataset.clean));
 $('nvCleanX').onclick=()=>nvClean(null);
-$('nvCleanHot').onclick=()=>nvCleanPeek();
 document.addEventListener('keydown',e=>{if(e.key!=='Escape'||!pOpen)return;
   if(!$('nvCleanMenu').hidden){e.preventDefault();nvCleanMenu(false);$('nvQClean').focus();return}
   if($('play').classList.contains('nv-clean')){e.preventDefault();e.stopImmediatePropagation();nvClean(null)}},true);
