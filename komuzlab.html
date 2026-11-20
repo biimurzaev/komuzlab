@@ -8057,8 +8057,14 @@ function wrRefDia(bars,cur,clef){
    barInfo(i) -> {clef, evs}. Result: bar, ev (insert index: the events whose head centre is left of x), dia (snapped,
    in that bar's clef), near (event whose head is nearest in x, if within ~a head width), onEv (near, when the point is
    also on one of its heads, ±1 step; on a rest: within 3 steps of the middle line), line (index in lay.lines). */
+/* the empty staff under the music that y falls in, if any */
+function wrGhostRow(lay,y){const r=lay&&lay.ghost&&lay.ghost.rows.find(q=>y>=q.y0&&y<q.y1);return r?{staveTopY:r.staveTopY,gap:lay.lines.length?lay.lines[0].lineGap:10}:null}
 function wrHit(lay,x,y,barInfo){
   if(!lay||!lay.lines||!lay.lines.length)return null;
+  {const G=wrGhostRow(lay,y);if(G){ // the empty staves: the note goes at the end, at the height tapped
+    const li=lay.lines.length-1,L=lay.lines[li],B=L.bars[L.bars.length-1];if(!B)return null;
+    const info=barInfo(B.i)||{},clef=info.clef||'treble';
+    return {bar:B.i,ev:B.evX.length,dia:wrYToDia(y,G.staveTopY,G.gap,clef),line:li,top:G.staveTopY}}}
   const Ls=lay.lines;
   let li=Ls.findIndex(l=>y>=l.y0&&y<l.y1);
   if(li<0)li=y<Ls[0].y0?0:Ls.length-1;
@@ -8249,7 +8255,9 @@ function wrBandRange(lay,p0,p1){
 /* is (x, y) (lay units) where a click enters a note: inside a bar (not the clef/key margin at the line start), on the staff
    or up to 3 ledger lines off it */
 function wrInStaffBand(lay,x,y){
+  const G=wrGhostRow(lay,y);if(G)return y>=G.staveTopY-3*G.gap&&y<=G.staveTopY+7*G.gap;
   const L=lay&&lay.lines&&lay.lines.find(l=>y>=l.y0&&y<l.y1);if(!L)return false;
+  if(L===lay.lines[lay.lines.length-1]&&L.bars.length&&x>=L.bars[L.bars.length-1].x1)return y>=L.staveTopY-3*L.lineGap&&y<=L.staveTopY+7*L.lineGap; // the empty bars after the end
   const top=L.staveTopY-3*L.lineGap,bot=L.staveTopY+7*L.lineGap;
   if(y<top||y>bot)return false;
   return L.bars.some((B,j)=>x>=(j?B.x0:Math.max(B.x0,B.nx0))&&x<B.x1); // the line's clef/key margin enters nothing
@@ -8586,6 +8594,7 @@ function wrDraw(){
   {const gc=wrAlpha(col.ink,.32),ghost=(x,y,w,clef)=>{if(w<24)return;try{const st=new VF.Stave(x,y,w,{space_above_staff_ln:0,space_below_staff_ln:0,fill_style:gc});st.setStyle({strokeStyle:gc,fillStyle:gc});if(clef)st.addClef(KScore.ctx(s,s.bars.length-1).clef||'treble');st.setContext(g).draw()}catch(e){}};
     const lastL=L[L.length-1];if(lastL){const used=1+lastL.w.reduce((a,b)=>a+b,0),rest=W-used;if(rest>=48){const n=Math.max(1,Math.round(rest/Math.max(120,W/4))),bw=rest/n;for(let k=0;k<n;k++)ghost(used+k*bw,lastL.top,bw,false)}}
     GH.forEach(top=>{const n=Math.max(2,Math.round(W/Math.max(140,W/4))),bw=(W-1)/n;for(let k=0;k<n;k++)ghost(1+k*bw,top,bw,k===0)})}
+  lay.ghost={rows:GH.map(top=>({y0:(top-30)*z,y1:(top+4*SP+30)*z,staveTopY:top*z}))};
   if(wr.range&&svg)wrDrawBand(svg,lay,z,col);
   wr.lay=lay;
   wrInfo();
@@ -8842,7 +8851,7 @@ function wrHitName(h){
 /* ghost head centred at client x cx on h's staff step; returns its top in client px */
 function wrShowGhost(h,cx){
   const g=$('wrGhost'),L=wr.lay&&wr.lay.lines[h.line],p=wrPoint(0,0);if(!L||!p)return 0;
-  const y=p.r.top+wrDiaToY(h.dia,L.staveTopY,L.lineGap,wrClefAt(h.bar)),w=L.lineGap*1.3,hh=L.lineGap*.95;
+  const y=p.r.top+wrDiaToY(h.dia,h.top!=null?h.top:L.staveTopY,L.lineGap,wrClefAt(h.bar)),w=L.lineGap*1.3,hh=L.lineGap*.95;
   g.style.left=(cx-w/2)+'px';g.style.top=(y-hh/2)+'px';g.style.width=w+'px';g.style.height=hh+'px';g.hidden=false;
   return y-hh/2;
 }
@@ -8954,7 +8963,7 @@ function wrPinchEnd(){
       const clef=wrClefAt(g.h.bar);
       let dia;
       if(g.touch)dia=wrDragDia(g.dia0,dy,Math.max(L.lineGap/2,8),clef); // a finger: one step per 8+ px of travel
-      else{const p=wrPoint(e.clientX,e.clientY);dia=wrYToDia(p.y,L.staveTopY,L.lineGap,clef)}
+      else{const p=wrPoint(e.clientX,e.clientY);dia=wrYToDia(p.y,g.h.top!=null?g.h.top:L.staveTopY,L.lineGap,clef)}
       g.h=Object.assign({},g.h,{dia});
       const top=wrShowGhost(g.h,g.touch?g.x0:e.clientX);
       wrShowBubble(wrHitName(g.h),e.clientX,g.touch?e.clientY-56:top-6);
