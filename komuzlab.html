@@ -430,6 +430,12 @@ details.edit[open] summary::before{transform:rotate(45deg)}
 #libMsg:empty,#libNote:empty{display:none}
 .lib,#libMine,#libShared,#shelfRows{display:flex;flex-direction:column;gap:var(--space-400)}
 #libShared{gap:var(--space-200)}
+.nv-qsm span{display:none}
+.linkbtn{border:0;background:none;padding:0;font:inherit;color:var(--accent);text-decoration:underline;cursor:pointer}
+.pick-empty{align-items:flex-start;padding:var(--space-300) var(--space-200)}
+.pick-empty h2{font-size:24px;line-height:32px;font-weight:500;margin:0}
+.pick-acts{display:flex;flex-wrap:wrap;gap:var(--space-100);margin-top:var(--space-100)}
+[data-screen="play"].is-empty>:not(.scr-head):not(#playEmpty){display:none!important}
 .home-cont{display:flex;flex-direction:column;gap:var(--space-50);background:var(--surface);border:1px solid var(--line);border-radius:var(--radius-2xl);padding:var(--space-200)}
 .home-cont h2{font-size:24px;line-height:32px;font-weight:500;letter-spacing:-.01em;margin:0}
 .home-cont .sub{margin:0}
@@ -908,6 +914,15 @@ body.on-launch .topbar,body.on-launch .skip{display:none}
 
 <section data-screen="play" class="wrap" aria-label="Play" hidden>
   <div class="scr-head"><h1 class="scr-ttl">Play</h1><a class="btn ghost small" href="#/play-mode" id="openPlay">Play mode</a></div>
+  <section class="panel pick-empty" id="playEmpty" hidden>
+    <h2>Choose a song</h2>
+    <p class="sub">Open a song from your library to read its tab, or type a tab of your own.</p>
+    <div class="pick-acts">
+      <a class="btn" href="#/songs"><svg class="ic" aria-hidden="true"><use href="#i-books"/></svg><span>Choose a song</span></a>
+      <button type="button" class="btn ghost" id="playEmptyCont" hidden></button>
+      <button type="button" class="btn ghost" id="playEmptyOwn">Type my own tab</button>
+    </div>
+  </section>
   <div data-slot="ctx"><div class="song-ctx" id="songCtx">
     <div class="sc-it"><span class="lbl">Song</span><b id="ctxTitle">Untitled song</b></div>
     <div class="sc-it"><span class="lbl">Tuning</span><b id="ctxTune"></b></div>
@@ -1036,6 +1051,7 @@ body.on-launch .topbar,body.on-launch .skip{display:none}
   <section class="panel" id="v-write" hidden>
     <div>
       <h2>Write the sheet</h2>
+      <p class="msg" id="wrRestore" hidden>You have an unsaved sheet<span id="wrRestoreT"></span>. <button type="button" class="linkbtn" id="wrRestoreBtn">Open it</button></p>
       <button class="wr-head" id="wrInfo" aria-expanded="false" aria-controls="wrPick" title="Time, key, clef and tempo from this bar on"></button>
     </div>
     <div class="row">
@@ -1328,6 +1344,7 @@ body.on-launch .topbar,body.on-launch .skip{display:none}
       <button class="pbtn nv-tb" id="pExit" aria-label="Close play mode"><svg class="ic" aria-hidden="true"><use href="#i-x"/></svg></button>
     </div>
     <div class="nv-quick" id="nvQuick">
+      <button type="button" class="nv-qb nv-qplay" id="nvQOpen"><svg class="ic" aria-hidden="true"><use href="#i-books"/></svg><span>Open a song</span></button>
       <button type="button" class="nv-qb" id="nvQBack" aria-label="Back to start" hidden><svg class="ic" aria-hidden="true"><use href="#i-skip-back"/></svg></button>
       <button type="button" class="nv-qb nv-qplay" id="nvQPlay" hidden><svg class="ic" aria-hidden="true"><use href="#i-play"/></svg><span>Play</span></button>
       <button type="button" class="nv-qb nv-qcam" id="nvQCam" title="Change the camera"><svg class="ic" aria-hidden="true"><use href="#i-camera"/></svg><span id="nvQCamL">Across</span></button>
@@ -6413,6 +6430,8 @@ $('outDlg').addEventListener('click',e=>{if(e.target===$('outDlg'))$('outDlg').c
 function privState(sure){const u=cloud&&cloud.user();$('privAcct').hidden=!u;$('privGuest').hidden=!!u;$('privDel').hidden=sure;$('privSure').hidden=!sure;$('privMsg').textContent=''}
 function privOpen(){const d=$('privDlg');privState(false);if(!d.open)try{d.showModal()}catch(e){d.setAttribute('open','')}}
 $('privClose').onclick=()=>$('privDlg').close();
+$('playEmptyOwn').onclick=()=>{playOwn=true;playEmptySync();setTimeout(()=>{const t=$('tabInput');if(t){t.scrollIntoView({block:'center'});t.focus()}},50)};
+$('playEmptyCont').onclick=()=>homeOpen('practice');
 /* phones: the bottom bar's More opens the same menu as the top bar's button */
 $('tbMore').onclick=e=>{e.stopPropagation();const t=$('navTog');if(t.getAttribute('aria-expanded')!=='true')t.click();window.scrollTo({top:0})};
 /* tuning pop-up: the Tune screen's tuning panel (strings, presets, sound) moves into a dialog over Play or Play mode and
@@ -7229,7 +7248,7 @@ let nvSong=null,nvClock=KNeck.clock(100),nvAtI=-1,nvPrevK=-1,nvLoopOn=false;
 const nvAudioNow=()=>ctx?ctx.currentTime:0;
 const nvBeat=()=>nvSong?KNeck.beatAt(nvClock,nvAudioNow()):0;
 const nvRng=()=>nvRange(nvSong.tl,$('nvSec').value);
-function nvPlayUI(){icoText($('nvPlay'),nvPlaying?'pause':'play',nvPlaying?'Pause':'Play');icoText($('nvQPlay'),nvPlaying?'pause':'play',nvPlaying?'Pause':'Play');$('nvQPlay').hidden=$('nvQBack').hidden=$('nvSongCtl').hidden;if(typeof nvQCamSync==='function')nvQCamSync()}
+function nvPlayUI(){icoText($('nvPlay'),nvPlaying?'pause':'play',nvPlaying?'Pause':'Play');icoText($('nvQPlay'),nvPlaying?'pause':'play',nvPlaying?'Pause':'Play');$('nvQPlay').hidden=$('nvQBack').hidden=$('nvSongCtl').hidden;{const o=$('nvQOpen'),has=!$('nvSongCtl').hidden;o.classList.toggle('nv-qplay',!has);o.classList.toggle('nv-qsm',has);o.setAttribute('aria-label',has?'Open another song':'Open a song');o.title=has?'Open another song':''}if(typeof nvQCamSync==='function')nvQCamSync()}
 /* build the song from the current tab; with no notes, only the instrument shows */
 /* chords: the same Melody only / Play together choice as the Play screen (chordMode), shown when the song has chords */
 function nvChordSync(){const has=!!songMel&&songMel.some(x=>x[0].length>1);$('nvChord').hidden=!has;
@@ -7276,6 +7295,7 @@ $('nvPlay').onclick=()=>nvPlaying?nvPause():nvPlay();
 /* quick bar on the stage: back, play and camera stay in reach with the menu closed */
 $('nvQPlay').onclick=()=>nvPlaying?nvPause():nvPlay();
 $('nvQBack').onclick=()=>nvSeek(nvRng().a);
+$('nvQOpen').onclick=()=>nvLib(true);
 const NV_CAMS=[['side','Across'],['rise','Up the neck'],['front','From the front']];
 function nvQCamSync(){const c=NV_CAMS.find(x=>x[0]===NV.view)||NV_CAMS[0];$('nvQCamL').textContent=c[1];$('nvQCam').setAttribute('aria-label','Camera: '+c[1]+'. Change the camera')}
 $('nvQCam').onclick=()=>{const i=NV_CAMS.findIndex(x=>x[0]===NV.view);nvSetView(NV_CAMS[(i+1)%NV_CAMS.length][0]);nvQCamSync()};
@@ -8216,7 +8236,7 @@ function wrInfo(){
   const b=Math.min(wr.cur.bar,s.bars.length-1),c=KScore.ctx(s,b);
   $('wrInfo').textContent=c.ts[0]+'/'+c.ts[1]+' · '+wrBadge(c.key)+' · bar '+(b+1)+' of '+s.bars.length;
 }
-function wrSaveDraft(){lsSet('komuz-write-draft',{score:wr.score,cur:wr.cur,songId:wr.songId,dirty:wr.dirty,title:$('wrTitle').value})}
+function wrSaveDraft(){const rb=$('wrRestore');if(rb)rb.hidden=true;lsSet('komuz-write-draft',{score:wr.score,cur:wr.cur,songId:wr.songId,dirty:wr.dirty,title:$('wrTitle').value})}
 /* next = {score, cur?} as the KScore ops return it, or a bare Score */
 function wrPush(next){
   const n=next&&next.bars?{score:next}:next;
@@ -8233,8 +8253,10 @@ function wrPush(next){
 function openWrite(){
   if(!wr.score){
     const d=lsGet('komuz-write-draft');
-    if(d&&d.score&&d.score.bars&&d.score.bars.length){wr.score=d.score;wr.cur=d.cur||{bar:0,ev:0};wr.songId=d.songId||null;wr.dirty=!!d.dirty;$('wrTitle').value=d.title||''}
-    else{wr.score=KScore.newScore();wr.cur={bar:0,ev:0}}
+    wr.score=KScore.newScore();wr.cur={bar:0,ev:0};
+    const has=d&&d.score&&d.score.bars&&d.score.bars.some(b=>b.ev&&b.ev.length);
+    $('wrRestore').hidden=!has;if(has)$('wrRestoreT').textContent=d.title?' (“'+d.title+'”)':'';
+    $('wrRestoreBtn').onclick=()=>{$('wrRestore').hidden=true;wrLoad(d.score,{songId:d.songId,dirty:d.dirty,title:d.title})};
   }
   wrInfo();
   if(window.Vex&&Vex.Flow){renderWrite();return}
@@ -8383,6 +8405,8 @@ function wrDraw(){
     o.w=wrStretch(mins,fixed,W,li===lines.length-1);
     return o;
   });
+  // two empty staves under the last line, drawn only (not bars of the song), so writing never sits on the bottom edge
+  const GH=[];for(let k=0;k<2;k++){const top=y+30;GH.push(top);y=top+4*SP+30}
   const full=Math.max(W,...L.map(o=>o.w.reduce((a,b)=>a+b,0)))+2,H=y+8;
   // 3. draw
   box.innerHTML='';
@@ -8503,6 +8527,7 @@ function wrDraw(){
     g.save();g.setStrokeStyle(col.blue);g.setLineWidth(2);g.beginPath();g.moveTo(cx,line.top-8);g.lineTo(cx,line.top+4*SP+8);g.stroke();g.restore();
     lay.cursor={x:cx*z,bar:cb,ev:ce};
   }
+  GH.forEach(top=>{g.save();g.setStrokeStyle(wrAlpha(col.muted,.35));g.setLineWidth(1);for(let l=0;l<5;l++){g.beginPath();g.moveTo(1,top+l*SP);g.lineTo(full-2,top+l*SP);g.stroke()}g.restore()});
   if(wr.range&&svg)wrDrawBand(svg,lay,z,col);
   wr.lay=lay;
   wrInfo();
@@ -9272,7 +9297,13 @@ function saveDraft(){lsSet('komuz-draft',{tuning,tabTuning,chords:$('chordInput'
 /* a stored secOct: {label: whole octaves -3..3}, anything else dropped */
 function secOctOf(o){const out={};if(o&&typeof o==='object')for(const k of Object.keys(o)){const v=Math.round(Number(o[k]));if(k&&v&&Math.abs(v)<=3)out[k]=v}return out}
 /* the panel inside a screen (the old in-page views, by their old names) */
-function showView(v){if(Transport.owner!=null&&Transport.owner!==v)Transport.stop();if(v!==view){const el=$('v-'+v);if(el){el.classList.remove('reveal');void el.offsetWidth;el.classList.add('reveal')}}view=v;['chords','tabs','write','analyze','tuner','songs'].forEach(k=>{$('v-'+k).hidden=k!==v});if(v!=='tuner'){stopTone();if(typeof stopMic==='function')stopMic()}if(v!=='tabs')stopPlay();if(v!=='write')wrPlayStop();wrPtrReset();if(v!=='analyze'&&typeof stopAn==='function'){stopAn();icoText($('anPlayClip'),'play','Hear this part')}refreshView()}
+/* the Play screen stays empty (Choose a song) until a song is open, a tab is typed, or "Type my own tab" is chosen */
+let playOwn=false;
+function playEmptySync(){const sc=document.querySelector('[data-screen="play"]');if(!sc)return;
+  const empty=!playOwn&&!$('tabInput').value.trim()&&!(songMel&&songMel.length)&&!songScore;
+  sc.classList.toggle('is-empty',empty);$('playEmpty').hidden=!empty;
+  const L=lsGet('komuz-last'),c=$('playEmptyCont');c.hidden=!(L&&L.src);if(!c.hidden)c.textContent='Continue: '+(L.title||'Untitled song')}
+function showView(v){if(v==='tabs')playEmptySync();if(Transport.owner!=null&&Transport.owner!==v)Transport.stop();if(v!==view){const el=$('v-'+v);if(el){el.classList.remove('reveal');void el.offsetWidth;el.classList.add('reveal')}}view=v;['chords','tabs','write','analyze','tuner','songs'].forEach(k=>{$('v-'+k).hidden=k!==v});if(v!=='tuner'){stopTone();if(typeof stopMic==='function')stopMic()}if(v!=='tabs')stopPlay();if(v!=='write')wrPlayStop();wrPtrReset();if(v!=='analyze'&&typeof stopAn==='function'){stopAn();icoText($('anPlayClip'),'play','Hear this part')}refreshView()}
 /* old call sites keep working: setView('tabs') goes to #/play, 'analyze' to #/import, 'tuner' to #/tune */
 function setView(v){const r=viewToRoute(v),h='#/'+r;
   if(location.hash!==h){routeSeen=h;try{history.pushState({kl:1},'',h)}catch(e){location.hash=h}}
@@ -9394,8 +9425,8 @@ function refreshView(){
 function refresh(){stopPlay();renderTuning();$('chordSugg').innerHTML='';$('tabSugg').innerHTML='';if(holdStr&&view==='tuner')startTone(holdStr);refreshView();if(kb.on)renderKb();saveDraft()}
 
 const d=lsGet('komuz-draft');
-if(d&&d.tuning){chordPins=d.chordPins||{};songMel=d.mel||null;songScore=d.score||null;songTs=d.ts||null;songPickup=d.pickup||0;songOct=d.oct??null;songSecOct=secOctOf(d.secOct);chordMode=d.chordMode||'melody';tuning=safeT(d.tuning);tabTuning=normT(d.tabTuning)||null;$('chordInput').value=d.chords??'Dm Em';$('tabInput').value=d.tab??EXAMPLE;if(d.title)$('songTitle').value=d.title}
-else{$('tabInput').value=EXAMPLE;tabTuning={1:52,2:45,3:50}}
+if(d&&d.tuning){tuning=safeT(d.tuning);tabTuning=null}else tabTuning={1:52,2:45,3:50};
+$('chordInput').value='';$('tabInput').value='';
 {const sm=lsGet('komuz-sound');if(sm==='simple'){soundMode='simple';$('sndKomuz').setAttribute('aria-pressed','false');$('sndSimple').setAttribute('aria-pressed','true')}}
 renderKeys();renderTuning();renderNeck();refreshView();renderKb();initStore();
 addEventListener('hashchange',()=>onRoute(false));onRoute(true);
