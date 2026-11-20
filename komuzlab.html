@@ -441,6 +441,17 @@ details.edit[open] summary::before{transform:rotate(45deg)}
   .wr-pal.wr-pal-min>:not(.wr-paltog){display:none!important}
   .wr-pal.wr-pal-min .wr-paltog .ic{transform:rotate(180deg)}
 }
+.fold{border:1px solid var(--line);border-radius:var(--radius-xl,14px);padding:0 var(--space-100);background:var(--paper)}
+.fold>summary{list-style:none;cursor:pointer;display:flex;align-items:center;gap:var(--space-75);min-height:44px;font-size:14px;line-height:20px;font-weight:500;color:var(--ink)}
+.fold>summary::-webkit-details-marker{display:none}
+.fold>summary::after{content:"";margin-left:auto;width:8px;height:8px;border-right:1.5px solid var(--muted);border-bottom:1.5px solid var(--muted);transform:rotate(45deg) translateY(-2px);transition:transform .15s}
+.fold[open]>summary::after{transform:rotate(-135deg) translateY(-2px)}
+.fold[open]{padding-bottom:var(--space-100)}
+.fold[open]>*:not(summary){margin-top:var(--space-75)}
+.fold-hint{font-weight:400;color:var(--muted);font-size:13px}
+@media (max-width:480px){.fold-hint{display:none}}
+.fit-fold.warn{border-color:color-mix(in srgb,var(--danger,#B3261E) 35%,var(--line));background:color-mix(in srgb,var(--danger,#B3261E) 6%,var(--paper))}
+.fit-fold.warn>summary{color:var(--danger,#B3261E)}
 .linkbtn{border:0;background:none;padding:0;font:inherit;color:var(--accent);text-decoration:underline;cursor:pointer}
 .pick-empty{align-items:flex-start;padding:var(--space-300) var(--space-200)}
 .pick-empty h2{font-size:24px;line-height:32px;font-weight:500;margin:0}
@@ -957,19 +968,22 @@ body.on-launch .topbar,body.on-launch .skip{display:none}
     </div>
     <div>
       <h2 id="staffTitle">Read and play</h2>
+    </div>
+    <details class="fold fit-fold" id="fitFold" hidden><summary id="fitSum">Notes about this tab</summary>
       <p class="sub" id="staffSub"></p>
       <p class="msg" id="fitNote" hidden></p>
-    </div>
     <div class="miss-box" id="missBox" hidden>
       <p class="msg" id="missText"></p>
       <div class="row" id="missOpts"></div>
       <div class="lbl" id="missRecLbl" hidden>Tunings that fit</div>
       <div class="sugg" id="missRecs"></div>
     </div>
+    </details>
     <div class="player">
       <button class="btn" id="playTab" aria-label="Play"><svg class="ic" aria-hidden="true"><use href="#i-play"/></svg><span>Play</span></button>
       <label class="tempo"><span class="lbl">Tempo</span><input type="range" id="tempo" min="40" max="160" step="5" value="90"><span id="tempoVal" class="mono">90</span></label>
     </div>
+    <details class="fold" id="pracFold"><summary>Practice options <span class="fold-hint">loops, swing, octave, sections</span></summary>
     <div class="row" id="modeRow"><span class="lbl">Practice</span>
       <button class="chip" data-mode="whole" aria-pressed="true">Whole song</button>
       <button class="chip" data-mode="loop" aria-pressed="false" title="Repeat one line">Loop line</button>
@@ -988,6 +1002,7 @@ body.on-launch .topbar,body.on-launch .skip{display:none}
     </div>
     <div class="row" id="secOctRow" hidden><span class="lbl">Moved</span></div>
     <div class="row" id="secRow" hidden><span class="lbl">Sections</span></div>
+    </details>
     <div class="row" id="lineCtl" hidden>
       <button class="btn ghost small" id="prevLine" aria-label="Previous line"><svg class="ic" aria-hidden="true"><use href="#i-skip-back"/></svg><span>Previous</span></button>
       <span class="mono" id="lineInfo">Line 1 of 1</span>
@@ -6443,6 +6458,13 @@ $('outDlg').addEventListener('click',e=>{if(e.target===$('outDlg'))$('outDlg').c
 function privState(sure){const u=cloud&&cloud.user();$('privAcct').hidden=!u;$('privGuest').hidden=!!u;$('privDel').hidden=sure;$('privSure').hidden=!sure;$('privMsg').textContent=''}
 function privOpen(){const d=$('privDlg');privState(false);if(!d.open)try{d.showModal()}catch(e){d.setAttribute('open','')}}
 $('privClose').onclick=()=>$('privDlg').close();
+/* Notes about this tab: one line; it shows when there is something to say and warns when notes are out of reach */
+function fitFoldSync(){const f=$('fitFold');if(!f)return;const mb=$('missBox'),sub=$('staffSub').textContent.trim(),fn=!$('fitNote').hidden&&$('fitNote').textContent.trim();
+  const miss=!mb.hidden&&$('missText').textContent.trim();const m=miss&&/^(\d+|One|one)\s+notes?/.exec(miss);
+  f.hidden=!(sub||fn||miss);f.classList.toggle('warn',!!miss);
+  $('fitSum').textContent=miss?(m?m[0]+' out of reach · see what to change':'Some notes are out of reach · see what to change'):'Notes about this tab'}
+{const mo=new MutationObserver(fitFoldSync);['staffSub','fitNote','missBox','missText'].forEach(id=>mo.observe($(id),{attributes:true,childList:true,characterData:true,subtree:true}))}
+fitFoldSync();
 $('playEmptyOwn').onclick=()=>{playOwn=true;playEmptySync();setTimeout(()=>{const t=$('tabInput');if(t){t.scrollIntoView({block:'center'});t.focus()}},50)};
 $('playEmptyCont').onclick=()=>homeOpen('practice');
 /* phones: the bottom bar's More opens the same menu as the top bar's button */
