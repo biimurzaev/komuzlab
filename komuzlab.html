@@ -547,6 +547,23 @@ button.lr-tag:disabled{opacity:.45;cursor:default}
 .nv-panel .seg{display:flex;width:100%}.nv-panel .seg button{flex:1 1 0;min-width:0;padding-inline:var(--space-50);white-space:normal;line-height:16px}
 .nv-panel .nv-grp{display:flex;flex-wrap:wrap;gap:var(--space-75) var(--space-100);align-items:center;width:100%}
 .nv-panel .nv-lab{flex:1 1 auto}.nv-panel .nv-lab input[type=range]{flex:1;min-width:80px}
+.nv-quick{position:absolute;left:50%;bottom:var(--space-100);transform:translateX(-50%);z-index:3;display:flex;gap:var(--space-75);align-items:center;padding:var(--space-50);border-radius:16px;background:rgba(15,13,12,.55);border:1px solid rgba(241,231,216,.14);-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px)}
+.nv-qb{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-width:40px;height:40px;padding:0 10px;border-radius:12px;border:0;background:transparent;color:#F1E7D8;font:500 14px/20px var(--font);cursor:pointer;white-space:nowrap}
+.nv-qb:hover{background:rgba(241,231,216,.10)}.nv-qb:focus-visible,.nv-cx:focus-visible{outline:2px solid #F1E7D8;outline-offset:1px}
+.nv-qb[hidden]{display:none}.nv-qb .ic{width:20px;height:20px}
+.nv-qplay{background:#F1E7D8;color:#1C1815;padding:0 16px}.nv-qplay:hover{background:#fff}
+.nv-qwrap{position:relative;display:flex}
+.nv-cmenu{position:absolute;right:0;bottom:48px;display:flex;flex-direction:column;gap:2px;min-width:220px;padding:var(--space-50);border-radius:14px;background:rgba(22,19,17,.96);border:1px solid rgba(241,231,216,.16);box-shadow:0 12px 32px rgba(0,0,0,.4)}
+.nv-cmenu[hidden]{display:none}
+.nv-cm-h{font-size:12px;line-height:16px;color:rgba(241,231,216,.6);padding:6px 10px 4px}
+.nv-cmenu button{text-align:left;border:0;background:none;color:#F1E7D8;font:400 14px/20px var(--font);padding:8px 10px;border-radius:8px;cursor:pointer}.nv-cmenu button:hover{background:rgba(241,231,216,.10)}
+.nv-chot{display:none}
+.nv-cx{position:absolute;top:var(--space-100);right:var(--space-100);z-index:4;height:36px;padding:0 14px;border-radius:999px;border:1px solid rgba(241,231,216,.2);background:rgba(15,13,12,.7);color:#F1E7D8;font:500 13px/20px var(--font);cursor:pointer}
+.nv-cx[hidden]{display:none}
+@media (max-width:400px){.nv-qcam span{display:none}}
+.play.nv-clean .nv-top,.play.nv-clean .nv-quick,.play.nv-clean #nvPanel{display:none!important}
+.play.nv-clean .nv-chot{display:block;position:absolute;top:0;right:0;width:64px;height:64px;z-index:4;background:none;border:0;opacity:0;cursor:default}
+.play.nv-clean-neck #nvStripWrap{display:none!important}
 .nv-strip{flex:none;height:132px;position:relative;background:#1C1815;border-top:1px solid rgba(244,232,214,.10);touch-action:none}
 .nv-bar{flex:none;display:flex;flex-wrap:wrap;align-items:center;gap:var(--space-75) var(--space-100);padding:var(--space-75) var(--space-100);background:var(--surface);border-top:1px solid var(--line);position:relative}
 .nv-grp{display:contents}
@@ -752,7 +769,7 @@ body.on-launch .topbar,body.on-launch .skip{display:none}
 <symbol id="i-music-notes" viewBox="0 0 256 256"><path d="M212.92,17.69a8,8,0,0,0-6.86-1.45l-128,32A8,8,0,0,0,72,56V166.08A36,36,0,1,0,88,196V110.25l112-28v51.83A36,36,0,1,0,216,164V24A8,8,0,0,0,212.92,17.69ZM52,216a20,20,0,1,1,20-20A20,20,0,0,1,52,216ZM88,93.75V62.25l112-28v31.5ZM180,184a20,20,0,1,1,20-20A20,20,0,0,1,180,184Z"/></symbol>
 <symbol id="i-pencil-simple-line" viewBox="0 0 256 256"><path d="M227.32,73.37,182.63,28.69a16,16,0,0,0-22.63,0L36.69,152A15.86,15.86,0,0,0,32,163.31V208a16,16,0,0,0,16,16H216a8,8,0,0,0,0-16H115.32l112-112A16,16,0,0,0,227.32,73.37ZM92.69,208H48V163.31l88-88L180.69,120ZM192,108.69,147.32,64l24-24L216,84.69Z"/></symbol>
 <symbol id="i-play-circle" viewBox="0 0 256 256"><path d="M128,24A104,104,0,1,0,232,128,104.11,104.11,0,0,0,128,24Zm0,192a88,88,0,1,1,88-88A88.1,88.1,0,0,1,128,216Zm48.24-94.78-64-40A8,8,0,0,0,100,88v80a8,8,0,0,0,12.24,6.78l64-40a8,8,0,0,0,0-13.56ZM116,153.57V102.43L156.91,128Z"/></symbol>
-<symbol id="i-play" viewBox="0 0 256 256"><path d="M232.4,114.49,88.32,26.35a16,16,0,0,0-16.2-.3A15.86,15.86,0,0,0,64,39.87V216.13A15.94,15.94,0,0,0,80,232a16.07,16.07,0,0,0,8.36-2.35L232.4,141.51a15.81,15.81,0,0,0,0-27ZM80,215.94V40l143.83,88Z"/></symbol>
+<symbol id="i-camera" viewBox="0 0 256 256"><path d="M208,56H180.28L166.65,35.56A8,8,0,0,0,160,32H96a8,8,0,0,0-6.65,3.56L75.71,56H48A24,24,0,0,0,24,80V192a24,24,0,0,0,24,24H208a24,24,0,0,0,24-24V80A24,24,0,0,0,208,56Zm8,136a8,8,0,0,1-8,8H48a8,8,0,0,1-8-8V80a8,8,0,0,1,8-8H80a8,8,0,0,0,6.66-3.56L100.28,48h55.43l13.63,20.44A8,8,0,0,0,176,72h32a8,8,0,0,1,8,8ZM128,88a44,44,0,1,0,44,44A44.05,44.05,0,0,0,128,88Zm0,72a28,28,0,1,1,28-28A28,28,0,0,1,128,160Z"/></symbol><symbol id="i-play" viewBox="0 0 256 256"><path d="M232.4,114.49,88.32,26.35a16,16,0,0,0-16.2-.3A15.86,15.86,0,0,0,64,39.87V216.13A15.94,15.94,0,0,0,80,232a16.07,16.07,0,0,0,8.36-2.35L232.4,141.51a15.81,15.81,0,0,0,0-27ZM80,215.94V40l143.83,88Z"/></symbol>
 <symbol id="i-plus" viewBox="0 0 256 256"><path d="M224,128a8,8,0,0,1-8,8H136v80a8,8,0,0,1-16,0V136H40a8,8,0,0,1,0-16h80V40a8,8,0,0,1,16,0v80h80A8,8,0,0,1,224,128Z"/></symbol>
 <symbol id="i-search" viewBox="0 0 256 256"><path d="M229.66,218.34l-50.07-50.06a88.11,88.11,0,1,0-11.31,11.31l50.06,50.07a8,8,0,0,0,11.32-11.32ZM40,112a72,72,0,1,1,72,72A72.08,72.08,0,0,1,40,112Z"/></symbol>
 <symbol id="i-skip-back" viewBox="0 0 256 256"><path d="M199.81,34a16,16,0,0,0-16.24.43L64,109.23V40a8,8,0,0,0-16,0V216a8,8,0,0,0,16,0V146.77l119.57,74.78A15.95,15.95,0,0,0,208,208.12V47.88A15.86,15.86,0,0,0,199.81,34ZM192,208,64.16,128,192,48.07Z"/></symbol>
@@ -1260,6 +1277,15 @@ body.on-launch .topbar,body.on-launch .skip{display:none}
       <button type="button" class="nv-tune" id="nvTune" aria-haspopup="dialog" title="Change tuning"></button>
       <button class="pbtn nv-tb" id="pExit" aria-label="Close play mode"><svg class="ic" aria-hidden="true"><use href="#i-x"/></svg></button>
     </div>
+    <div class="nv-quick" id="nvQuick">
+      <button type="button" class="nv-qb" id="nvQBack" aria-label="Back to start" hidden><svg class="ic" aria-hidden="true"><use href="#i-skip-back"/></svg></button>
+      <button type="button" class="nv-qb nv-qplay" id="nvQPlay" hidden><svg class="ic" aria-hidden="true"><use href="#i-play"/></svg><span>Play</span></button>
+      <button type="button" class="nv-qb nv-qcam" id="nvQCam" title="Change the camera"><svg class="ic" aria-hidden="true"><use href="#i-camera"/></svg><span id="nvQCamL">Across</span></button>
+      <span class="nv-qwrap"><button type="button" class="nv-qb" id="nvQClean" aria-label="Clean view for screen capture" title="Clean view for screen capture" aria-expanded="false" aria-controls="nvCleanMenu"><svg class="ic" aria-hidden="true"><use href="#i-arrows-out-simple"/></svg></button>
+        <span class="nv-cmenu" id="nvCleanMenu" role="menu" hidden><span class="nv-cm-h">Clean view for screen capture</span><button type="button" role="menuitem" data-clean="neck">Komuz only</button><button type="button" role="menuitem" data-clean="strip">Komuz and the tab strip</button></span></span>
+    </div>
+    <button type="button" class="nv-chot" id="nvCleanHot" aria-label="Show the exit button" tabindex="-1"></button>
+    <button type="button" class="nv-cx" id="nvCleanX" hidden>Exit clean view · Esc</button>
   </div>
   <div class="nv-bar nv-panel" id="nvPanel" role="dialog" aria-label="Play mode menu" hidden>
     <button class="btn ghost small" id="nvSongs" aria-haspopup="dialog" aria-expanded="false" aria-controls="nvLib"><svg class="ic" aria-hidden="true"><use href="#i-books"/></svg><span>Songs</span></button>
@@ -7133,7 +7159,7 @@ function nvSync(){if(typeof nvTuneSync==="function")nvTuneSync();
   document.querySelectorAll('[data-nvneck]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.nvneck===NV.neck)));
   document.querySelectorAll('[data-nvbg]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.nvbg===NV.bg)));
   $('nvZoom').value=Math.round(NV.zoom*100);$('nvNames').checked=NV.names;$('nvReal').checked=soundMode==='komuz'}
-function nvSetView(v){if(v===NV.view||!KNeck.VIEWS[v])return;NVC.from=nvView();NVC.to=KNeck.VIEWS[v];NVC.blend=0;NV.view=v;nvSave();nvSync();nvKick()}
+function nvSetView(v){if(v===NV.view||!KNeck.VIEWS[v])return;NVC.from=nvView();NVC.to=KNeck.VIEWS[v];NVC.blend=0;NV.view=v;nvSave();nvSync();nvKick();if(typeof nvQCamSync==='function')nvQCamSync()}
 document.querySelectorAll('[data-nvview]').forEach(b=>b.onclick=()=>nvSetView(b.dataset.nvview));
 /* the painted backdrop (KLLaunch.backdrop), painted once per size and choice */
 let nvBgC=null,nvBgKey='',nvBgT=0;
@@ -7152,7 +7178,7 @@ let nvSong=null,nvClock=KNeck.clock(100),nvAtI=-1,nvPrevK=-1,nvLoopOn=false;
 const nvAudioNow=()=>ctx?ctx.currentTime:0;
 const nvBeat=()=>nvSong?KNeck.beatAt(nvClock,nvAudioNow()):0;
 const nvRng=()=>nvRange(nvSong.tl,$('nvSec').value);
-function nvPlayUI(){icoText($('nvPlay'),nvPlaying?'pause':'play',nvPlaying?'Pause':'Play')}
+function nvPlayUI(){icoText($('nvPlay'),nvPlaying?'pause':'play',nvPlaying?'Pause':'Play');icoText($('nvQPlay'),nvPlaying?'pause':'play',nvPlaying?'Pause':'Play');$('nvQPlay').hidden=$('nvQBack').hidden=$('nvSongCtl').hidden;if(typeof nvQCamSync==='function')nvQCamSync()}
 /* build the song from the current tab; with no notes, only the instrument shows */
 /* chords: the same Melody only / Play together choice as the Play screen (chordMode), shown when the song has chords */
 function nvChordSync(){const has=!!songMel&&songMel.some(x=>x[0].length>1);$('nvChord').hidden=!has;
@@ -7196,6 +7222,27 @@ function nvSeek(beat){const r=nvRng(),now=nvAudioNow();
   nvClock=KNeck.seek(nvClock,nvSong.tl,Math.max(r.a,Math.min(r.b,beat)),now);
   if(nvPlaying){Transport.cut();nvPrevK=-1;nvTick()}nvKick()}
 $('nvPlay').onclick=()=>nvPlaying?nvPause():nvPlay();
+/* quick bar on the stage: back, play and camera stay in reach with the menu closed */
+$('nvQPlay').onclick=()=>nvPlaying?nvPause():nvPlay();
+$('nvQBack').onclick=()=>nvSeek(nvRng().a);
+const NV_CAMS=[['side','Across'],['rise','Up the neck'],['front','From the front']];
+function nvQCamSync(){const c=NV_CAMS.find(x=>x[0]===NV.view)||NV_CAMS[0];$('nvQCamL').textContent=c[1];$('nvQCam').setAttribute('aria-label','Camera: '+c[1]+'. Change the camera')}
+$('nvQCam').onclick=()=>{const i=NV_CAMS.findIndex(x=>x[0]===NV.view);nvSetView(NV_CAMS[(i+1)%NV_CAMS.length][0]);nvQCamSync()};
+/* clean view for screen capture: every control hidden; "neck" also hides the tab strip. Esc, or the top-right corner, leaves */
+let nvCleanT=0;
+function nvCleanMenu(on){$('nvCleanMenu').hidden=!on;$('nvQClean').setAttribute('aria-expanded',on)}
+$('nvQClean').onclick=e=>{e.stopPropagation();nvCleanMenu($('nvCleanMenu').hidden)};
+document.addEventListener('pointerdown',e=>{if(!$('nvCleanMenu').hidden&&!e.target.closest('.nv-qwrap'))nvCleanMenu(false)});
+function nvClean(kind){const pl=$('play');nvCleanMenu(false);if(typeof nvPanel==='function'&&!$('nvPanel').hidden)nvPanel(false);
+  pl.classList.toggle('nv-clean',!!kind);pl.classList.toggle('nv-clean-neck',kind==='neck');$('nvCleanX').hidden=true;
+  if(kind)nvCleanPeek();else{clearTimeout(nvCleanT);$('nvQClean').focus()}nvSize()}
+function nvCleanPeek(){const x=$('nvCleanX');x.hidden=false;clearTimeout(nvCleanT);nvCleanT=setTimeout(()=>{x.hidden=true},2500)}
+document.querySelectorAll('[data-clean]').forEach(b=>b.onclick=()=>nvClean(b.dataset.clean));
+$('nvCleanX').onclick=()=>nvClean(null);
+$('nvCleanHot').onclick=()=>nvCleanPeek();
+document.addEventListener('keydown',e=>{if(e.key!=='Escape'||!pOpen)return;
+  if(!$('nvCleanMenu').hidden){e.preventDefault();nvCleanMenu(false);$('nvQClean').focus();return}
+  if($('play').classList.contains('nv-clean')){e.preventDefault();e.stopImmediatePropagation();nvClean(null)}},true);
 $('nvBack').onclick=()=>nvSeek(nvRng().a);
 /* keys in Play mode: Space plays/pauses (once: a focused button does not also activate, and nothing strums);
    the komuz letter keys still play the neck (its listener skips Space and Enter while Play mode is open) */
