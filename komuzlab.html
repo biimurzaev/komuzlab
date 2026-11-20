@@ -1345,6 +1345,7 @@ body.on-launch .topbar,body.on-launch .skip{display:none}
     </div>
     <div class="nv-quick" id="nvQuick">
       <button type="button" class="nv-qb nv-qplay" id="nvQOpen"><svg class="ic" aria-hidden="true"><use href="#i-books"/></svg><span>Open a song</span></button>
+      <button type="button" class="nv-qb" id="nvQClose" aria-label="Close the song (just the komuz)" title="Close the song" hidden><svg class="ic" aria-hidden="true"><use href="#i-x"/></svg></button>
       <button type="button" class="nv-qb" id="nvQBack" aria-label="Back to start" hidden><svg class="ic" aria-hidden="true"><use href="#i-skip-back"/></svg></button>
       <button type="button" class="nv-qb nv-qplay" id="nvQPlay" hidden><svg class="ic" aria-hidden="true"><use href="#i-play"/></svg><span>Play</span></button>
       <button type="button" class="nv-qb nv-qcam" id="nvQCam" title="Change the camera"><svg class="ic" aria-hidden="true"><use href="#i-camera"/></svg><span id="nvQCamL">Across</span></button>
@@ -7248,7 +7249,7 @@ let nvSong=null,nvClock=KNeck.clock(100),nvAtI=-1,nvPrevK=-1,nvLoopOn=false;
 const nvAudioNow=()=>ctx?ctx.currentTime:0;
 const nvBeat=()=>nvSong?KNeck.beatAt(nvClock,nvAudioNow()):0;
 const nvRng=()=>nvRange(nvSong.tl,$('nvSec').value);
-function nvPlayUI(){icoText($('nvPlay'),nvPlaying?'pause':'play',nvPlaying?'Pause':'Play');icoText($('nvQPlay'),nvPlaying?'pause':'play',nvPlaying?'Pause':'Play');$('nvQPlay').hidden=$('nvQBack').hidden=$('nvSongCtl').hidden;{const o=$('nvQOpen'),has=!$('nvSongCtl').hidden;o.classList.toggle('nv-qplay',!has);o.classList.toggle('nv-qsm',has);o.setAttribute('aria-label',has?'Open another song':'Open a song');o.title=has?'Open another song':''}if(typeof nvQCamSync==='function')nvQCamSync()}
+function nvPlayUI(){icoText($('nvPlay'),nvPlaying?'pause':'play',nvPlaying?'Pause':'Play');icoText($('nvQPlay'),nvPlaying?'pause':'play',nvPlaying?'Pause':'Play');$('nvQPlay').hidden=$('nvQBack').hidden=$('nvQClose').hidden=$('nvSongCtl').hidden;{const o=$('nvQOpen'),has=!$('nvSongCtl').hidden;o.classList.toggle('nv-qplay',!has);o.classList.toggle('nv-qsm',has);o.setAttribute('aria-label',has?'Open another song':'Open a song');o.title=has?'Open another song':''}if(typeof nvQCamSync==='function')nvQCamSync()}
 /* build the song from the current tab; with no notes, only the instrument shows */
 /* chords: the same Melody only / Play together choice as the Play screen (chordMode), shown when the song has chords */
 function nvChordSync(){const has=!!songMel&&songMel.some(x=>x[0].length>1);$('nvChord').hidden=!has;
@@ -7296,6 +7297,8 @@ $('nvPlay').onclick=()=>nvPlaying?nvPause():nvPlay();
 $('nvQPlay').onclick=()=>nvPlaying?nvPause():nvPlay();
 $('nvQBack').onclick=()=>nvSeek(nvRng().a);
 $('nvQOpen').onclick=()=>nvLib(true);
+/* Close the song: back to the bare komuz (no finger marks, no strip); the Tab screen goes back to Choose a song too */
+$('nvQClose').onclick=()=>{nvStop();$('tabInput').value='';songMel=null;songScore=null;songTs=null;songPickup=0;$('songTitle').value='';playOwn=false;refreshView();nvLoad();$('nvQOpen').focus()};
 const NV_CAMS=[['side','Across'],['rise','Up the neck'],['front','From the front']];
 function nvQCamSync(){const c=NV_CAMS.find(x=>x[0]===NV.view)||NV_CAMS[0];$('nvQCamL').textContent=c[1];$('nvQCam').setAttribute('aria-label','Camera: '+c[1]+'. Change the camera')}
 $('nvQCam').onclick=()=>{const i=NV_CAMS.findIndex(x=>x[0]===NV.view);nvSetView(NV_CAMS[(i+1)%NV_CAMS.length][0]);nvQCamSync()};
