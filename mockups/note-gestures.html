@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Note gestures demo</title>
+<style>
+:root{--paper:#F4EDE3;--surface:#FBF7F1;--ink:#2A211C;--muted:#756559;--line:#E3D8CB;--accent:#8A3B2E}
+*{box-sizing:border-box;margin:0}
+body{background:var(--paper);color:var(--ink);font:16px/24px system-ui,-apple-system,"Segoe UI",sans-serif;padding:24px 16px}
+main{max-width:720px;margin:0 auto;display:flex;flex-direction:column;gap:16px}
+h1{font-size:24px;line-height:32px;font-weight:500}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:20px;padding:20px}
+.card h2{font-size:17px;font-weight:500;margin-bottom:4px}
+.card p{font-size:14px;line-height:20px;color:var(--muted)}
+svg{display:block;width:100%;height:auto;margin-top:12px;touch-action:none;user-select:none;-webkit-user-select:none}
+.note{cursor:pointer}
+.note.lift{filter:drop-shadow(0 6px 6px rgba(42,33,28,.35))}
+.slot{fill:var(--accent);opacity:0}
+.slot.on{opacity:.18}
+.log{font:13px/18px ui-monospace,monospace;color:var(--muted);margin-top:8px;min-height:18px}
+#ring{position:fixed;width:36px;height:36px;margin:-18px 0 0 -18px;border-radius:50%;pointer-events:none;background:conic-gradient(var(--accent) var(--p,0%),transparent 0);-webkit-mask:radial-gradient(circle,transparent 12px,#000 13px);mask:radial-gradient(circle,transparent 12px,#000 13px)}
+@property --p{syntax:"<percentage>";inherits:false;initial-value:0%}
+@keyframes fill{to{--p:100%}}
+button{font:inherit;border:1px solid var(--line);background:var(--surface);border-radius:10px;padding:6px 12px;color:var(--ink);cursor:pointer}
+</style></head><body><main>
+<h1>Two gestures to try</h1>
+<div class="card">
+  <h2>5 · Double-tap a note: note ↔ rest</h2>
+  <p>Double-tap (or double-click) any note. It turns into a rest of the same length. Double-tap the rest to bring the note back.</p>
+  <svg id="s5" viewBox="0 0 640 140"></svg>
+  <div class="log" id="l5"></div>
+</div>
+<div class="card">
+  <h2>6 · Hold, then slide sideways: move the note</h2>
+  <p>Press and hold a note until it lifts, then slide left or right. The highlighted gap shows where it will land. Let go to drop it.</p>
+  <svg id="s6" viewBox="0 0 640 140"></svg>
+  <div class="log" id="l6"></div>
+</div>
+<button id="reset">Reset both</button>
+</main>
+<div id="ring" hidden></div>
+<script>
+const START=[[0,'q'],[2,'q'],[4,'q'],[7,'q'],[5,'h'],[4,'q'],[2,'q']]; // steps above Do4, length
+const NAMES=['Do','Re','Mi','Fa','Sol','La','Si','Do'];
+const NS='http://www.w3.org/2000/svg',X0=70,DX=78,TOP=40,GAP=12;
+const el=(t,a,p)=>{const e=document.createElementNS(NS,t);for(const k in a)e.setAttribute(k,a[k]);if(p)p.appendChild(e);return e};
+const yOf=st=>TOP+4*GAP+GAP-st*GAP/2; // Do4 = one ledger line below
+function staff(svg){svg.innerHTML='';for(let i=0;i<5;i++)el('line',{x1:20,x2:620,y1:TOP+i*GAP,y2:TOP+i*GAP,stroke:'#2A211C','stroke-width':1},svg);
+  el('text',{x:24,y:TOP+4*GAP+6,'font-size':58,fill:'#2A211C'},svg).textContent='𝄞'}
+function drawNote(g,n,x){const y=yOf(n.st);
+  if(n.rest){const t=el('text',{x:x-7,y:TOP+3*GAP+4,'font-size':n.len==='h'?16:34,fill:'#2A211C'},g);t.textContent=n.len==='h'?'▬':'𝄽';
+    el('rect',{x:x-16,y:TOP-6,width:32,height:4*GAP+24,fill:'transparent'},g);return}
+  if(n.st<=0)el('line',{x1:x-13,x2:x+13,y1:yOf(0),y2:yOf(0),stroke:'#2A211C'},g);
+  el('ellipse',{cx:x,cy:y,rx:8,ry:6,transform:`rotate(-20 ${x} ${y})`,fill:n.len==='h'?'#FBF7F1':'#2A211C',stroke:'#2A211C','stroke-width':2},g);
+  el('line',{x1:x+7,x2:x+7,y1:y,y2:y-36,stroke:'#2A211C','stroke-width':1.5},g);
+  el('rect',{x:x-16,y:y-40,width:32,height:52,fill:'transparent'},g)}
+function play(st){try{const c=play.c||(play.c=new AudioContext()),o=c.createOscillator(),g=c.createGain();o.type='triangle';o.frequency.value=261.63*Math.pow(2,[0,2,4,5,7,9,11,12,14][st]/12);
+  g.gain.setValueAtTime(.2,c.currentTime);g.gain.exponentialRampToValueAtTime(.001,c.currentTime+.5);o.connect(g);g.connect(c.destination);o.start();o.stop(c.currentTime+.5)}catch(e){}}
+/* 5: double-tap toggles */
+let n5=START.map(([st,len])=>({st,len,rest:false}));
+function draw5(){const svg=document.getElementById('s5');staff(svg);n5.forEach((n,i)=>{const g=el('g',{class:'note'},svg);drawNote(g,n,X0+50+i*DX);
+  g.addEventListener('pointerup',e=>{const t=performance.now(),last=tap5[i]||-1e9;tap5[i]=t;if(t-last<350){tap5[i]=-1e9;n.rest=!n.rest;if(!n.rest)play(n.st);document.getElementById('l5').textContent=(n.rest?'Note '+(i+1)+' → rest':'Rest '+(i+1)+' → '+NAMES[n.st]);draw5()}else{if(!n.rest)play(n.st)}})})}
+const tap5={};
+/* 6: hold, then slide sideways */
+let n6=START.map(([st,len])=>({st,len,rest:false}));
+function draw6(drag){const svg=document.getElementById('s6');staff(svg);
+  const order=n6.map((n,i)=>i);
+  if(drag&&drag.to!=null){const sl=el('rect',{class:'slot on',x:X0+50+(drag.to-.5)*DX-2,y:TOP-14,width:4,height:4*GAP+28,rx:2},svg)}
+  n6.forEach((n,i)=>{const g=el('g',{class:'note'+(drag&&drag.i===i?' lift':'')},svg);let x=X0+50+i*DX;if(drag&&drag.i===i)x=drag.x;drawNote(g,n,x);
+    g.addEventListener('pointerdown',e=>start6(e,i))})}
+let d6=null;
+function svgX(svg,cx){const r=svg.getBoundingClientRect();return (cx-r.left)*640/r.width}
+function start6(e,i){const svg=document.getElementById('s6');try{svg.setPointerCapture(e.pointerId)}catch(_){}
+  const mouse=e.pointerType==='mouse';d6={i,x0:e.clientX,y0:e.clientY,held:false,x:X0+50+i*DX,to:null,id:e.pointerId,tol:mouse?18:8};ring(e,mouse?300:420);
+  d6.t=setTimeout(()=>{if(!d6)return;d6.held=true;ringOff();play(n6[i].st);try{navigator.vibrate&&navigator.vibrate(15)}catch(_){}document.getElementById('l6').textContent='Lifted '+NAMES[n6[i].st]+': slide sideways';draw6(d6)},mouse?300:420)}
+function ring(e,ms){const r=document.getElementById('ring');r.style.left=e.clientX+'px';r.style.top=e.clientY+'px';r.style.animation='none';void r.offsetWidth;r.style.animation='fill '+ms+'ms linear forwards';r.hidden=false}
+function ringOff(){document.getElementById('ring').hidden=true}
+const s6=document.getElementById('s6');
+s6.addEventListener('pointermove',e=>{if(!d6)return;if(!d6.held){if(Math.hypot(e.clientX-d6.x0,e.clientY-d6.y0)>d6.tol){clearTimeout(d6.t);d6=null;ringOff()}return}
+  d6.x=svgX(s6,e.clientX);const slot=Math.max(0,Math.min(n6.length,Math.round((d6.x-(X0+50))/DX+.5)));d6.to=slot;draw6(d6)});
+s6.addEventListener('pointerup',()=>{ringOff();if(!d6)return;clearTimeout(d6.t);const d=d6;d6=null;
+  if(d.held&&d.to!=null){const [n]=n6.splice(d.i,1);let to=d.to;if(to>d.i)to--;n6.splice(to,0,n);document.getElementById('l6').textContent=to===d.i?'Put back where it was':'Moved '+NAMES[n.st]+' from place '+(d.i+1)+' to '+(to+1);play(n.st)}draw6()});
+document.getElementById('reset').onclick=()=>{n5=START.map(([st,len])=>({st,len,rest:false}));n6=START.map(([st,len])=>({st,len,rest:false}));draw5();draw6();l5.textContent=l6.textContent=''};
+draw5();draw6();
+</script></body></html>
