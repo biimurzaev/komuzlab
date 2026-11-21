@@ -173,6 +173,16 @@ kbd{font-family:var(--mono);border:1px solid var(--line-strong);border-radius:va
   .tb-disc{display:grid;place-items:center;width:56px;height:56px;margin-top:-26px;border-radius:50%;background:var(--accent);color:var(--on-accent,#FBF7F1);
     box-shadow:0 0 0 4px var(--surface),0 6px 16px rgba(42,33,28,.25)}
   .tb-disc .ic{width:24px;height:24px}
+  /* on Tab and Write the open page takes the centre as its play / pause button; Play mode moves to its place */
+  .tabbar>[hidden]{display:none!important}
+  .tabbar>a[data-route="songs"]{order:1}.tabbar>a[data-route="play"]{order:2}.tabbar>a[data-route="play-mode"],#tbPlay{order:3}
+  .tabbar>a[data-route="write"]{order:4}#tbMore{order:5}
+  .tabbar[data-mode="play"]>a[data-route="play"],.tabbar[data-mode="write"]>a[data-route="write"]{display:none}
+  .tabbar[data-mode="play"]>a[data-route="play-mode"]{order:2}.tabbar[data-mode="write"]>a[data-route="play-mode"]{order:4}
+  .tabbar[data-mode]>a.tb-main{color:var(--muted)}
+  .tabbar[data-mode]>a.tb-main .tb-disc{width:auto;height:auto;margin:0;background:none;color:inherit;box-shadow:none}
+  .tabbar[data-mode]>a.tb-main .tb-disc .ic{width:22px;height:22px}
+  .tabbar .tb-play{color:var(--accent)}
   body{padding-bottom:calc(76px + env(safe-area-inset-bottom,0px))}
 }
 .knav-list a[aria-current="page"]{background:var(--accent);color:var(--on-accent)}
@@ -867,6 +877,7 @@ body.on-launch .topbar,body.on-launch .skip{display:none}
   <a href="#/songs" data-route="songs"><svg class="ic" aria-hidden="true"><use href="#i-books"/></svg><span>Songs</span></a>
   <a href="#/play" data-route="play"><svg class="ic" aria-hidden="true"><use href="#i-music-notes"/></svg><span>Tab</span></a>
   <a href="#/play-mode" class="tb-main" data-route="play-mode" aria-label="Play mode"><span class="tb-disc"><svg class="ic" aria-hidden="true"><use href="#i-play"/></svg></span><span>Play mode</span></a>
+  <button type="button" class="tb-main tb-play" id="tbPlay" aria-label="Play" hidden><span class="tb-disc"><svg class="ic" aria-hidden="true"><use href="#i-play"/></svg></span><span id="tbPlayL">Tab</span></button>
   <a href="#/write" data-route="write"><svg class="ic" aria-hidden="true"><use href="#i-pencil-simple-line"/></svg><span>Write</span></a>
   <button type="button" id="tbMore" aria-haspopup="true" aria-controls="navMenu"><svg class="ic" aria-hidden="true"><use href="#i-list"/></svg><span>More</span></button>
 </nav>
@@ -9723,6 +9734,25 @@ function wrPlay(){
   Transport.timer(()=>{if(wr.playing===p&&Transport.is('write'))Transport.end()},Math.max(0,p0+(end.t+end.dur)*1000-performance.now()));
 }
 const wrPlayToggle=()=>{if(wr.playing)wrPlayStop();else wrPlay()};
+/* the centre of the bottom bar on Tab and Write: play / pause what the page shows. Pause keeps the place: Write puts
+   the cursor on the note that was sounding, Tab (the whole song) goes on from the note it stopped at */
+var tbResume=null;
+function tbMode(r){const bar=$('tabBar'),b=$('tbPlay');if(!bar||!b)return;
+  const m=r==='play'||r==='write'?r:'';if(m)bar.dataset.mode=m;else delete bar.dataset.mode;
+  b.hidden=!m;$('tbPlayL').textContent=r==='write'?'Write':'Tab';if(r!=='play')tbResume=null;tbSync()}
+function tbSync(){const bar=$('tabBar'),b=$('tbPlay');if(!bar||!b||b.hidden)return;
+  let on=false;try{on=bar.dataset.mode==='write'?!!wr.playing:!!player.on}catch(e){}
+  b.querySelector('use').setAttribute('href',on?'#i-pause':'#i-play');b.setAttribute('aria-label',(on?'Pause ':'Play ')+(bar.dataset.mode==='write'?'the sheet':'the tab'))}
+$('tbPlay').onclick=()=>{const m=$('tabBar').dataset.mode;
+  if(m==='write'){const p=wr.playing;
+    if(p){wrPlayStop();if(p.cur){wr.cur={bar:p.cur.bar,ev:p.cur.ev};renderWrite()}}else wrPlay()}
+  else if(m==='play'){
+    if(player.on){const n=$('staff').querySelector('.nt.now');tbResume=player.mode==='whole'&&n?Number(n.dataset.i):null;stopPlay();renderTabs()}
+    else if(tbResume!=null&&player.mode==='whole'&&tbResume<staffNotes.length){const i=tbResume;tbResume=null;playRange(i,staffNotes.length-1,null,tabsEnd)}
+    else{tbResume=null;startPlay()}}
+  tbSync()};
+{const mo=new MutationObserver(()=>tbSync());['playTab','wrPlay'].forEach(id=>{const el=$(id);if(el)mo.observe(el,{attributes:true,childList:true,subtree:true,characterData:true})})}
+tbMode(curScreen);
 $('wrPlay').onclick=wrPlayToggle;
 window.__wr={get state(){return wr},play:wrPlay,stop:wrPlayStop,schedule:wrSchedule,renderWrite,wrPush,loadVexFlow,hitTest,pointFor:wrPointFor,undo:wrUndo,redo:wrRedo,
   setZoom:wrSetZoom,select:wrSelect,step:wrStep,openPick:wrOpenPick,openSyms:wrOpenSyms,barSet:wrBarSet,setTempo:wrSetTempo,
@@ -9808,6 +9838,7 @@ function showScreen(r,mode,init){
     put('songCtx','ctx');put('neckPanel','neck');
     document.querySelectorAll('[data-slot]').forEach(s=>{s.hidden=!s.children.length});neckApply();
     document.querySelectorAll('#tabBar a[data-route]').forEach(a=>{if(a.dataset.route===r)a.setAttribute('aria-current','page');else a.removeAttribute('aria-current')});
+    tbMode(r);
     document.querySelectorAll('#navMenu a[data-route]').forEach(a=>{if(a.dataset.route===r)a.setAttribute('aria-current','page');else a.removeAttribute('aria-current')});
     navMenu(false,false);lockScroll();
     // tell keyboard and screen reader users the page changed: focus the new screen's heading (not on the first load)
