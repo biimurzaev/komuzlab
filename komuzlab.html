@@ -7101,7 +7101,7 @@ const nvSmooth=t=>t*t*(3-2*t);
 const nvView=()=>KNeck.blendView(NVC.from,NVC.to,nvSmooth(NVC.blend));
 const nvFocusTo=()=>{if(!nvNow)return 22;const b=KNeck.band(nvNow.win);return (b.a+b.b)/2}; // the camera looks at the window in use
 let nvPan=0,nvMag=1; // nvMag: pinch magnification (a longer lens), 0.6 to 4 // two-finger glide along the neck, in world units (0 = where the song or the default puts the camera)
-const nvPortrait=()=>nvH>nvW*1.1;
+const nvPortrait=()=>nvH>nvW*1.1&&NV.view==='front';
 function nvCamAt(tm){const port=nvPortrait();
   const c=KNeck.camFor({view:nvView(),zoom:NV.zoom,focusX:NVC.focus,W:port?nvH:nvW,H:port?nvW:nvH,t:tm/1000,amp:NVC.amp});
   c.tx+=nvPan;c.f*=nvMag;
@@ -7315,9 +7315,10 @@ if(window.ResizeObserver){const ro=new ResizeObserver(()=>nvSize());ro.observe($
     pluck(tuning[h.s]+h.off,0,h.s);nvFlash(h.s,h.off)});
   cv.addEventListener('pointermove',ev=>{if(!ptrs.has(ev.pointerId))return;ptrs.set(ev.pointerId,{x:ev.clientX,y:ev.clientY});
     if(!G||ptrs.size<2)return;const m=two();
-    if(!G.moved){if(Math.abs(m.d-G.d0)<12&&Math.hypot(m.x-G.x0,m.y-G.y0)<12)return;G.moved=true;G.lx=m.x;G.ly=m.y;G.d0=m.d;G.z0=nvMag}
+    if(!G.moved){const zd=Math.abs(m.d-G.d0),pd=Math.hypot(m.x-G.x0,m.y-G.y0);if(zd<12&&pd<12)return;
+      G.moved=true;G.mode=zd>pd?'zoom':'glide';G.lx=m.x;G.ly=m.y;G.d0=m.d;G.z0=nvMag}
     // pinch: zoom in or out (a finger-spread of 80% of the short side covers the whole range)
-    nvMag=Math.max(.6,Math.min(4,G.z0*m.d/G.d0)); // pinch: closer or farther
+    if(G.mode==='zoom'){nvMag=Math.max(.6,Math.min(4,G.z0*m.d/G.d0));nvKick();return} // pinch: closer or farther, nothing else
     // glide: the neck follows the fingers along its length
     const c=nvCamera||nvCamAt(performance.now()),a=KNeck.project(c,c.tx,0,0),b=KNeck.project(c,c.tx+1,0,0),dx=b.x-a.x,dy=b.y-a.y,L2=dx*dx+dy*dy;
     if(L2>1e-6){nvPan-=((m.x-G.lx)*dx+(m.y-G.ly)*dy)/L2;nvPan=Math.max(-50,Math.min(70,nvPan))}
