@@ -400,6 +400,9 @@ details.edit[open] summary::before{transform:rotate(45deg)}
 .wr-seln{color:var(--accent);margin-right:var(--space-75)}
 .wr-selgap{width:var(--space-75)}
 .wr-drag{position:fixed;z-index:38;pointer-events:none;background:var(--accent-soft);border:1px solid var(--accent);border-radius:var(--radius-md);opacity:.55}
+.wr-loupe{position:fixed;z-index:41;width:112px;height:112px;border-radius:50%;overflow:hidden;pointer-events:none;border:1px solid var(--line);box-shadow:0 6px 20px rgba(0,0,0,.22)}
+.wr-loupe>div{position:absolute;left:0;top:0;transform-origin:0 0}
+.wr-loupe .wr-ghost{position:absolute}
 .wr-ghost{position:fixed;z-index:39;pointer-events:none;border-radius:50%;background:var(--accent);opacity:.45;transform:rotate(-20deg)}
 #wrRetry{align-self:flex-start}
 .wr-head{display:inline-flex;align-items:center;gap:var(--space-50);margin:var(--space-25) 0 0;padding:var(--space-50) 0;background:none;border:0;color:var(--muted);text-align:left;text-decoration:underline dashed var(--line-strong);text-underline-offset:4px;cursor:pointer;transition:color var(--t-color) var(--ease)}
@@ -8974,8 +8977,40 @@ function wrHoldToAdd(g0){
     g0.mode='place';g0.y0=g0.ly!=null?g0.ly:g0.y0;g0.dia0=dia;
     g0.h={bar:c.bar,ev:c.ev,dia,line:c.line};g0.gx=p.r.left+c.x+L.lineGap*.9;
     wrShowBubble(wrHitName(g0.h)+' · slide for pitch',g0.gx,wrShowGhost(g0.h,g0.gx)-6);
+    wrLoupeTick(g0.x0,g0.y0);
     try{navigator.vibrate&&navigator.vibrate(15)}catch(_){}
   },500);
+}
+/* the magnifier: a copy of the staff (and the coming note) at 2x around the point being edited, held above the finger */
+const WR_LOUPE=112,WR_LOUPE_Z=2;
+function wrLoupeOff(){const l=$('wrLoupe');if(l)l.hidden=true}
+function wrLoupe(fx,fy,tx,ty){
+  const svg=$('wrStaff').querySelector('svg');if(!svg)return;
+  let l=$('wrLoupe');
+  if(!l){l=document.createElement('div');l.id='wrLoupe';l.className='wr-loupe';l.hidden=true;document.body.appendChild(l);
+    let el=$('wrStaff'),bg='';while(el&&(!bg||bg==='transparent'||/rgba\(0, 0, 0, 0\)/.test(bg))){bg=getComputedStyle(el).backgroundColor;el=el.parentElement}
+    l.style.background=bg||'#fff'}
+  const r=svg.getBoundingClientRect(),inner=document.createElement('div'),c=svg.cloneNode(true);
+  c.setAttribute('width',r.width);c.setAttribute('height',r.height);c.style.transform='';c.style.width=r.width+'px';c.style.height=r.height+'px';
+  inner.style.width=r.width+'px';inner.style.height=r.height+'px';inner.appendChild(c);
+  const gh=$('wrGhost');if(gh&&!gh.hidden){const gr=gh.getBoundingClientRect(),k=gh.cloneNode(false);k.removeAttribute('id');k.hidden=false;
+    k.style.left=(parseFloat(gh.style.left)-r.left)+'px';k.style.top=(parseFloat(gh.style.top)-r.top)+'px';inner.appendChild(k)}
+  const S=WR_LOUPE,Z=WR_LOUPE_Z;
+  inner.style.transform='translate('+(S/2-(tx-r.left)*Z)+'px,'+(S/2-(ty-r.top)*Z)+'px) scale('+Z+')';
+  l.replaceChildren(inner);
+  const W=document.documentElement.clientWidth||400;
+  let top=fy-72-S;if(top<4)top=4;
+  l.style.left=Math.max(4,Math.min(W-S-4,fx-S/2))+'px';l.style.top=top+'px';l.hidden=false;
+}
+/* what the magnifier looks at: the coming note, the note being dragged, or (moving notes) the finger */
+function wrLoupeTick(fx,fy){
+  const g=wrG;if(!g||!g.touch||!['place','edit','lift','move'].includes(g.mode)||g.del){wrLoupeOff();return}
+  let tx=fx,ty=fy;
+  if(g.mode==='place'){const gh=$('wrGhost');if(gh&&!gh.hidden){const b=gh.getBoundingClientRect();tx=b.left+b.width/2;ty=b.top+b.height/2}}
+  else if(g.mode==='edit'){let best=null,bd=1e9;
+    $('wrStaff').querySelectorAll('.vf-notehead').forEach(n=>{const b=n.getBoundingClientRect(),cx=b.left+b.width/2,cy=b.top+b.height/2,d=Math.abs(cx-g.x0)*4+Math.abs(cy-fy)*.05;if(d<bd){bd=d;best=[cx,cy]}});
+    if(best){tx=best[0];ty=best[1]}else{tx=g.x0;ty=g.y0}}
+  wrLoupe(fx,fy,tx,ty);
 }
 function wrShowGhost(h,cx){
   const g=$('wrGhost'),L=wr.lay&&wr.lay.lines[h.line],p=wrPoint(0,0);if(!L||!p)return 0;
@@ -9114,12 +9149,12 @@ function wrShiftMove(g,e){
   renderWrite();
   try{if(typeof pluck==='function')ev.ps.forEach(q=>pluck(q.m+semis,0,null,.5))}catch(_){}
 }
-var wrPtrs=new Map(),wrG=null,wrLastTap=null; // pointers down on the staff ({x, y, t: ms of their last event}); the gesture in progress
+var wrPtrs=new Map(),wrG=null,wrLastTap=null,wrLoupeRaf=0; // pointers down on the staff ({x, y, t: ms of their last event}); the gesture in progress
 /* forget every tracked pointer and the gesture in progress: an up/cancel that never came (lost capture), leaving the
    view, the page hidden. (var: setView may call this before the line above has run) */
 function wrPtrReset(){
   if(!wrPtrs)return;
-  wrPtrs.clear();const g=wrG;wrG=null;
+  wrPtrs.clear();const g=wrG;wrG=null;try{cancelAnimationFrame(wrLoupeRaf);wrLoupeOff()}catch(_){}
   if(g&&g.mode==='shift'&&g.base){wr.score=g.base;if(view==='write')renderWrite()}
   if(g&&g.pinch&&g.svg){g.svg.style.transform='';g.svg.style.transformOrigin=''}
   wrHideHints();
@@ -9173,13 +9208,14 @@ function wrPinchEnd(){
     if(h.onEv!=null){const g0=wrG,cx=e.clientX,cy=e.clientY;wrRing(cx,cy);
       g0.hold=setTimeout(()=>{if(wrG!==g0||g0.moved)return;wrRingOff();g0.mode='lift';g0.cur0=wr.cur;
         if(!g0.inRange){const pt={bar:h.bar,ev:h.onEv};wr.range={a:pt,b:{...pt}};wr.rgap=null;wr.sel=null}
-        wrHideHints();renderWrite();wrShowBubble('Slide to move · let go for the menu',cx,cy-56);try{navigator.vibrate&&navigator.vibrate(15)}catch(_){}},500)}
+        wrHideHints();renderWrite();wrShowBubble('Slide to move · let go for the menu',cx,cy-56);if(g0.touch)wrLoupeTick(cx,cy);try{navigator.vibrate&&navigator.vibrate(15)}catch(_){}},500)}
     if(wrG.mode==='tap0')wrHoldToAdd(wrG);
     if(wrG.mode==='band0'&&staff&&!wr.range&&!wr.selMode&&!touch){const top=wrShowGhost(h,e.clientX);wrShowBubble(wrHitName(h),e.clientX,touch?e.clientY-56:top-6)}
   });
   st.addEventListener('pointermove',e=>{
     if(wrPtrs.has(e.pointerId))wrPtrs.set(e.pointerId,{x:e.clientX,y:e.clientY,t:performance.now()});
     const g=wrG;
+    if(g&&g.touch&&g.id===e.pointerId){const fx=e.clientX,fy=e.clientY;cancelAnimationFrame(wrLoupeRaf);wrLoupeRaf=requestAnimationFrame(()=>wrLoupeTick(fx,fy))}
     if(g&&g.pinch){wrPinchMove();return}
     if(g&&g.id===e.pointerId&&g.scroll){ // the finger scrolls the page (and the staff sideways when zoomed in)
       if(Math.hypot(e.clientX-g.x0,e.clientY-g.y0)>10)g.moved=true;
@@ -9251,7 +9287,7 @@ function wrPinchEnd(){
     const g=wrG;
     if(g&&g.pinch){if(wrPtrs.size<2)wrPinchEnd();if(!wrPtrs.size)wrG=null;return}
     if(!g||g.id!==e.pointerId)return;
-    clearTimeout(g.hold);wrRingOff();
+    clearTimeout(g.hold);wrRingOff();cancelAnimationFrame(wrLoupeRaf);wrLoupeOff();
     if(g.mode==='lift'){wrG=null;wrHideHints();if(!cancel&&wrRangeOk())wrHoldMenu(wr.range,e.clientX,e.clientY);return}
     if(g.mode==='move'){wrG=null;wrHideHints();
       if(!cancel&&g.onto&&wrRangeOk()){ // onto a note: the lifted note joins it as a chord (up to 3)
