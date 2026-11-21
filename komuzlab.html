@@ -7100,7 +7100,16 @@ const nvSec=()=>performance.now()/1000;
 const nvSmooth=t=>t*t*(3-2*t);
 const nvView=()=>KNeck.blendView(NVC.from,NVC.to,nvSmooth(NVC.blend));
 const nvFocusTo=()=>{if(!nvNow)return 22;const b=KNeck.band(nvNow.win);return (b.a+b.b)/2}; // the camera looks at the window in use
-function nvCamAt(tm){return KNeck.camFor({view:nvView(),zoom:NV.zoom,focusX:NVC.focus,W:nvW,H:nvH,t:tm/1000,amp:NVC.amp})}
+let nvPan=0,nvMag=1; // nvMag: pinch magnification (a longer lens), 0.6 to 4 // two-finger glide along the neck, in world units (0 = where the song or the default puts the camera)
+const nvPortrait=()=>nvH>nvW*1.1;
+function nvCamAt(tm){const port=nvPortrait();
+  const c=KNeck.camFor({view:nvView(),zoom:NV.zoom,focusX:NVC.focus,W:port?nvH:nvW,H:port?nvW:nvH,t:tm/1000,amp:NVC.amp});
+  c.tx+=nvPan;c.f*=nvMag;
+  if(port){c.W=nvW;c.H=nvH;c.roll-=Math.PI/2;const cx=c.cx;c.cx=c.cy;c.cy=1-cx; // turned a quarter: the nut at the top
+    // then straight up and down, whatever the camera's slant, and centred across the screen
+    const a=KNeck.project(c,0,.35,0),b=KNeck.project(c,30,.35,0);c.roll+=Math.atan2(b.x-a.x,b.y-a.y);
+    const m=KNeck.project(c,c.tx,.35,0);c.cx+=(nvW/2-m.x)/nvW}
+  return c}
 /* lights a pressed spot for NV_FLASH s (with its note name when Note names is on) */
 function nvFlash(s,off){if(!pOpen)return;const t=nvSec();
   nvFlashes=nvLit(nvFlashes,t).filter(f=>f.s!==s||f.off!==off).concat({s,off,t0:t});nvKick()}
@@ -7211,7 +7220,7 @@ function nvDraw(tm){
   if(cur){
     // the next two notes: an arc and a ring to each, the farther one 50% more transparent; drawn farthest first
     [1,0].forEach(j=>{const n=nxt[j];if(!n)return;const a=j?.5:1,p=at(j?nxt[0]:cur),q=at(n),d=Math.hypot(p.x-q.x,p.y-q.y);
-      if(d>4){const mx=(p.x+q.x)/2,my=Math.min(p.y,q.y)-30-d*.25;
+      if(d>4){const up=nvPortrait(),mx=up?Math.min(p.x,q.x)-30-d*.25:(p.x+q.x)/2,my=up?(p.y+q.y)/2:Math.min(p.y,q.y)-30-d*.25;
         g.save();g.setLineDash([4,5]);g.lineDashOffset=rm?0:-t*20;g.beginPath();g.moveTo(p.x,p.y-8);g.quadraticCurveTo(mx,my,q.x,q.y-8);g.strokeStyle=`rgba(241,231,216,${.55*a})`;g.lineWidth=1.5;g.stroke();g.restore()}
       g.beginPath();g.arc(q.x,q.y,Math.max(6,q.k*1.2),0,7);g.strokeStyle=`rgba(232,135,95,${.8*a})`;g.lineWidth=2;g.stroke()});
     // chord tones played with it: their own glow and a smaller finger number
@@ -7297,9 +7306,24 @@ function nvSize(){if(!pOpen)return;nvDPR=Math.min(2,window.devicePixelRatio||1);
 if(window.ResizeObserver){const ro=new ResizeObserver(()=>nvSize());ro.observe($('nvStage'));ro.observe($('nvStripWrap'))}else addEventListener('resize',nvSize);
 /* pressing: each pointer is turned into a string and a semitone on the fingerboard; several at once */
 (function(){const cv=$('nvNeck');
+  const ptrs=new Map();let G=null;
+  const two=()=>{const [a,b]=[...ptrs.values()];return {d:Math.hypot(a.x-b.x,a.y-b.y)||1,x:(a.x+b.x)/2,y:(a.y+b.y)/2}};
   cv.addEventListener('pointerdown',ev=>{if(!pOpen)return;ev.preventDefault();
+    ptrs.set(ev.pointerId,{x:ev.clientX,y:ev.clientY});try{cv.setPointerCapture(ev.pointerId)}catch(_){}
+    if(ptrs.size===2){const m=two();G={d0:m.d,z0:nvMag,x0:m.x,y0:m.y,lx:m.x,ly:m.y,moved:false}}
     const r=cv.getBoundingClientRect(),h=KNeck.hitNote(nvCamera||nvCamAt(performance.now()),ev.clientX-r.left,ev.clientY-r.top);if(!nvReach(h))return;
     pluck(tuning[h.s]+h.off,0,h.s);nvFlash(h.s,h.off)});
+  cv.addEventListener('pointermove',ev=>{if(!ptrs.has(ev.pointerId))return;ptrs.set(ev.pointerId,{x:ev.clientX,y:ev.clientY});
+    if(!G||ptrs.size<2)return;const m=two();
+    if(!G.moved){if(Math.abs(m.d-G.d0)<12&&Math.hypot(m.x-G.x0,m.y-G.y0)<12)return;G.moved=true;G.lx=m.x;G.ly=m.y;G.d0=m.d;G.z0=nvMag}
+    // pinch: zoom in or out (a finger-spread of 80% of the short side covers the whole range)
+    nvMag=Math.max(.6,Math.min(4,G.z0*m.d/G.d0)); // pinch: closer or farther
+    // glide: the neck follows the fingers along its length
+    const c=nvCamera||nvCamAt(performance.now()),a=KNeck.project(c,c.tx,0,0),b=KNeck.project(c,c.tx+1,0,0),dx=b.x-a.x,dy=b.y-a.y,L2=dx*dx+dy*dy;
+    if(L2>1e-6){nvPan-=((m.x-G.lx)*dx+(m.y-G.ly)*dy)/L2;nvPan=Math.max(-50,Math.min(70,nvPan))}
+    G.lx=m.x;G.ly=m.y;nvKick()});
+  const up=ev=>{ptrs.delete(ev.pointerId);if(ptrs.size<2)G=null};
+  cv.addEventListener('pointerup',up);cv.addEventListener('pointercancel',up);
   cv.addEventListener('contextmenu',e=>e.preventDefault());
 })();
 function nvSync(){if(typeof nvTuneSync==="function")nvTuneSync();
@@ -7308,7 +7332,7 @@ function nvSync(){if(typeof nvTuneSync==="function")nvTuneSync();
   document.querySelectorAll('[data-nvneck]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.nvneck===NV.neck)));
   document.querySelectorAll('[data-nvbg]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.nvbg===NV.bg)));
   $('nvZoom').value=Math.round(NV.zoom*100);$('nvNames').checked=NV.names;$('nvReal').checked=soundMode==='komuz'}
-function nvSetView(v){if(v===NV.view||!KNeck.VIEWS[v])return;NVC.from=nvView();NVC.to=KNeck.VIEWS[v];NVC.blend=0;NV.view=v;nvSave();nvSync();nvKick();if(typeof nvQCamSync==='function')nvQCamSync()}
+function nvSetView(v){if(v===NV.view||!KNeck.VIEWS[v])return;nvPan=0;nvMag=1;NVC.from=nvView();NVC.to=KNeck.VIEWS[v];NVC.blend=0;NV.view=v;nvSave();nvSync();nvKick();if(typeof nvQCamSync==='function')nvQCamSync()}
 document.querySelectorAll('[data-nvview]').forEach(b=>b.onclick=()=>nvSetView(b.dataset.nvview));
 /* the painted backdrop (KLLaunch.backdrop), painted once per size and choice */
 let nvBgC=null,nvBgKey='',nvBgT=0;
@@ -7334,7 +7358,7 @@ function nvChordSync(){const has=!!songMel&&songMel.some(x=>x[0].length>1);$('nv
   $('nvChord').querySelectorAll('[data-nvch]').forEach(b=>b.setAttribute('aria-pressed',String((chordMode==='together')===(b.dataset.nvch==='together'))))}
 function nvSetChord(v){if((chordMode==='together')===(v==='together'))return;ensureMel();chordMode=v;renderTabs();saveDraft();nvLoad()}
 document.querySelectorAll('[data-nvch]').forEach(b=>b.onclick=()=>nvSetChord(b.dataset.nvch));
-function nvLoad(){nvStop();nvChordSync();
+function nvLoad(){nvStop();nvPan=0;nvChordSync();
   const tl=staffNotes.some(n=>!n.miss)?KNeck.timeline(staffNotes,{swing:player.swing?swT:null}):null;
   nvSong=tl?{title:songTitle(),tl,tuning:{...tuning},kOf:new Map(tl.ev.map((e,k)=>[e.i,k])),bars:nvBars(tl.len,songTs,songPickup,player.swing?swT:null)}:null;
   $('nvTempo').value=Number($('tempo').value)||100;$('nvTempoV').textContent=$('nvTempo').value;
