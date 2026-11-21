@@ -27,7 +27,9 @@ function ambient(t,amp){amp=amp||0;
 function camFor(o){const v=o.view,z=o.zoom,W=o.W,H=o.H,a=ambient(o.t||0,o.amp||0);
   return {tx:(1-z)*v.whole+z*o.focusX,dist:(v.far-z*(v.far-v.near))*(1+a.dist),yaw:v.yaw+a.yaw,pitch:v.pitch+a.pitch,roll:v.roll+a.roll,
     f:Math.max(Math.min(W,1.6*H),.95*H)*v.lens,cx:v.cx,cy:v.cy,W,H}}
-function basis(c){const cp=Math.cos(c.pitch),sp=Math.sin(c.pitch),cy=Math.cos(c.yaw),sy=Math.sin(c.yaw);
+let basisC=null,basisTx=0,basisB=null; // hundreds of points per frame share one camera
+function basis(c){if(c===basisC&&c.tx===basisTx)return basisB;basisC=c;basisTx=c.tx;return basisB=basisOf(c)}
+function basisOf(c){const cp=Math.cos(c.pitch),sp=Math.sin(c.pitch),cy=Math.cos(c.yaw),sy=Math.sin(c.yaw);
   const C=[c.tx+c.dist*cp*sy,c.dist*sp,c.dist*cp*cy],F=[-cp*sy,-sp,-cp*cy];
   let R=[-F[2],0,F[0]];const rl=Math.hypot(R[0],R[2]);R=[R[0]/rl,0,R[2]/rl];
   const U=[R[1]*F[2]-R[2]*F[1],R[2]*F[0]-R[0]*F[2],R[0]*F[1]-R[1]*F[0]];
