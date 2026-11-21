@@ -150,6 +150,58 @@ kbd{font-family:var(--mono);border:1px solid var(--line-strong);border-radius:va
 .skip{position:fixed;left:var(--space-200);top:0;z-index:70;background:var(--ink);color:var(--surface);padding:var(--space-75) var(--space-200);border-radius:var(--radius-lg);text-decoration:none;transform:translateY(-64px);transition:transform var(--t-color) var(--ease)}
 .skip:focus{transform:translateY(calc(env(safe-area-inset-top,0px) + var(--space-75)));color:var(--surface)}
 .topbar{position:relative;z-index:50;height:80px}
+/* ---------- phones: no app bar (you are in the app already); the menu is a small button at the top right ---------- */
+@media (max-width:768px){
+  .topbar{height:12px}
+  header.topbar .knav{left:auto;right:10px;width:auto;margin:0;padding:0;gap:0;top:calc(env(safe-area-inset-top,0px) + 10px)}
+  header.topbar .knav::before{display:none}
+  header.topbar .knav-brand{display:none}
+  header.topbar .knav-tog{background:var(--surface);border:1px solid var(--line);box-shadow:0 4px 12px -8px rgba(42,33,28,.35)}
+  main .scr-head{padding-right:52px;min-height:44px}
+  main .scr-head.lib-head{display:none}
+  main .lib-search{position:sticky;top:0;z-index:30;margin:-4px -16px 0;padding:8px 62px 8px 16px;background:var(--paper)}
+  main .lib-search .ic{left:28px}
+}
+/* Songs: the ways to add a song live on Create now */
+.home-add,.home-felt{display:none!important}
+/* song cards: the first notes of the tab under the title */
+.lr-open{flex-wrap:wrap;row-gap:var(--space-50)}
+.lr-x{flex-basis:100%;justify-content:space-between}
+.tprev{display:block;max-width:100%;height:auto}
+/* Create: three ways in */
+.cr-tiles{display:grid;grid-template-columns:repeat(3,1fr);gap:var(--space-100)}
+.cr-tile{display:flex;flex-direction:column;align-items:center;gap:var(--space-50);padding:var(--space-150,12px) var(--space-100);border:1px solid var(--line);border-radius:var(--radius-xl);background:var(--surface);color:var(--ink);font:500 14px/20px var(--font);cursor:pointer}
+.cr-tile .ic{width:22px;height:22px;color:var(--accent)}
+.cr-tile small{font-size:12px;line-height:16px;color:var(--muted);font-weight:400;text-align:center}
+.cr-tile[aria-current="true"]{border-color:var(--accent);box-shadow:inset 0 0 0 1px var(--accent)}
+/* Tune: Tuner | Chord finder */
+.tune-seg{margin-top:var(--space-100)}
+.tune-seg button{font:500 14px/20px var(--font)}
+/* Tab: the song on the neck, open string to 14, and the way into Play mode */
+.tab-map{display:flex;flex-direction:column;gap:var(--space-100);padding:var(--space-150,12px);border-radius:var(--radius-2xl);background:#2B1F19;color:#F1E7D8}
+.tab-map svg{display:block;width:100%;height:auto;cursor:pointer}
+.tab-map .tm-go{display:flex;align-items:center;justify-content:center;gap:var(--space-75);min-height:44px;border:0;border-radius:var(--radius-lg);background:var(--accent);color:var(--on-accent,#FBF7F1);font:600 16px/24px var(--font);cursor:pointer}
+.tab-map .tm-go .ic{width:20px;height:20px}
+.tab-map .tm-sub{font-size:12px;line-height:16px;color:#A99A88;text-align:center;margin:0}
+#staffTitle{display:none}
+/* tunings that fit: what changes, at a glance */
+.tr-help{font-size:12px;line-height:16px;color:var(--muted);margin:0 0 var(--space-75)}
+.tr-row{display:flex;flex-direction:column;gap:var(--space-75);padding:var(--space-100);border:1px solid var(--line);border-radius:var(--radius-xl);background:var(--surface);margin-bottom:var(--space-75)}
+.tr-top{display:flex;align-items:center;gap:var(--space-75);flex-wrap:wrap}
+.tr-top b{font-size:17px;line-height:24px;font-weight:600}
+.tr-badge{font-size:11px;line-height:16px;font-weight:600;padding:2px 8px;border-radius:999px;background:color-mix(in srgb,var(--accent) 14%,transparent);color:var(--accent)}
+.tr-pegs{display:flex;gap:var(--space-75);align-items:center}
+.tr-pegs .lbl{margin-right:2px}
+.tr-peg{display:flex;flex-direction:column;align-items:center;min-width:44px;padding:2px 6px;border-radius:var(--radius-md);background:var(--paper)}
+.tr-peg small{font-size:11px;line-height:14px;color:var(--muted)}
+.tr-peg i{font-style:normal;font:600 13px/18px var(--mono)}
+.tr-peg i.up{color:#2E7D4F}.tr-peg i.dn{color:#B3261E}.tr-peg i.eq{color:var(--muted)}
+.tr-facts{display:flex;flex-wrap:wrap;gap:var(--space-75);align-items:center}
+.tr-fact{display:inline-flex;align-items:center;gap:6px;font-size:13px;line-height:18px;padding:2px 8px;border-radius:var(--radius-md);background:var(--paper)}
+.tr-fact.ok{color:#2E7D4F}.tr-fact.warn{color:#9A5B00}.tr-fact.bad{color:#B3261E}
+.tr-meter{display:inline-block;width:48px;height:6px;border-radius:3px;background:var(--line);overflow:hidden}
+.tr-meter b{display:block;height:100%;background:var(--ink);border-radius:3px}
+.tr-row .btn{align-self:flex-start}
 .knav{position:fixed;top:calc(env(safe-area-inset-top,0px) + var(--space-100));left:0;right:0;margin:0 auto;width:fit-content;max-width:calc(100% - var(--space-400));display:flex;align-items:center;gap:var(--space-300);padding:var(--space-75) var(--space-75) var(--space-75) var(--space-200);border-radius:var(--radius-2xl);isolation:isolate}
 .knav::before{content:"";position:absolute;inset:0;z-index:-1;border-radius:inherit;background:rgba(251,247,241,.78);-webkit-backdrop-filter:blur(16px) saturate(1.4);backdrop-filter:blur(16px) saturate(1.4);border:1px solid var(--line);box-shadow:0 8px 24px -12px rgba(42,33,28,.25)}
 .knav-brand{position:relative;z-index:2;display:flex;align-items:center;gap:var(--space-75);color:var(--ink);text-decoration:none;padding:var(--space-75) 0;white-space:nowrap}
@@ -898,7 +950,7 @@ body.on-launch .topbar,body.on-launch .skip{display:none}
   <a href="#/play" data-route="play"><svg class="ic" aria-hidden="true"><use href="#i-music-notes"/></svg><span>Tab</span></a>
   <a href="#/play-mode" class="tb-main" data-route="play-mode" aria-label="Play mode"><span class="tb-disc"><svg class="ic" aria-hidden="true"><use href="#i-komuz"/></svg></span><span>Play mode</span></a>
   <button type="button" class="tb-main tb-play" id="tbPlay" aria-label="Play" hidden><span class="tb-disc"><svg class="ic" aria-hidden="true"><use href="#i-play"/></svg></span><span id="tbPlayL">Tab</span></button>
-  <a href="#/write" data-route="write"><svg class="ic" aria-hidden="true"><use href="#i-pencil-simple-line"/></svg><span>Write</span></a>
+  <a href="#/write" data-route="write"><svg class="ic" aria-hidden="true"><use href="#i-pencil-simple-line"/></svg><span>Create</span></a>
   <a href="#/tune" data-route="tune"><svg class="ic" aria-hidden="true"><use href="#i-waveform"/></svg><span>Tune</span></a>
 </nav>
 <header class="topbar">
@@ -907,9 +959,9 @@ body.on-launch .topbar,body.on-launch .skip{display:none}
     <button type="button" class="knav-tog" id="navTog" aria-expanded="false" aria-controls="navMenu" aria-label="Open menu"><svg class="knav-ico" viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path class="l1" d="M4 8h16"/><path class="l2" d="M4 16h16"/></svg></button>
     <ul class="knav-list" id="navMenu">
       <li style="--i:0"><a href="#/songs" data-route="songs"><svg class="ic" aria-hidden="true"><use href="#i-books"/></svg>Songs</a></li>
-      <li style="--i:1"><a href="#/play" data-route="play"><svg class="ic" aria-hidden="true"><use href="#i-play"/></svg>Play</a></li>
-      <li style="--i:2"><a href="#/write" data-route="write"><svg class="ic" aria-hidden="true"><use href="#i-pencil-simple-line"/></svg>Write</a></li>
-      <li style="--i:3"><a href="#/chords" data-route="chords"><svg class="ic" aria-hidden="true"><use href="#i-music-notes"/></svg>Chords</a></li>
+      <li style="--i:1"><a href="#/play" data-route="play"><svg class="ic" aria-hidden="true"><use href="#i-play"/></svg>Tab</a></li>
+      <li style="--i:2"><a href="#/write" data-route="write"><svg class="ic" aria-hidden="true"><use href="#i-pencil-simple-line"/></svg>Create</a></li>
+      <li style="--i:3"><a href="#/chords" data-route="chords"><svg class="ic" aria-hidden="true"><use href="#i-music-notes"/></svg>Chord finder</a></li>
       <li style="--i:4"><a href="#/tune" data-route="tune"><svg class="ic" aria-hidden="true"><use href="#i-waveform"/></svg>Tune</a></li>
       <li style="--i:5"><a href="#/import" data-route="import"><svg class="ic" aria-hidden="true"><use href="#i-tray-arrow-down"/></svg>Import</a></li>
       <li style="--i:6" class="knav-intro"><a href="#/" data-route="launch"><svg class="ic" aria-hidden="true"><use href="#i-play-circle"/></svg>Show intro</a></li>
@@ -930,6 +982,11 @@ body.on-launch .topbar,body.on-launch .skip{display:none}
   </div>
   <div class="row" id="shAddBusy" hidden><span class="msg" id="shAddBusyText">Reading…</span><button class="btn ghost small" id="shAddStop">Stop</button></div>
   <p class="msg" id="shAddMsg" hidden></p>
+  <div class="lib-search"><svg class="ic" aria-hidden="true"><use href="#i-search"/></svg><input type="search" id="libQ" placeholder="Search songs" autocomplete="off" aria-label="Search songs"></div>
+  <div class="lib-tabs" role="tablist" aria-label="Library">
+    <button type="button" role="tab" id="tabMine" aria-selected="true" aria-controls="libMine">My library</button>
+    <button type="button" role="tab" id="tabShared" aria-selected="false" aria-controls="libShared" tabindex="-1">Shared library</button>
+  </div>
   <section class="home-cont" id="homeCont" aria-labelledby="homeTtl" hidden>
     <span class="lbl">Continue learning</span>
     <h2 id="homeTtl"></h2>
@@ -948,18 +1005,9 @@ body.on-launch .topbar,body.on-launch .skip{display:none}
     </div>
   </div>
   <svg class="home-felt" viewBox="0 0 240 14" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><defs><pattern id="feltHorn" width="40" height="14" patternUnits="userSpaceOnUse"><path d="M0 7h9M31 7h9M20 2l5 5-5 5-5-5z" fill="none" stroke="currentColor" stroke-width="1.2"/><path d="M15 7c-3 0-5-2-5-4s2-2.5 3-1.5-.5 2.5-1.5 1.5M25 7c3 0 5-2 5-4s-2-2.5-3-1.5.5 2.5 1.5 1.5M15 7c-3 0-5 2-5 4s2 2.5 3 1.5-.5-2.5-1.5-1.5M25 7c3 0 5 2 5 4s-2 2.5-3 1.5.5-2.5 1.5-1.5" fill="none" stroke="currentColor" stroke-width="1.1" stroke-linecap="round"/></pattern></defs><rect width="240" height="14" fill="url(#feltHorn)"/></svg>
-  <div class="lib-search"><svg class="ic" aria-hidden="true"><use href="#i-search"/></svg><input type="search" id="libQ" placeholder="Search by title, artist or source" autocomplete="off" aria-label="Search songs"></div>
-  <div class="lib-tabs" role="tablist" aria-label="Library">
-    <button type="button" role="tab" id="tabMine" aria-selected="true" aria-controls="libMine">My library</button>
-    <button type="button" role="tab" id="tabShared" aria-selected="false" aria-controls="libShared" tabindex="-1">Shared library</button>
-  </div>
   <p class="msg" id="libMsg"></p>
   <section class="lib" id="v-songs" hidden>
     <div id="libMine" role="tabpanel" aria-labelledby="tabMine">
-      <div class="lib-first" id="libFirst" hidden>
-        <div><h2>Start with these</h2><p class="sub">Easy melodies to begin with. Open one, then save it to keep it in your library.</p></div>
-        <div class="lib-list" id="firstList"></div>
-      </div>
       <div id="shelfRows"></div>
       <button type="button" class="btn ghost small lib-newshelf" id="shelfNew"><svg class="ic" aria-hidden="true"><use href="#i-plus"/></svg><span>New shelf</span></button>
       <div class="lib-all">
@@ -974,6 +1022,11 @@ body.on-launch .topbar,body.on-launch .skip{display:none}
         <div class="lib-list" id="songList"></div>
         <button type="button" class="btn ghost small" id="libMore" hidden>Show more</button>
       </div>
+      <div class="lib-first" id="libFirst" hidden>
+        <div><h2>Recommended</h2><p class="sub">Easy melodies to begin with. Open one, then save it to keep it.</p></div>
+        <div class="lib-list" id="firstList"></div>
+      </div>
+
     </div>
     <div id="libShared" role="tabpanel" aria-labelledby="tabShared" hidden>
       <p class="sub lib-soon" id="shSoon">Sign in to share — coming soon. Until then, these are the melodies that come with KomuzLab.</p>
@@ -992,14 +1045,14 @@ body.on-launch .topbar,body.on-launch .skip{display:none}
 </section>
 
 <section data-screen="play" class="wrap" aria-label="Play" hidden>
-  <div class="scr-head"><h1 class="scr-ttl">Play</h1><a class="btn ghost small" href="#/play-mode" id="openPlay">Play mode</a></div>
+  <div class="scr-head"><h1 class="scr-ttl">Tab</h1><a class="btn ghost small" href="#/play-mode" id="openPlay" hidden>Play mode</a></div>
   <section class="panel pick-empty" id="playEmpty" hidden>
     <h2>Choose a song</h2>
-    <p class="sub">Open a song from your library to read its tab, or type a tab of your own.</p>
+    <p class="sub">Open a song from your library to read its tab.</p>
     <div class="pick-acts">
       <a class="btn" href="#/songs"><svg class="ic" aria-hidden="true"><use href="#i-books"/></svg><span>Choose a song</span></a>
       <button type="button" class="btn ghost" id="playEmptyCont" hidden></button>
-      <button type="button" class="btn ghost" id="playEmptyOwn">Type my own tab</button>
+      <button type="button" class="btn ghost" id="playEmptyOwn" hidden>Type my own tab</button>
     </div>
   </section>
   <div data-slot="ctx"><div class="song-ctx" id="songCtx">
@@ -1016,13 +1069,18 @@ body.on-launch .topbar,body.on-launch .skip{display:none}
       <p class="msg" id="songMsg"></p>
     </div>
   </div></div>
+  <section class="tab-map" id="tabMap" hidden aria-label="The song on the neck">
+    <svg id="tabMapSvg" viewBox="0 0 320 66" role="img" aria-label="Where the song's notes sit on the neck, open string to 14. Opens Play mode"></svg>
+    <button type="button" class="tm-go" id="tabMapGo"><svg class="ic" aria-hidden="true"><use href="#i-play"/></svg>Play in 3D</button>
+    <p class="tm-sub">Fingers light up on a 3D komuz as the song plays</p>
+  </section>
   <!-- TABS (first, right under the song bar; the neck follows, folded on phones) -->
   <section class="panel" id="v-tabs" hidden>
-    <div id="tabRec" hidden>
+    <details class="fold fit-fold" id="tabRec" hidden><summary id="tabRecSum">Tunings that fit better</summary>
       <div class="msg" id="tabRecText"></div>
       <div class="sugg" id="tabRecOpts"></div>
       <div class="row"><button class="btn ghost small" id="tabRecNo">Keep mine</button></div>
-    </div>
+    </details>
     <div>
       <h2 id="staffTitle">Read and play</h2>
     </div>
@@ -1127,8 +1185,13 @@ body.on-launch .topbar,body.on-launch .skip{display:none}
   <div data-slot="neck" id="playNeck"></div>
 </section>
 
-<section data-screen="write" class="wrap" aria-label="Write" hidden>
-  <div class="scr-head"><h1 class="scr-ttl">Write</h1></div>
+<section data-screen="write" class="wrap" aria-label="Create" hidden>
+  <div class="scr-head"><h1 class="scr-ttl">Create</h1></div>
+  <div class="cr-tiles" role="group" aria-label="Ways to make a song">
+    <button type="button" class="cr-tile" id="crWrite" aria-current="true"><svg class="ic" aria-hidden="true"><use href="#i-pencil-simple-line"/></svg>Write<small>Tap notes onto the sheet</small></button>
+    <button type="button" class="cr-tile" id="crHum"><svg class="ic" aria-hidden="true"><use href="#i-microphone"/></svg>Hum<small>Sing it, get the notes</small></button>
+    <button type="button" class="cr-tile" id="crImport"><svg class="ic" aria-hidden="true"><use href="#i-tray-arrow-down"/></svg>Import<small>MusicXML, MIDI, PDF, photo</small></button>
+  </div>
   <div data-slot="ctx"></div>
   <!-- WRITE -->
   <section class="panel" id="v-write" hidden>
@@ -1138,7 +1201,7 @@ body.on-launch .topbar,body.on-launch .skip{display:none}
     </div>
     <div class="row">
       <input type="text" id="wrTitle" placeholder="Song name" autocomplete="off" style="flex:1;min-width:0" aria-label="Song name for the sheet">
-      <button class="btn ghost" id="wrImport" title="Open MusicXML, MIDI, a PDF or a photo of sheet music">Import</button>
+      <button class="btn ghost" id="wrImport" hidden title="Open MusicXML, MIDI, a PDF or a photo of sheet music">Import</button>
       <button class="btn" id="wrSave">Save</button>
       <input type="file" id="wrImportFile" accept="image/*,.heic,.pdf,application/pdf,.musicxml,.xml,.mxl,.mid,.midi" multiple hidden>
     </div>
@@ -1235,8 +1298,9 @@ body.on-launch .topbar,body.on-launch .skip{display:none}
   <div class="wr-drag" id="wrDragBand" hidden></div>
 </section>
 
-<section data-screen="chords" class="wrap" aria-label="Chords" hidden>
-  <div class="scr-head"><h1 class="scr-ttl">Chords</h1></div>
+<section data-screen="chords" class="wrap" aria-label="Chord finder" hidden>
+  <div class="scr-head"><h1 class="scr-ttl">Tune</h1></div>
+  <div class="seg tune-seg" role="tablist" aria-label="Tune"><button role="tab" aria-selected="false" data-go="#/tune">Tuner</button><button role="tab" aria-selected="true" data-go="#/chords">Chord finder</button></div>
   <div data-slot="ctx"></div>
   <div data-slot="neck"></div>
   <!-- CHORDS -->
@@ -1262,6 +1326,7 @@ body.on-launch .topbar,body.on-launch .skip{display:none}
 
 <section data-screen="tune" class="wrap" aria-label="Tune" hidden>
   <div class="scr-head"><h1 class="scr-ttl">Tune</h1></div>
+  <div class="seg tune-seg" role="tablist" aria-label="Tune"><button role="tab" aria-selected="true" data-go="#/tune">Tuner</button><button role="tab" aria-selected="false" data-go="#/chords">Chord finder</button></div>
   <span id="tunePanelHome" hidden></span><section class="panel" id="tunePanel" aria-label="Tuning">
     <div class="row" style="justify-content:space-between">
       <div>
@@ -5839,10 +5904,22 @@ $('chTog').onclick=()=>{ensureMel();chordMode='together';renderTabs();saveDraft(
 let tabRecTun=''; // the tuning the panel above the tab was filled for
 const octWords=k=>(Math.abs(k)>1?'two octaves ':'an octave ')+(k<0?'lower':'higher');
 /* rows of recommended tunings: Do Re Mi names, whether every note plays as written, hand movement, retuning */
+/* each row says at a glance what changes: which pegs to turn (up = tighter, down = looser, in half steps), whether the
+   tune plays as written or an octave away (or misses notes), and how much the hand moves; badges mark the easiest to
+   play and the least retuning */
 function recRows(el,recs,onPick){el.innerHTML='';
-  recs.forEach((x,i)=>{const r=document.createElement('div');r.className='sugg-row';const d=dist(x.t,tuning),mv=moves(x.f.r);
-    r.innerHTML=`<div class="nm">${tuningName(x.t)}<div class="meta">${x.misses?plural(x.misses,'note')+' out of reach'+(x.oct?', '+octWords(x.oct)+' than written':''):x.oct?'plays it '+octWords(x.oct)+' than written':'plays every note as written'} · ${mv?plural(mv,'position change'):'one position'} · ${d?plural(d,'half step')+' of retuning':'your tuning'}</div></div>`;
-    const b=document.createElement('button');b.className='btn small'+(i?' ghost':'');b.textContent='Switch';b.onclick=()=>onPick(x.t);r.appendChild(b);el.appendChild(r)});
+  if(el.id==='tabRecOpts'&&$('tabRecSum')&&!/fit/.test($('tabRecSum').textContent))$('tabRecSum').textContent=plural(recs.length,'tuning')+' fit this song better';
+  const info=recs.map(x=>({x,d:dist(x.t,tuning),mv:moves(x.f.r)})),full=(f=>f.length?f:info.filter(o=>!o.x.misses))(info.filter(o=>!o.x.misses&&!o.x.oct)); // easiest among those that play it as written
+  const maxMv=Math.max(1,...info.map(o=>o.mv)),easy=full.length?full.reduce((a,b)=>b.mv<a.mv?b:a):null,least=info.reduce((a,b)=>b.d<a.d?b:a);
+  const help=document.createElement('p');help.className='tr-help';help.textContent='Pegs: ↑ tighten, ↓ loosen, by half steps (one fret). Fewer hand moves is easier to play.';el.appendChild(help);
+  info.forEach(({x,d,mv},i)=>{const r=document.createElement('div');r.className='tr-row';
+    const badges=[easy&&easy.x===x?'Easiest to play':null,least.x===x&&d?'Least retuning':null].filter(Boolean);
+    const pegs=[3,2,1].map(k=>{const v=x.t[k]-tuning[k];return `<span class="tr-peg"><small>${so(x.t[k])}</small><i class="${v>0?'up':v<0?'dn':'eq'}">${v>0?'↑'+v:v<0?'↓'+(-v):'='}</i></span>`}).join('');
+    const fit=x.misses?`<span class="tr-fact bad">✕ ${plural(x.misses,'note')} missing</span>`:x.oct?`<span class="tr-fact warn">${x.oct<0?'↓':'↑'} ${(w=>w[0].toUpperCase()+w.slice(1))(octWords(x.oct))}</span>`:'<span class="tr-fact ok">✓ As written</span>';
+    r.innerHTML=`<div class="tr-top"><b>${tuningName(x.t)}</b>${badges.map(b=>'<span class="tr-badge">'+b+'</span>').join('')}</div>
+      <div class="tr-pegs"><span class="lbl">Pegs</span>${d?pegs:'<span class="tr-fact">Your tuning</span>'}</div>
+      <div class="tr-facts">${fit}<span class="tr-fact" title="Position changes: how often the hand moves along the neck"><span class="tr-meter"><b style="width:${Math.round(100*mv/maxMv)}%"></b></span>${mv?plural(mv,'hand move'):'No hand moves'}</span></div>`;
+    const b=document.createElement('button');b.className='btn small'+(i?' ghost':'');b.textContent='Switch to '+tuningName(x.t);b.onclick=()=>onPick(x.t);r.appendChild(b);el.appendChild(r)});
 }
 const switchTo=t=>{tuning={...t};$('tabRec').hidden=true;refresh();strum([tuning[3],tuning[2],tuning[1]])};
 /* the current tuning plays this tune only a whole octave away: say so and offer tunings that keep it as written */
@@ -5850,8 +5927,9 @@ function tabRecFor(mel,oct){
   const recs=recommendFor({mel},{chordMode,secOct:songSecOct}).filter(x=>tuningKey(x.t)!==tuningKey(tuning));const box=$('tabRec');
   tabRecTun=tuningKey(tuning);
   if(!recs.length){box.hidden=true;return}
-  $('tabRecText').innerHTML=`<b>${escH($('songTitle').value.trim()||'This tune')}</b> doesn't fit ${tuningName(tuning)} as written, so it is played ${octWords(oct)}. Tunings that fit:`;
+  $('tabRecText').innerHTML=`<b>${escH($('songTitle').value.trim()||'This tune')}</b> doesn't fit ${tuningName(tuning)} as written, so it is played ${octWords(oct)}.`;
   recRows($('tabRecOpts'),recs,switchTo);box.hidden=false;
+  $('tabRecSum').textContent=`Played ${octWords(oct)} in ${tuningName(tuning)} · ${plural(recs.length,'tuning')} fit as written`;
 }
 /* notes out of reach in this tuning: how many and where, the section moves that help, and tunings that fit */
 function renderMissBox(mel,fit){
@@ -6037,7 +6115,23 @@ try{new ResizeObserver(staffWidthChanged).observe($('staff'))}catch(e){addEventL
 /* the tab in bars: lines of equal bar cells, notes placed by their start beat. Sheet music (optional) drawn above on
    the same grid. Bars come from the song's score when it has one (repeats written out, numbered in played order). */
 const writtenDia=KNeck.writtenDia;
-function renderStaff(){
+/* the song on the neck: every note the tab uses (bigger = more often), open string to 14; the note in hand glows */
+let tabMapCur=-1;
+function tabMapPaint(){const box=$('tabMap'),svg=$('tabMapSvg');if(!box||!svg)return;
+  const ns=staffNotes.filter(n=>!n.miss&&n.s);if(!ns.length){box.hidden=true;return}box.hidden=false;
+  const X=o=>14+o*20.4,Y=k=>14+(k-1)*12,cnt=new Map();ns.forEach(n=>{const o=Math.max(0,Math.min(14,n.off|0)),k=n.s+','+o;cnt.set(k,(cnt.get(k)||0)+1)});
+  const mx=Math.max(...cnt.values());let h='<rect x="24" y="4" width="294" height="44" rx="4" fill="#6E311D"/><rect x="0" y="4" width="24" height="44" rx="4" fill="#4A2313"/>';
+  for(let o=1;o<=14;o++)h+='<rect x="'+(X(o)-10.2)+'" y="4" width="0.8" height="44" fill="rgba(255,226,200,.16)"/>';
+  [2,4,5,7,9,12].forEach(o=>{h+='<circle cx="'+X(o)+'" cy="44" r="1.6" fill="#F3ECE0" opacity=".8"/>'});
+  h+='<rect x="23" y="4" width="2.4" height="44" fill="#CFCFCB"/>';
+  const cur=tabMapCur>=0&&staffNotes[tabMapCur]&&!staffNotes[tabMapCur].miss?staffNotes[tabMapCur]:null;
+  if(cur&&cur.f>0&&cur.w!=null){const a=Math.max(1,cur.w),x0=X(a)-10,x1=X(Math.min(14,a+3))+10;h+='<rect x="'+x0+'" y="4" width="'+(x1-x0)+'" height="44" fill="rgba(255,196,150,.2)" stroke="rgba(255,196,150,.7)"/>'}
+  for(let k=1;k<=3;k++)h+='<rect x="0" y="'+(Y(k)-.6)+'" width="320" height="1.2" fill="rgba(236,224,204,.85)"/>';
+  cnt.forEach((c,key)=>{const [k,o]=key.split(',').map(Number),r=2.6+3.2*Math.sqrt(c/mx);h+='<circle cx="'+X(o)+'" cy="'+Y(k)+'" r="'+r.toFixed(1)+'" fill="rgba(255,227,207,'+(.35+.5*c/mx).toFixed(2)+')"/>'});
+  if(cur){const cx=X(Math.max(0,Math.min(14,cur.off|0))),cy=Y(cur.s);h+='<circle cx="'+cx+'" cy="'+cy+'" r="9" fill="rgba(232,135,95,.45)"/><circle cx="'+cx+'" cy="'+cy+'" r="5" fill="#FFE3CF"/>'}
+  for(let o=0;o<=14;o++)h+='<text x="'+X(o)+'" y="62" text-anchor="middle" font-size="8.5" fill="'+([2,4,5,7,9,12].includes(o)?'#F1E7D8':'#A99A88')+'" font-family="var(--font)">'+o+'</text>';
+  svg.innerHTML=h}
+function renderStaff(){queueMicrotask(tabMapPaint);
   const el=$('staff');el.innerHTML='';staffRows=[];
   if(!staffNotes.length){el.innerHTML='<p class="msg">No notes yet. Open a melody from Songs, or write one under Edit the tab.</p>';return}
   const boxW=Math.round(el.clientWidth)||staffW||Math.min(1100,Math.max(320,innerWidth-48));staffW=Math.round(el.clientWidth)||staffW;
@@ -6124,7 +6218,7 @@ function renderStaff(){
 const player={on:false,timers:[],row:null,line:0,mode:'whole',reps:2,count:0,swing:false};
 const swT=b=>{b=Math.round(b*1e6)/1e6;const w=Math.floor(b),f=b-w;return w+(f<0.5?f*4/3:2/3+(f-0.5)*2/3)};
 function setSwing(on){player.swing=!!on;const b=$('swingBtn');if(b)b.setAttribute('aria-pressed',player.swing)}
-function markNow(i){
+function markNow(i){tabMapCur=i;tabMapPaint();
   $('staff').querySelectorAll('.nt.now').forEach(g=>g.classList.remove('now'));
   const g=$('staff').querySelector('.nt[data-i="'+i+'"]');if(g)g.classList.add('now');
   staffRows.forEach(r=>r.el.classList.toggle('active',i>=r.from&&i<=r.to));
@@ -6156,7 +6250,7 @@ function updateLineUI(){
 /* Tabs playback runs on the Transport as owner 'tabs': stopPlay() silences it, tabsEnd() closes a run that finished (last note rings) */
 function stopPlay(){if(Transport.is('tabs'))Transport.stop();else tabsReset()}
 function tabsEnd(){if(Transport.is('tabs'))Transport.end();else tabsReset();renderTabs()}
-function tabsReset(){player.on=false;player.row=null;icoText($('playTab'),'play','Play');
+function tabsReset(){tabMapCur=-1;try{tabMapPaint()}catch(e){}player.on=false;player.row=null;icoText($('playTab'),'play','Play');
   staffRows.forEach(r=>{r.el.classList.remove('active');r.el.querySelector('.rp').innerHTML=ICO('play')});updateLineUI()}
 function playRange(from,to,row,after){
   const c=ac();if(!c||!staffNotes.length)return;
@@ -6542,6 +6636,8 @@ function fitFoldSync(){const f=$('fitFold');if(!f)return;const mb=$('missBox'),s
   $('fitSum').textContent=miss?(m?m[0]+' out of reach · see what to change':'Some notes are out of reach · see what to change'):'Notes about this tab'}
 {const mo=new MutationObserver(fitFoldSync);['staffSub','fitNote','missBox','missText'].forEach(id=>mo.observe($(id),{attributes:true,childList:true,characterData:true,subtree:true}))}
 fitFoldSync();
+$('tabMapGo').onclick=()=>{location.hash='#/play-mode'};$('tabMapSvg').addEventListener('click',()=>{location.hash='#/play-mode'});
+{const st=$('staff'),m=st&&st.nextElementSibling;if(m){m.after($('tabLegend'));$('tabLegend').after($('pracFold'))}} // the tab comes first; the finger key and practice options follow it
 $('playEmptyOwn').onclick=()=>{playOwn=true;playEmptySync();setTimeout(()=>{const t=$('tabInput');if(t){t.scrollIntoView({block:'center'});t.focus()}},50)};
 $('playEmptyCont').onclick=()=>homeOpen('practice');
 /* phones: the bottom bar's More opens the same menu as the top bar's button */
@@ -7631,6 +7727,25 @@ function easeFlush(){const list=[...easeDirty].filter(sg=>songs.includes(sg));ea
   else if(store)list.forEach(sg=>{if(sg.id)try{Promise.resolve(store.doc(sg.id).set(songDocMerge(sg,{}))).catch(()=>{})}catch(e){}});
   else lsSet('komuz-songs',songs)}
 const stripCache=new WeakMap();
+/* the first notes of a song as komuz tab (3 strings, finger numbers in the finger colours), drawn when the card shows */
+const tprevCache=new WeakMap();let tprevQ=[],tprevT=0;
+function tprevQueue(el,sg,t){tprevQ.push([el,sg,t]);if(!tprevT)tprevT=setTimeout(tprevRun,30)}
+function tprevRun(){tprevT=0;const t0=performance.now();
+  while(tprevQ.length&&performance.now()-t0<12){const [el,sg,t]=tprevQ.shift();if(el&&el.isConnected)el.innerHTML=tprevSvg(sg,t)}
+  if(tprevQ.length)tprevT=setTimeout(tprevRun,16)}
+function tprevSvg(sg,t){
+  let toks=tprevCache.get(sg);
+  if(!toks){toks=[];try{const tu=normT(t||sg.tuning)||tuning,mel=(melUnpack(sg.mel)||melOf(sg.n||[])).slice(0,9);
+    const f=fitSong({mel},tu,{partial:true});if(f)toks=f.r.toks.filter(x=>isNote(x)).slice(0,9).map(x=>({s:x.s,f:x.f}))}catch(e){}
+    tprevCache.set(sg,toks)}
+  if(!toks.length)return '';
+  const cw=22,W=12+toks.length*cw,H=40,y=k=>8+(k-1)*12,FC=['var(--f1)','var(--f2)','var(--f3)','var(--f4)'];
+  let h='<svg class="tprev" viewBox="0 0 '+W+' '+H+'" width="'+W+'" height="'+H+'" aria-hidden="true">';
+  for(let k=1;k<=3;k++)h+='<rect x="0" y="'+(y(k)-.5)+'" width="'+W+'" height="1" fill="var(--line-strong)"/>';
+  toks.forEach((x,i)=>{const cx=12+i*cw+6,cy=y(x.s||1),open=!x.f;
+    h+='<circle cx="'+cx+'" cy="'+cy+'" r="6" fill="'+(open?'var(--surface)':FC[(x.f-1)%4])+'" stroke="'+(open?'var(--ink)':'none')+'" stroke-width="1"/>'+
+      '<text x="'+cx+'" y="'+(cy+3.4)+'" text-anchor="middle" font-size="9" font-weight="600" fill="'+(open?'var(--ink)':'#fff')+'" font-family="var(--mono)">'+(x.f||0)+'</text>'});
+  return h+'</svg>'}
 function stripOf(sg,t){if(stripCache.has(sg))return stripCache.get(sg);let r=null;try{r=KLib.strip(sg,t||sg.tuning,KCore)}catch(e){}stripCache.set(sg,r);return r}
 /* the mini neck: 15 columns from the lowest open string, light columns where the neck has its marks, the song's range shaded */
 const STRIP_MARKS=[2,4,5,7,9,13];
@@ -7712,7 +7827,8 @@ $('shelfNew').onclick=()=>{if(!shelves||shelves.length>=KLib.MAX_SHELVES)return;
 /* one row of a list: title, artist or source and tuning, the mini neck and the level; ⋯ for the rest */
 function libRow(o){const r=document.createElement('div');r.className='lr';r.setAttribute('role','listitem');
   const b=document.createElement('button');b.type='button';b.className='lr-open';
-  b.innerHTML=`<span class="lr-t"><b></b><span></span></span><span class="lr-x">${neckStrip(o.strip)}<span class="lv">${o.level?EASE_NAME[o.level]:''}</span></span>`;
+  b.innerHTML=`<span class="lr-t"><b></b><span></span></span><span class="lr-x">${o.song?'<span class="lr-prev"></span>':neckStrip(o.strip)}<span class="lv">${o.level?EASE_NAME[o.level]:''}</span></span>`;
+  if(o.song)tprevQueue(b.querySelector('.lr-prev'),o.song,o.tun);
   const ttl=b.querySelector('b');ttl.textContent=o.title;b.querySelector('.lr-t span').textContent=o.meta;b.onclick=o.open;r.appendChild(b);
   const m=document.createElement('button');m.type='button';m.className='lr-m';m.innerHTML=DOTS;m.setAttribute('aria-label','More: '+o.title);
   m.setAttribute('aria-haspopup','menu');m.setAttribute('aria-expanded','false');m.onclick=e=>{e.stopPropagation();o.menu(m)};
@@ -7730,11 +7846,11 @@ function avatarEl(name,url,size){const letter=()=>{const x=document.createElemen
   const av=document.createElement('img');av.className='ac-av';av.alt='';av.width=av.height=size||20;av.loading='lazy';av.referrerPolicy='no-referrer';av.onerror=()=>av.replaceWith(letter());av.src=url;return av}
 function savedRow(sg){const e=easeFor(sg);
   return libRow({title:sg.title||'Untitled',meta:[sg.artist||sg.by,sg.tuning?tuningName(normT(sg.tuning)):null].filter(Boolean).join(' · '),
-    level:KLib.levelOf(e.score),strip:stripOf(sg),open:()=>openItem(savedItem(sg)),menu:b=>songMenu(sg,b),tag:acct&&sg.visibility==='shared'?'Shared':null})}
+    level:KLib.levelOf(e.score),strip:stripOf(sg),song:sg,tun:sg.tuning,open:()=>openItem(savedItem(sg)),menu:b=>songMenu(sg,b),tag:acct&&sg.visibility==='shared'?'Shared':null})}
 /* a copy saved from the shared library: "from <uploader>", and "Update available" when the original is newer */
 function favRow(x){const e=easeFor(x);
   return libRow({title:x.title||'Untitled',meta:[x.artist||x.by,x.tuning?tuningName(normT(x.tuning)):null,x.fromName?'from '+x.fromName:'from the shared library'].filter(Boolean).join(' · '),
-    level:KLib.levelOf(e.score),strip:stripOf(x),open:()=>openItem(favItem(x)),menu:b=>favMenu(x,b),
+    level:KLib.levelOf(e.score),strip:stripOf(x),song:x,tun:x.tuning,open:()=>openItem(favItem(x)),menu:b=>favMenu(x,b),
     act:SH.updates.has(x.id)?{t:'Update available',fn:b=>{b.disabled=true;favRefresh(x)}}:null})}
 const myRow=sg=>isFav(sg)?favRow(sg):savedRow(sg);
 function favMenu(x,btn){menuOpen(btn,m=>{
@@ -7757,7 +7873,7 @@ function sharedMenu(h,btn){const own=!!acctUid&&h.owner===acctUid;menuOpen(btn,m
   if(acctAdmin){menuRule(m);menuItem(m,h.pinned?'Remove from Recommended':'Pin as Recommended',()=>{menuClose();pinSet(h,!h.pinned)})}})}
 function builtinRow(x){
   return libRow({title:x.src.title,meta:[x.src.by,x.e.tuning?tuningName(x.e.tuning):null].filter(Boolean).join(' · '),
-    level:KLib.levelOf(x.e.score),strip:x.e.tuning?stripOf(x.sg,x.e.tuning):null,open:()=>openBuiltin(x),menu:b=>libMenu(x,b)})}
+    level:KLib.levelOf(x.e.score),strip:x.e.tuning?stripOf(x.sg,x.e.tuning):null,song:x.sg,tun:x.e.tuning,open:()=>openBuiltin(x),menu:b=>libMenu(x,b)})}
 /* a built-in opens in the tuning its row names (the one it was ranked in) */
 function openBuiltin(x){if(x.e.tuning&&tuningKey(x.e.tuning)!==tuningKey(tuning)){tuning={...x.e.tuning};renderTuning()}openItem(libItem(x))}
 function listInto(el,rows){el.innerHTML='';el.setAttribute('role','list');rows.forEach(r=>el.appendChild(r))}
@@ -9628,7 +9744,11 @@ function openInWrite(it){
 }
 /* Import in Write: a MusicXML or MIDI file opens on the sheet (after the same time-signature question as a song);
    photos and PDFs go to the Import screen, where the pages are chosen and the reading is checked */
+document.querySelectorAll('.tune-seg [data-go]').forEach(b=>b.onclick=()=>{location.hash=b.dataset.go});
 $('wrImport').onclick=()=>$('wrImportFile').click();
+$('crImport').onclick=()=>$('wrImportFile').click();
+$('crHum').onclick=()=>{if(typeof humOpen==='function')humOpen({})};
+$('crWrite').onclick=()=>{const v=$('v-write');if(v)v.scrollIntoView({behavior:RM.matches?'auto':'smooth',block:'start'})};
 $('wrImportFile').addEventListener('change',async e=>{
   const files=[...(e.target.files||[])];e.target.value='';if(!files.length)return;
   if(files.some(f=>/^image\//.test(f.type)||/pdf$/i.test(f.type)||/\.(pdf|heic|heif|jpe?g|png|webp)$/i.test(f.name))){setView('analyze');$('im-sheet').click();importSheetFiles(files);return}
@@ -9778,7 +9898,7 @@ var tbResume=null;
 function tbMode(r){const bar=$('tabBar'),b=$('tbPlay');if(!bar||!b)return;
   const items=[...bar.querySelectorAll(':scope>a,:scope>button')],before=new Map(items.map(el=>[el,el.getBoundingClientRect()]));
   const m=r==='play'||r==='write'?r:'';if(m)bar.dataset.mode=m;else delete bar.dataset.mode;
-  b.hidden=!m;$('tbPlayL').textContent=r==='write'?'Write':'Tab';if(r!=='play')tbResume=null;tbSync();
+  b.hidden=!m;$('tbPlayL').textContent=r==='write'?'Create':'Tab';if(r!=='play')tbResume=null;tbSync();
   tbGlow(true);
   if(RM.matches||!bar.offsetParent&&getComputedStyle(bar).position!=='fixed')return;
   for(const el of items){const o=before.get(el),n=el.getBoundingClientRect();if(!o.width||!n.width)continue;const dx=o.left-n.left;
@@ -9873,7 +9993,7 @@ function launchPlay(i,strum){if(curScreen!=='launch')return;if(!Transport.is('la
 function launchUnmount(){const L=window.KLLaunch;if(L&&L.mounted)L.unmount()}
 /* Open the lab: the strum is let go (end, not stop) so it rings out under the songs; any other way off the launch cuts it */
 if(window.KLLaunch)KLLaunch.onOpen(()=>{if(curScreen!=='launch')return;if(Transport.is('launch'))Transport.end();setView('songs')});
-const SCREEN_TITLE={songs:'Songs',play:'Play',write:'Write',chords:'Chords',tune:'Tune',import:'Import'};
+const SCREEN_TITLE={songs:'Songs',play:'Tab',write:'Create',chords:'Chord finder',tune:'Tune',import:'Import'};
 /* the page stops scrolling while any overlay is open: phone menu, song detail sheet, Play mode, the Hum window */
 function lockScroll(){const n=$('knav');document.documentElement.style.overflow=(curScreen==='launch'||pOpen||!$('detail').hidden||!$('humWin').hidden||(n&&n.classList.contains('open')))?'hidden':''}
 function showScreen(r,mode,init){
@@ -9888,7 +10008,7 @@ function showScreen(r,mode,init){
     const put=(id,slot)=>{const el=$(id),to=scr&&scr.querySelector(`[data-slot="${slot}"]`);if(el&&to&&el.parentNode!==to)to.appendChild(el)};
     put('songCtx','ctx');put('neckPanel','neck');
     document.querySelectorAll('[data-slot]').forEach(s=>{s.hidden=!s.children.length});neckApply();
-    document.querySelectorAll('#tabBar a[data-route]').forEach(a=>{if(a.dataset.route===r)a.setAttribute('aria-current','page');else a.removeAttribute('aria-current')});
+    document.querySelectorAll('#tabBar a[data-route]').forEach(a=>{if(a.dataset.route===r||(r==='chords'&&a.dataset.route==='tune'))a.setAttribute('aria-current','page');else a.removeAttribute('aria-current')});
     tbMode(r);
     document.querySelectorAll('#navMenu a[data-route]').forEach(a=>{if(a.dataset.route===r)a.setAttribute('aria-current','page');else a.removeAttribute('aria-current')});
     navMenu(false,false);lockScroll();
