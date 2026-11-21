@@ -399,6 +399,13 @@ details.edit[open] summary::before{transform:rotate(45deg)}
 .wr-selbar[hidden]{display:none}
 .wr-seln{color:var(--accent);margin-right:var(--space-75)}
 .wr-selgap{width:var(--space-75)}
+/* phones: what a finger does on the staff (drag up/down for pitch, sideways for length, hold to add a note) is not
+   repeated as keys: no length keys or dot, no Do-Si or octave keys, no transpose keys in the selection bar */
+@media (pointer:coarse){
+  .wr-r1 [data-len],.wr-r1 [data-act="dot"],.wr-r2,
+  .wr-selbar [data-sel="-2"],.wr-selbar [data-sel="-1"],.wr-selbar [data-sel="1"],.wr-selbar [data-sel="2"],.wr-selbar .wr-selgap{display:none}
+  .wr-r1{grid-template-columns:repeat(8,minmax(0,1fr))}
+}
 .wr-drag{position:fixed;z-index:38;pointer-events:none;background:var(--accent-soft);border:1px solid var(--accent);border-radius:var(--radius-md);opacity:.55}
 .wr-loupe{position:fixed;z-index:41;width:112px;height:112px;border-radius:50%;overflow:hidden;pointer-events:none;border:1px solid var(--line);box-shadow:0 6px 20px rgba(0,0,0,.22)}
 .wr-loupe>div{position:absolute;left:0;top:0;transform-origin:0 0}
