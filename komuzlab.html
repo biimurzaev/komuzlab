@@ -688,6 +688,8 @@ button.lr-tag:disabled{opacity:.45;cursor:default}
 .nv-stage{flex:1;min-height:0;position:relative;overflow:hidden;background:#14110F}
 .nv-stage canvas,.nv-strip canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
 .nv-stage canvas{touch-action:none;cursor:pointer}
+.nv-wait{position:absolute;left:50%;top:calc(env(safe-area-inset-top,0px) + 72px);transform:translateX(-50%);z-index:3;max-width:calc(100% - 32px);padding:6px 14px;border-radius:999px;background:rgba(15,13,12,.82);border:1px solid rgba(241,231,216,.18);color:#F1E7D8;font:500 15px/22px var(--font);text-align:center;pointer-events:none}
+.nv-clean .nv-wait{display:none}
 .nv-top{position:absolute;top:0;left:0;right:0;z-index:2;display:flex;align-items:center;justify-content:space-between;gap:var(--space-100);padding:var(--space-75);background:linear-gradient(rgba(10,7,6,.55),rgba(10,7,6,0));pointer-events:none}
 .nv-top>*{pointer-events:auto}
 .nv-top .nv-tb{width:40px;height:40px;border-radius:12px;background:rgba(28,24,21,.6);border:1px solid rgba(244,232,214,.16);color:#F1E7D8}
@@ -1465,7 +1467,7 @@ body.on-launch .topbar,body.on-launch .skip{display:none}
 </div>
 
 <div id="play" class="play" hidden aria-label="Play mode">
-  <div id="nvStage" class="nv-stage"><canvas id="nvNeck" role="img" aria-label="Komuz neck: press a string to play it"></canvas>
+  <div id="nvStage" class="nv-stage"><canvas id="nvNeck" role="img" aria-label="Komuz neck: press a string to play it"></canvas><div class="nv-wait" id="nvWaitSay" role="status" hidden></div>
     <div class="nv-top">
       <button class="pbtn nv-tb" id="nvPanelBtn" aria-label="Menu" aria-expanded="false" aria-controls="nvPanel"><svg class="ic" aria-hidden="true"><use href="#i-list"/></svg></button>
       <button type="button" class="nv-tune" id="nvTune" aria-haspopup="dialog" title="Change tuning"></button>
@@ -1507,7 +1509,7 @@ body.on-launch .topbar,body.on-launch .skip{display:none}
         <div class="seg" id="nvNeckShow" role="group" aria-label="On the neck"><button data-nvneck="fingers">Fingers 1–4 + position</button><button data-nvneck="nums">Numbers 1–15</button></div>
         <label class="opt"><input type="checkbox" id="nvNames"><span>Note names</span></label>
         <label class="opt" hidden><input type="checkbox" id="nvReal"><span>Real samples</span></label>
-        <label class="opt" id="nmWait" hidden><input type="checkbox" id="nvWait"><span>Wait for me</span></label>
+        <label class="opt" id="nmWait"><input type="checkbox" id="nvWait"><span>Wait for me <small class="sub">the song waits until you play each note</small></span></label>
       </div>
     </div>
   </div>
@@ -4651,12 +4653,24 @@ const beatFromDrag=(beat,dx,px)=>beat-dx/px;
 function snapSec(tl,beat,dir){
   if(dir<0){let r=0;for(const s of tl.secs)if(s.b<beat-1)r=s.b;return r}
   for(const s of tl.secs)if(s.b>beat)return s.b;return tl.len}
+/* ---- Wait for me: is the note heard the one asked for? In tune (40 cents, octave errors do not count), held 120 ms.
+   A note that was just played must be plucked again: its old ringing does not count (armed by a rise in level) ---- */
+const waitStart=(want,prev)=>({want,armed:!want.some(m=>prev&&prev.includes(m)),floor:Infinity,since:null,last:-Infinity,wm:null,wt:0,heard:null,done:false});
+function waitHear(s,hz,rms,now){
+  const floor=Math.min(s.floor,rms),armed=s.armed||(rms>floor*1.6&&rms>.008);
+  if(hz==null)return {...s,floor,armed,since:now-s.last>80?null:s.since,wm:null,heard:null};
+  const m=69+12*Math.log2(hz/440),near=s.want.some(w=>Math.abs(m-w)<=.4);
+  if(near&&armed){const since=s.since==null?now:s.since;return {...s,floor,armed,since,last:now,wm:null,heard:null,done:now-since>=120}}
+  if(near)return {...s,floor,armed,since:null,wm:null,heard:null};
+  const r=Math.round(m),wt=s.wm===r?s.wt:now;
+  return {...s,floor,armed,since:null,wm:r,wt,heard:now-wt>=120?r:null};
+}
 /* ---- sheet: written diatonic step (an octave above sounding, like guitar music) ---- */
 const FL=['C','D','D','E','E','F','G','G','A','A','B','B'],FA=[0,-1,0,-1,0,0,-1,0,-1,0,-1,0],LETTERS='CDEFGAB';
 function writtenDia(m){const w=m+12,pc=((w%12)+12)%12;return {dia:(Math.floor(w/12)-1)*7+LETTERS.indexOf(FL[pc]),flat:FA[pc]<0}}
 const staffStep=(m,ref)=>writtenDia(m).dia-ref;
 const X={L,SCALE,JOINT,HEAD,BRIDGE,TAIL,END,bodyHalf,MAXO,pressX,noteX,halfW,stringZ,dotZ,VIEWS,blendView,ambient,camFor,project,unproject,hitNote,
-  timeline,at,band,clock,beatAt,play,pause,setTempo,seek,due,stripX,beatFromDrag,snapSec,writtenDia,staffStep};
+  timeline,at,band,clock,beatAt,play,pause,setTempo,seek,due,stripX,beatFromDrag,snapSec,writtenDia,staffStep,waitStart,waitHear};
 if(typeof module!=='undefined'&&module.exports)module.exports=X;else root.KNeck=X;
 })(typeof self!=='undefined'?self:this);
 
@@ -6379,10 +6393,11 @@ async function startMic(){
 function stopMic(){if(!mic)return;cancelAnimationFrame(mic.raf);try{mic.src.disconnect()}catch(e){}mic.stream.getTracks().forEach(t=>t.stop());mic=null;micLock=null;
   icoText($('micBtn'),'microphone','Listen');$('micBtn').setAttribute('aria-pressed','false');$('mtRead').hidden=true;$('micMsg').className='msg';$('micMsg').textContent='Uses the microphone; nothing is recorded or sent';
   document.querySelectorAll('#tunerStrings button.hit').forEach(b=>b.classList.remove('hit'));renderTuner()}
-function micFrame(){
-  const {an,F,buf,x,sr}=mic;an.getFloatTimeDomainData(buf);
+function micHz(m){const {an,F,buf,x,sr}=m;an.getFloatTimeDomainData(buf);
   for(let i=0;i<x.length;i++){let v=0;for(let k=0;k<F;k++)v+=buf[i*F+k];x[i]=v/F}
-  const hz=pitchYIN(x,sr),now=performance.now();
+  return pitchYIN(x,sr)}
+function micFrame(){
+  const hz=micHz(mic),now=performance.now();
   if(hz==null){if(now-micLast>1500){micHist=[];showReading(null)}return}
   const mm=69+12*Math.log2(hz/440);
   if(micHist.length&&Math.abs(mm-micHist[micHist.length-1])>0.8)micHist=[]; // a new note: start fresh
@@ -7204,7 +7219,7 @@ function nvKick(){if(!pOpen||nvRAF)return;nvRAF=requestAnimationFrame(nvFrame)}
 function nvStep(dt){
   if(nvSong){const a=KNeck.at(nvSong.tl,nvBeat()); // the neck follows the song's clock
     if(a.i!==nvAtI){if(nvPlaying)nvGlow=1;nvAtI=a.i}nvNow=a}
-  const rm=RM.matches,ampTo=nvPlaying&&!rm?1:0;
+  const rm=RM.matches,ampTo=nvPlaying&&!nvWt&&!rm?1:0;
   NVC.blend=rm?1:Math.min(1,NVC.blend+dt/0.8);
   NVC.amp=rm?0:nvEase(NVC.amp,ampTo,Math.min(1,dt*1.2));
   let easing=false;
@@ -7214,9 +7229,11 @@ function nvStep(dt){
     easing=nvBand.a!==b.a||nvBand.b!==b.b||nvBand.on!==1}
   else{nvBand.on=rm?0:nvEase(nvBand.on,0,Math.min(1,dt*4));if(nvBand.on<.01)nvBand.on=0;easing=nvBand.on!==0}
   const ft=nvFocusTo();NVC.focus=rm?ft:nvEase(NVC.focus,ft,Math.min(1,dt*2.2));if(NVC.focus!==ft)easing=true;
+  if(nvWt&&nvPlaying&&nvSong){const b=nvBeat(),g=b-nvWaitB,st=dt*nvClock.bpm/20; // the strip glides to the next note at a pace set by the tempo
+    nvWaitB=rm||Math.abs(g)<=st?b:nvWaitB+Math.sign(g)*st;if(nvWaitB!==b)easing=true}
   nvGlow=Math.max(0,nvGlow-dt*2.5);if(nvGlow>0)easing=true;
   nvFlashes=nvLit(nvFlashes,nvSec());
-  return nvMoving({blend:NVC.blend,amp:NVC.amp,ampTo,lit:nvFlashes.length,playing:nvPlaying,easing});
+  return nvMoving({blend:NVC.blend,amp:NVC.amp,ampTo,lit:nvFlashes.length,playing:nvPlaying&&!nvWt,easing});
 }
 function nvFrame(tm){nvRAF=0;if(!pOpen){nvLast=0;return}
   const dt=nvLast?Math.min(.05,(tm-nvLast)/1000):0;nvLast=tm;
@@ -7338,7 +7355,7 @@ function nvDraw(tm){
 const nvPx=()=>Math.max(56,$('nvStripWrap').clientWidth/9);
 function nvDrawStrip(){const wrap=$('nvStripWrap');if(!nvSong||wrap.hidden)return;
   const cv=$('nvStrip'),g=cv.getContext('2d'),W=wrap.clientWidth,H=wrap.clientHeight;if(!W||!H)return;
-  const tl=nvSong.tl,o={ph:Math.min(.3*W,160),px:nvPx()},beat=nvBeat(),X=b=>KNeck.stripX(b,beat,o),cur=nvNow?nvNow.i:-1;
+  const tl=nvSong.tl,o={ph:Math.min(.3*W,160),px:nvPx()},beat=nvWt&&nvPlaying?nvWaitB:nvBeat(),X=b=>KNeck.stripX(b,beat,o),cur=nvNow?nvNow.i:-1;
   const ink=k=>k===cur?'#F3C9B4':k<cur?'rgba(241,231,216,.4)':'#F1E7D8',font=(w,s)=>`${w} ${s}px ${nvFont}`;
   const vline=(x,y1,y2,c)=>{g.fillStyle=c;g.fillRect(Math.round(x)-.5,y1,1,y2-y1)};
   g.setTransform(nvDPR,0,0,nvDPR,0,0);g.clearRect(0,0,W,H);g.textBaseline='middle';
@@ -7462,10 +7479,13 @@ function nvPlay(){if(!nvSong||nvPlaying)return;const c=ac();if(!c)return;
   if(!Transport.is('along'))Transport.start('along',T=>T.onStop(nvStopped));
   const now=c.currentTime,r=nvRng(),b=KNeck.beatAt(nvClock,now);
   if(b<r.a||b>=r.b-1e-6)nvClock=KNeck.seek(nvClock,nvSong.tl,r.a,now);
-  nvClock=KNeck.play(nvClock,now,nvSong.tl);nvPlaying=true;nvPrevK=-1;nvPlayUI();nvTick();nvKick()}
+  if(nvWt){const tl=nvSong.tl;nvClock=KNeck.seek(nvClock,tl,tl.ev[KNeck.at(tl,KNeck.beatAt(nvClock,now)).i].b,now);nvWaitB=nvClock.beat;nvWt.k=-1}
+  else nvClock=KNeck.play(nvClock,now,nvSong.tl);
+  nvPlaying=true;nvPrevK=-1;nvPlayUI();nvTick();nvKick()}
 function nvPause(){if(!nvPlaying)return;nvClock=KNeck.pause(nvClock,nvAudioNow());nvPlaying=false;Transport.cut();nvPlayUI();nvKick()}
 /* one tick: at the range end loop back (on time) or pause there; then sound the notes now due */
 function nvTick(){if(!nvPlaying||!Transport.is('along'))return;
+  if(nvWt)return nvWaitTick();
   const tl=nvSong.tl,now=nvAudioNow(),r=nvRng();
   if(KNeck.beatAt(nvClock,now+.03)>=r.b){const tEnd=now+(r.b-KNeck.beatAt(nvClock,now))*60/nvClock.bpm;
     if(nvLoopOn){nvClock=KNeck.seek(nvClock,tl,r.a,tEnd);nvPrevK=-1}
@@ -7473,6 +7493,39 @@ function nvTick(){if(!nvPlaying||!Transport.is('along'))return;
   const d=KNeck.due(nvClock,tl,now);nvClock=d.c;
   for(const q of d.notes){const k=nvSong.kOf.get(q.i);if(tl.ev[k].b<r.b-1e-9&&!nvLate(q.when,now))nvSound(k,Math.max(0,q.when-now))}
   Transport.timer(nvTick,25)}
+/* Wait for me: the app stays silent (the mic would hear it) and holds the clock on the note until you play it */
+var nvWt=null,nvWaitB=0;
+function nvWaitSay(t){const e=$('nvWaitSay');if(e.textContent!==(t||''))e.textContent=t||'';e.hidden=!t}
+const nvNoteName=m=>nm(m)+oct(m);
+function nvWaitTick(){
+  const w=nvWt,tl=nvSong.tl,r=nvRng(),k=KNeck.at(tl,nvBeat()).i,e=tl.ev[k],now=performance.now();
+  if(k!==w.k){w.k=k;const pv=[tl.ev[k-1],tl.ev[k-2]].filter(Boolean).flatMap(p=>[p.m,...p.ex.map(x=>x.m)]);w.st=KNeck.waitStart([e.m,...e.ex.map(x=>x.m)],pv)}
+  const hz=micHz(w);let en=0;for(const v of w.x)en+=v*v;
+  w.st=KNeck.waitHear(w.st,hz,Math.sqrt(en/w.x.length),now);
+  nvWaitSay((w.st.heard!=null?'Heard '+nvNoteName(w.st.heard)+' · ':'')+'Play '+nvNoteName(e.m));
+  if(w.st.done){const nx=tl.ev[k+1];
+    if(nx&&nx.b<r.b-1e-9)nvClock=KNeck.seek(nvClock,tl,nx.b,nvAudioNow());
+    else if(nvLoopOn){nvClock=KNeck.seek(nvClock,tl,r.a,nvAudioNow());w.k=-1}
+    else{nvClock=KNeck.seek(nvClock,tl,r.b,nvAudioNow());nvPlaying=false;nvPlayUI();nvWaitSay('Well played');nvKick();return}
+    nvKick()}
+  Transport.timer(nvTick,40)}
+/* the mic opens only while the switch is on, and closes when you leave Play mode or the app */
+async function nvWaitSet(on){const box=$('nvWait');
+  if(!on){nvWaitOff();return}
+  if(nvPlaying)nvPause();const c=ac(),no=t=>{box.checked=false;nvWaitSay(t);setTimeout(()=>{if(!nvWt)nvWaitSay('')},4000)};
+  if(!c||!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia)return no('This browser can\'t use the microphone here');
+  if(mic)stopMic();nvWaitSay('Asking for the microphone…');
+  let stream;try{stream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:false,noiseSuppression:false,autoGainControl:false}})}
+  catch(err){return no(err&&err.name==='NotAllowedError'?'Microphone blocked, so Wait for me is off':'No microphone found, so Wait for me is off')}
+  if(!box.checked||!pOpen){stream.getTracks().forEach(t=>t.stop());nvWaitSay('');return}
+  const src=c.createMediaStreamSource(stream),an=c.createAnalyser();an.fftSize=4096;src.connect(an);
+  const F=Math.max(1,Math.round(c.sampleRate/12000));
+  nvWt={stream,src,an,F,buf:new Float32Array(an.fftSize),x:new Float32Array(Math.floor(an.fftSize/F)),sr:c.sampleRate/F,k:-1,st:null};
+  nvWaitSay(nvSong?'Press play, then play each note':'Open a song, then press play')}
+function nvWaitOff(){const w=nvWt;if(nvPlaying&&w)nvPause();nvWt=null;$('nvWait').checked=false;nvWaitSay('');
+  if(w){try{w.src.disconnect()}catch(e){}w.stream.getTracks().forEach(t=>t.stop())}}
+$('nvWait').onchange=e=>nvWaitSet(e.target.checked);
+document.addEventListener('visibilitychange',()=>{if(document.hidden)nvWaitOff()});
 /* a note as the tab says: a slide from the note just played on the same string glides, else a pluck; chord tones pluck */
 function nvSound(k,dt){const ev=nvSong.tl.ev,e=ev[k],p=ev[k-1];
   if(p&&p.sl&&p.s===e.s&&nvPrevK===k-1)glide(e.m,dt,e.s,Math.min(.12,p.d*30/nvClock.bpm));else pluck(e.m,dt,e.s);
@@ -7551,7 +7604,7 @@ function openPlayMode(){
   nvLoad();
   try{navigator.wakeLock?.request('screen').then(l=>{wakeLock=l}).catch(()=>{})}catch(e){}
 }
-function closePlayMode(){if(!pOpen)return;nvStop();nvPanel(false);pOpen=false;$('play').hidden=true;lockScroll();nvMenu(false);nvLib(false,false);
+function closePlayMode(){if(!pOpen)return;nvWaitOff();nvStop();nvPanel(false);pOpen=false;$('play').hidden=true;lockScroll();nvMenu(false);nvLib(false,false);
   cancelAnimationFrame(nvRAF);nvRAF=0;nvLast=0;nvFlashes=[];
   try{wakeLock&&wakeLock.release()}catch(e){}wakeLock=null;try{document.fullscreenElement&&document.exitFullscreen()}catch(e){}}
 $('pExit').onclick=()=>leavePlayMode(); // Play mode is the #/play-mode route (the router opens and closes it)

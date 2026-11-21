@@ -144,7 +144,7 @@ test('Play mode markup: the neck, the strip and one bar', () => {
   for (const id of ['nvStage', 'nvNeck', 'nvStripWrap', 'nvStrip', 'pExit', 'nvSongs', 'nvPlay', 'nvTempo', 'nvZoom', 'nvSec', 'nvLoop', 'pFull', 'nvMenu', 'nvNames', 'nvReal', 'nmWait'])
     assert.ok(m.includes(`id="${id}"`), id);
   assert.match(m, /id="nvStripWrap"[^>]*hidden/);
-  assert.match(m, /id="nmWait"[^>]*hidden/);
+  assert.doesNotMatch(m, /id="nmWait"[^>]*hidden/); // Wait for me is built
   assert.match(m, /id="nvTempo"[^>]*min="40"[^>]*max="160"[^>]*step="5"/);
   for (const v of ['side', 'rise', 'front']) assert.ok(m.includes(`data-nvview="${v}"`), v);
   for (const v of ['tab', 'sheet']) assert.ok(m.includes(`data-nvshow="${v}"`), v);
