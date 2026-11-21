@@ -183,7 +183,7 @@ kbd{font-family:var(--mono);border:1px solid var(--line-strong);border-radius:va
   /* on Tab and Write the open page takes the centre as its play / pause button; Play mode moves to its place */
   .tabbar>[hidden]{display:none!important}
   .tabbar>a[data-route="songs"]{order:1}.tabbar>a[data-route="play"]{order:2}.tabbar>a[data-route="play-mode"],#tbPlay{order:3}
-  .tabbar>a[data-route="write"]{order:4}#tbMore{order:5}
+  .tabbar>a[data-route="write"]{order:4}.tabbar>a[data-route="tune"]{order:5}
   .tabbar[data-mode="play"]>a[data-route="play"],.tabbar[data-mode="write"]>a[data-route="write"]{display:none}
   .tabbar[data-mode="play"]>a[data-route="play-mode"]{order:2}.tabbar[data-mode="write"]>a[data-route="play-mode"]{order:4}
   .tabbar[data-mode]>a.tb-main{color:var(--muted)}
@@ -899,7 +899,7 @@ body.on-launch .topbar,body.on-launch .skip{display:none}
   <a href="#/play-mode" class="tb-main" data-route="play-mode" aria-label="Play mode"><span class="tb-disc"><svg class="ic" aria-hidden="true"><use href="#i-komuz"/></svg></span><span>Play mode</span></a>
   <button type="button" class="tb-main tb-play" id="tbPlay" aria-label="Play" hidden><span class="tb-disc"><svg class="ic" aria-hidden="true"><use href="#i-play"/></svg></span><span id="tbPlayL">Tab</span></button>
   <a href="#/write" data-route="write"><svg class="ic" aria-hidden="true"><use href="#i-pencil-simple-line"/></svg><span>Write</span></a>
-  <button type="button" id="tbMore" aria-haspopup="true" aria-controls="navMenu"><svg class="ic" aria-hidden="true"><use href="#i-list"/></svg><span>More</span></button>
+  <a href="#/tune" data-route="tune"><svg class="ic" aria-hidden="true"><use href="#i-waveform"/></svg><span>Tune</span></a>
 </nav>
 <header class="topbar">
   <nav class="knav" id="knav" aria-label="Main">
@@ -1138,7 +1138,9 @@ body.on-launch .topbar,body.on-launch .skip{display:none}
     </div>
     <div class="row">
       <input type="text" id="wrTitle" placeholder="Song name" autocomplete="off" style="flex:1;min-width:0" aria-label="Song name for the sheet">
+      <button class="btn ghost" id="wrImport" title="Open MusicXML, MIDI, a PDF or a photo of sheet music">Import</button>
       <button class="btn" id="wrSave">Save</button>
+      <input type="file" id="wrImportFile" accept="image/*,.heic,.pdf,application/pdf,.musicxml,.xml,.mxl,.mid,.midi" multiple hidden>
     </div>
     <p class="msg" id="wrNote" hidden aria-live="polite"></p>
     <div class="wr-pop" id="wrAsk" hidden role="alertdialog" aria-labelledby="wrAskQ">
@@ -6543,7 +6545,7 @@ fitFoldSync();
 $('playEmptyOwn').onclick=()=>{playOwn=true;playEmptySync();setTimeout(()=>{const t=$('tabInput');if(t){t.scrollIntoView({block:'center'});t.focus()}},50)};
 $('playEmptyCont').onclick=()=>homeOpen('practice');
 /* phones: the bottom bar's More opens the same menu as the top bar's button */
-$('tbMore').onclick=e=>{e.stopPropagation();const t=$('navTog');if(t.getAttribute('aria-expanded')!=='true')t.click();window.scrollTo({top:0})};
+if($('tbMore'))$('tbMore').onclick=e=>{e.stopPropagation();const t=$('navTog');if(t.getAttribute('aria-expanded')!=='true')t.click();window.scrollTo({top:0})};
 /* tuning pop-up: the Tune screen's tuning panel (strings, presets, sound) moves into a dialog over Play or Play mode and
    moves back when it closes; in Play mode the neck reloads in the new tuning */
 function openTuneDlg(){const d=$('tuneDlg');if(d.open)return;$('tuneDlgBody').appendChild($('tunePanel'));renderTuning();d.showModal()}
@@ -9624,6 +9626,22 @@ function openInWrite(it){
     wrAsk('The sheet has changes that are not saved. Open “'+(title||'this song')+'” instead?',null,[{t:'Open it',fn:go},{t:'Keep my sheet',ghost:true}]);
   else go();
 }
+/* Import in Write: a MusicXML or MIDI file opens on the sheet (after the same time-signature question as a song);
+   photos and PDFs go to the Import screen, where the pages are chosen and the reading is checked */
+$('wrImport').onclick=()=>$('wrImportFile').click();
+$('wrImportFile').addEventListener('change',async e=>{
+  const files=[...(e.target.files||[])];e.target.value='';if(!files.length)return;
+  if(files.some(f=>/^image\//.test(f.type)||/pdf$/i.test(f.type)||/\.(pdf|heic|heif|jpe?g|png|webp)$/i.test(f.name))){setView('analyze');$('im-sheet').click();importSheetFiles(files);return}
+  wrSay('Reading '+files[0].name+'…');
+  try{
+    const sh=await readSheetFiles(files,{say:t=>wrSay(t),busy:t=>{if(t!=null)wrSay(t)},busyId:'wrNote'});
+    const mel=melOf(sh.notes||[]);if(!mel.length)throw new Error('No notes were found in this file.');
+    const base={songId:null,title:(sh.title||files[0].name.replace(/\.[^.]+$/,'')).trim(),dirty:true};
+    const go=()=>{wrSay('');wrAskTs(mel,base,sh.tempo?Math.max(40,Math.min(160,Math.round(sh.tempo))):null)};
+    if(wr.dirty&&wr.score&&!wrIsEmpty(wr.score))wrAsk('The sheet has changes that are not saved. Open “'+(base.title||'this file')+'” instead?',null,[{t:'Open it',fn:go},{t:'Keep my sheet',ghost:true}]);
+    else go();
+  }catch(err){wrSay(err&&err.message||'Could not read this file.',true)}
+});
 /* save the sheet as a saved song: the one it was opened from, else the one with this name, else a new one */
 function saveWrite(){
   const s=wr.score;if(!s)return;
