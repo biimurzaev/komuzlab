@@ -9100,7 +9100,7 @@ function wrShiftMove(g,e){
   renderWrite();
   try{if(typeof pluck==='function')ev.ps.forEach(q=>pluck(q.m+semis,0,null,.5))}catch(_){}
 }
-var wrPtrs=new Map(),wrG=null; // pointers down on the staff ({x, y, t: ms of their last event}); the gesture in progress
+var wrPtrs=new Map(),wrG=null,wrLastTap=null; // pointers down on the staff ({x, y, t: ms of their last event}); the gesture in progress
 /* forget every tracked pointer and the gesture in progress: an up/cancel that never came (lost capture), leaving the
    view, the page hidden. (var: setView may call this before the line above has run) */
 function wrPtrReset(){
@@ -9142,31 +9142,44 @@ function wrPinchEnd(){
     if(wrPtrs.size===2){wrPinchStart();return}
     if(wrPtrs.size>2||(wrG&&wrG.pinch))return;
     const h=hitTest(e.clientX,e.clientY),touch=e.pointerType!=='mouse';
+    const lt=wrLastTap,second=touch&&lt&&now-lt.t<400&&Math.hypot(e.clientX-lt.x,e.clientY-lt.y)<48;wrLastTap=null;
+    if(second&&(!h||h.onEv==null)){ // tap, then press again: drag to select, like the mouse
+      wrG={id:e.pointerId,touch,h,x0:e.clientX,y0:e.clientY,t0:now,p0:wrPoint(e.clientX,e.clientY),moved:false,mode:'band0',staff:false};
+      wrShowBubble('Drag to select',e.clientX,e.clientY-56);return}
     if(!h){ // off the lines: a finger scrolls, the mouse may drag a selection band
-      wrG=touch?{id:e.pointerId,touch,scroll:true,lx:e.clientX,ly:e.clientY}:{id:e.pointerId,touch,x0:e.clientX,y0:e.clientY,p0:wrPoint(e.clientX,e.clientY),moved:false,mode:'band0'};
+      wrG=touch?{id:e.pointerId,touch,scroll:true,lx:e.clientX,ly:e.clientY,x0:e.clientX,y0:e.clientY}:{id:e.pointerId,touch,x0:e.clientX,y0:e.clientY,p0:wrPoint(e.clientX,e.clientY),moved:false,mode:'band0'};
       return;
     }
     if(!touch&&e.shiftKey&&h.onEv!=null){wrExtendTo({bar:h.bar,ev:h.onEv});return} // Shift+click: extend the range
     // the mouse off a head: a drag (any direction) is a selection band, a click on the staff enters a note
     const p0=wrPoint(e.clientX,e.clientY),staff=!!p0&&wrInStaffBand(wr.lay,p0.x,p0.y);
-    wrG={id:e.pointerId,touch,h,dia0:h.dia,x0:e.clientX,y0:e.clientY,t0:now,moved:false,mode:h.onEv!=null?'select':touch?'place':'band0',
+    wrG={id:e.pointerId,touch,h,dia0:h.dia,x0:e.clientX,y0:e.clientY,t0:now,moved:false,mode:h.onEv!=null?'select':touch?'tap0':'band0',
       p0,staff,inRange:h.onEv!=null&&wrRangeOk()&&wrInRange(wr.range,h.bar,h.onEv)};
     if(h.onEv!=null){const g0=wrG,cx=e.clientX,cy=e.clientY;wrRing(cx,cy);
       g0.hold=setTimeout(()=>{if(wrG!==g0||g0.moved)return;wrRingOff();g0.mode='lift';g0.cur0=wr.cur;
         if(!g0.inRange){const pt={bar:h.bar,ev:h.onEv};wr.range={a:pt,b:{...pt}};wr.rgap=null;wr.sel=null}
         wrHideHints();renderWrite();wrShowBubble('Slide to move · let go for the menu',cx,cy-56);try{navigator.vibrate&&navigator.vibrate(15)}catch(_){}},500)}
-    if(wrG.mode==='place'||(wrG.mode==='band0'&&staff&&!wr.range&&!wr.selMode)){const top=wrShowGhost(h,e.clientX);wrShowBubble(wrHitName(h),e.clientX,touch?e.clientY-56:top-6)}
+    if(wrG.mode==='tap0'){const g0=wrG,cx=e.clientX,cy=e.clientY;wrRing(cx,cy);
+      g0.hold=setTimeout(()=>{if(wrG!==g0||g0.moved)return;wrRingOff();g0.mode='place';g0.y0=g0.ly||cy;
+        const top=wrShowGhost(g0.h,g0.x0);wrShowBubble(wrHitName(g0.h)+' · slide for pitch',g0.x0,g0.y0-56);try{navigator.vibrate&&navigator.vibrate(15)}catch(_){}},500)}
+    if(wrG.mode==='band0'&&staff&&!wr.range&&!wr.selMode&&!touch){const top=wrShowGhost(h,e.clientX);wrShowBubble(wrHitName(h),e.clientX,touch?e.clientY-56:top-6)}
   });
   st.addEventListener('pointermove',e=>{
     if(wrPtrs.has(e.pointerId))wrPtrs.set(e.pointerId,{x:e.clientX,y:e.clientY,t:performance.now()});
     const g=wrG;
     if(g&&g.pinch){wrPinchMove();return}
     if(g&&g.id===e.pointerId&&g.scroll){ // the finger scrolls the page (and the staff sideways when zoomed in)
+      if(Math.hypot(e.clientX-g.x0,e.clientY-g.y0)>10)g.moved=true;
       st.scrollLeft-=e.clientX-g.lx;window.scrollBy(0,-(e.clientY-g.ly));g.lx=e.clientX;g.ly=e.clientY;return;
     }
     if(g&&g.id===e.pointerId){
+      if(g.mode==='tap0'){g.ly=e.clientY; // before the hold: moving the finger scrolls the page
+        if(Math.hypot(e.clientX-g.x0,e.clientY-g.y0)>10){clearTimeout(g.hold);wrRingOff();wrHideHints();
+          wrG={id:g.id,touch:true,scroll:true,lx:g.x0,ly:g.y0,x0:g.x0,y0:g.y0,moved:true};
+          st.scrollLeft-=e.clientX-g.x0;window.scrollBy(0,-(e.clientY-g.y0));wrG.lx=e.clientX;wrG.ly=e.clientY}
+        return}
       const dy=e.clientY-g.y0;
-      if(g.touch){ // a quick flick is a scroll: no note; the page moves by what the finger has travelled so far
+      if(g.touch&&g.mode==='select'){ // a quick flick is a scroll: no note; the page moves by what the finger has travelled so far
         const L0=wr.lay&&wr.lay.lines[g.h.line];
         if(wrIsFlick(e.clientX-g.x0,dy,performance.now()-g.t0,Math.max(L0?L0.lineGap/2:0,8))){
           wrHideHints();wrG={id:g.id,touch:true,scroll:true,lx:g.x0,ly:g.y0};
@@ -9253,6 +9266,7 @@ function wrPinchEnd(){
       if(!cancel&&base&&g.semis&&wrRangeOk())wrPush({score:KScore.transposeRange(base,wr.range.a,wr.range.b,g.semis).score});else renderWrite();
       return;
     }
+    if(g.touch&&!cancel&&(g.mode==='tap0'||(g.scroll&&!g.moved)))wrLastTap={t:performance.now(),x:e.clientX,y:e.clientY}; // a tap: a second press may select
     if(cancel||g.scroll)return;
     if(g.mode==='band'){
       const r=g.p0?wrBandRange(wr.lay,g.p0,wrPoint(e.clientX,e.clientY)):null;
@@ -9261,7 +9275,7 @@ function wrPinchEnd(){
       return;
     }
     // a click (or a tap in Select mode) off the staff, with a range, or in Select mode: only the cursor moves
-    const cursorOnly=(g.mode==='band0'&&(!g.staff||wr.range))||(g.mode!=='select'&&wr.selMode);
+    const cursorOnly=g.mode==='tap0'||(g.mode==='band0'&&(g.touch||!g.staff||wr.range))||(g.mode!=='select'&&wr.selMode);
     if(cursorOnly||!g.h){
       wrNoRange();wr.sel=null;if(g.h)wr.cur={bar:g.h.bar,ev:g.h.ev};wrSaveDraft();renderWrite();return;
     }
