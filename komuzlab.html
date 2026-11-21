@@ -8684,7 +8684,7 @@ function wrDraw(){
     else if(ns.length){const l=ns[ns.length-1];cx=Math.min(l.getNoteHeadEndX()+10,staves[cb].getNoteEndX()+4)}
     else cx=staves[cb].getNoteStartX()+6;
     g.save();g.setStrokeStyle(col.blue);g.setLineWidth(2);g.beginPath();g.moveTo(cx,line.top-8);g.lineTo(cx,line.top+4*SP+8);g.stroke();g.restore();
-    lay.cursor={x:cx*z,bar:cb,ev:ce};
+    lay.cursor={x:cx*z,bar:cb,ev:ce,line:where[cb]};
   }
   {const gc=wrAlpha(col.ink,.32),ghost=(x,y,w,clef)=>{if(w<24)return;try{const st=new VF.Stave(x,y,w,{space_above_staff_ln:0,space_below_staff_ln:0,fill_style:gc});st.setStyle({strokeStyle:gc,fillStyle:gc});if(clef)st.addClef(KScore.ctx(s,s.bars.length-1).clef||'treble');st.setContext(g).draw()}catch(e){}};
     const lastL=L[L.length-1];if(lastL){const used=1+lastL.w.reduce((a,b)=>a+b,0),rest=W-used;if(rest>=48){const n=Math.max(1,Math.round(rest/Math.max(120,W/4))),bw=rest/n;for(let k=0;k<n;k++)ghost(used+k*bw,lastL.top,bw,false)}}
@@ -8963,6 +8963,20 @@ function wrHitName0(h){
   return wrNoteName(h.dia,a);
 }
 /* ghost head centred at client x cx on h's staff step; returns its top in client px */
+/* a finger held still on the staff (500 ms, a ring fills): the coming note shows at the insertion point, not under the
+   finger, starting at the previous note's pitch; sliding up/down changes it, letting go enters it there */
+function wrHoldToAdd(g0){
+  wrRing(g0.x0,g0.y0);
+  g0.hold=setTimeout(()=>{
+    if(wrG!==g0||g0.moved)return;wrRingOff();
+    const c=wr.lay&&wr.lay.cursor,L=c&&wr.lay.lines[c.line],p=wrPoint(0,0);if(!c||!L||!p)return;
+    const dia=wrRefDia(wr.score.bars,wr.cur,wrClefAt(c.bar));
+    g0.mode='place';g0.y0=g0.ly!=null?g0.ly:g0.y0;g0.dia0=dia;
+    g0.h={bar:c.bar,ev:c.ev,dia,line:c.line};g0.gx=p.r.left+c.x+L.lineGap*.9;
+    wrShowBubble(wrHitName(g0.h)+' · slide for pitch',g0.gx,wrShowGhost(g0.h,g0.gx)-6);
+    try{navigator.vibrate&&navigator.vibrate(15)}catch(_){}
+  },500);
+}
 function wrShowGhost(h,cx){
   const g=$('wrGhost'),L=wr.lay&&wr.lay.lines[h.line],p=wrPoint(0,0);if(!L||!p)return 0;
   if(h.col!=null){const B=L.bars.find(b=>b.i===h.bar);if(B&&B.evX[h.col]!=null)cx=p.r.left+B.evX[h.col]+L.lineGap*.6} // stacks on the note
@@ -9146,8 +9160,9 @@ function wrPinchEnd(){
     if(second&&(!h||h.onEv==null)){ // tap, then press again: drag to select, like the mouse
       wrG={id:e.pointerId,touch,h,x0:e.clientX,y0:e.clientY,t0:now,p0:wrPoint(e.clientX,e.clientY),moved:false,mode:'band0',staff:false};
       wrShowBubble('Drag to select',e.clientX,e.clientY-56);return}
-    if(!h){ // off the lines: a finger scrolls, the mouse may drag a selection band
-      wrG=touch?{id:e.pointerId,touch,scroll:true,lx:e.clientX,ly:e.clientY,x0:e.clientX,y0:e.clientY}:{id:e.pointerId,touch,x0:e.clientX,y0:e.clientY,p0:wrPoint(e.clientX,e.clientY),moved:false,mode:'band0'};
+    if(!h){ // off the lines: a finger taps, holds or scrolls; the mouse may drag a selection band
+      wrG=touch?{id:e.pointerId,touch,h:null,x0:e.clientX,y0:e.clientY,t0:now,moved:false,mode:'tap0'}:{id:e.pointerId,touch,x0:e.clientX,y0:e.clientY,p0:wrPoint(e.clientX,e.clientY),moved:false,mode:'band0'};
+      if(touch)wrHoldToAdd(wrG);
       return;
     }
     if(!touch&&e.shiftKey&&h.onEv!=null){wrExtendTo({bar:h.bar,ev:h.onEv});return} // Shift+click: extend the range
@@ -9159,9 +9174,7 @@ function wrPinchEnd(){
       g0.hold=setTimeout(()=>{if(wrG!==g0||g0.moved)return;wrRingOff();g0.mode='lift';g0.cur0=wr.cur;
         if(!g0.inRange){const pt={bar:h.bar,ev:h.onEv};wr.range={a:pt,b:{...pt}};wr.rgap=null;wr.sel=null}
         wrHideHints();renderWrite();wrShowBubble('Slide to move · let go for the menu',cx,cy-56);try{navigator.vibrate&&navigator.vibrate(15)}catch(_){}},500)}
-    if(wrG.mode==='tap0'){const g0=wrG,cx=e.clientX,cy=e.clientY;wrRing(cx,cy);
-      g0.hold=setTimeout(()=>{if(wrG!==g0||g0.moved)return;wrRingOff();g0.mode='place';g0.y0=g0.ly||cy;
-        const top=wrShowGhost(g0.h,g0.x0);wrShowBubble(wrHitName(g0.h)+' · slide for pitch',g0.x0,g0.y0-56);try{navigator.vibrate&&navigator.vibrate(15)}catch(_){}},500)}
+    if(wrG.mode==='tap0')wrHoldToAdd(wrG);
     if(wrG.mode==='band0'&&staff&&!wr.range&&!wr.selMode&&!touch){const top=wrShowGhost(h,e.clientX);wrShowBubble(wrHitName(h),e.clientX,touch?e.clientY-56:top-6)}
   });
   st.addEventListener('pointermove',e=>{
@@ -9215,6 +9228,8 @@ function wrPinchEnd(){
       if(g.mode!=='place')return;
       const L=wr.lay&&wr.lay.lines[g.h.line];if(!L)return;
       const clef=wrClefAt(g.h.bar);
+      if(g.gx!=null){g.h=Object.assign({},g.h,{dia:wrDragDia(g.dia0,dy,Math.max(L.lineGap/2,8),clef)});
+        wrShowBubble(wrHitName(g.h),g.gx,wrShowGhost(g.h,g.gx)-6);return}
       let dia;
       if(g.touch)dia=wrDragDia(g.dia0,dy,Math.max(L.lineGap/2,8),clef); // a finger: one step per 8+ px of travel
       else{const p=wrPoint(e.clientX,e.clientY);dia=wrYToDia(p.y,g.h.top!=null?g.h.top:L.staveTopY,L.lineGap,clef)}
