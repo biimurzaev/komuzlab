@@ -254,7 +254,9 @@ function tabMapPaint(){const box=$('tabMap'),svg=$('tabMapSvg');if(!box||!svg)re
     MK.forEach(o=>{h+='<circle cx="'+X(o)+'" cy="44" r="1.6" fill="#F3ECE0" opacity=".8"/>'});
     h+='<rect x="23" y="4" width="2.4" height="44" fill="#CFCFCB"/>';
     for(let k=1;k<=3;k++)h+='<rect x="0" y="'+(Y(k)-.6)+'" width="320" height="1.2" fill="rgba(236,224,204,.85)"/>';
-    cnt.forEach((c,key)=>{const [k,o]=key.split(',').map(Number),r=2.6+3.2*Math.sqrt(c/mx);h+='<circle cx="'+X(o)+'" cy="'+Y(k)+'" r="'+r.toFixed(1)+'" fill="rgba(255,227,207,'+(.35+.5*c/mx).toFixed(2)+')"/>'});
+    cnt.forEach((c,key)=>{const [k,o]=key.split(',').map(Number),r=2.6+3.6*Math.sqrt(c/mx);h+='<circle cx="'+X(o)+'" cy="'+Y(k)+'" r="'+r.toFixed(1)+'" fill="rgba(232,135,95,'+(.25+.75*c/mx).toFixed(2)+')"/>'});
+    const fr=ns.map(n=>n.off|0).filter(o=>o>0).sort((a,b)=>a-b),lo=fr[Math.floor(fr.length*.1)],hi=fr[Math.floor(fr.length*.9)];
+    $('tmSub').textContent='Brighter is played more'+(fr.length?' · hand at '+(lo===hi?'fret '+lo:lo+'–'+hi):'');ctxUpdate();
     for(let o=0;o<=14;o++)h+='<text x="'+X(o)+'" y="62" text-anchor="middle" font-size="8.5" fill="'+(MK.includes(o)?'#F1E7D8':'#A99A88')+'" font-family="var(--font)">'+o+'</text>';
     svg.innerHTML=h+'<g id="tmCur"></g>'}
   const cur=tabMapCur>=0&&staffNotes[tabMapCur]&&!staffNotes[tabMapCur].miss?staffNotes[tabMapCur]:null;let o='';
@@ -348,7 +350,7 @@ function renderStaff(){queueMicrotask(tabMapPaint);
 const player={on:false,timers:[],row:null,line:0,mode:'whole',reps:2,count:0,swing:false};
 const swT=b=>{b=Math.round(b*1e6)/1e6;const w=Math.floor(b),f=b-w;return w+(f<0.5?f*4/3:2/3+(f-0.5)*2/3)};
 function setSwing(on){player.swing=!!on;const b=$('swingBtn');if(b)b.setAttribute('aria-pressed',player.swing)}
-function markNow(i){tabMapCur=i;tabMapPaint();
+function markNow(i){
   $('staff').querySelectorAll('.nt.now').forEach(g=>g.classList.remove('now'));
   const g=$('staff').querySelector('.nt[data-i="'+i+'"]');if(g)g.classList.add('now');
   staffRows.forEach(r=>r.el.classList.toggle('active',i>=r.from&&i<=r.to));

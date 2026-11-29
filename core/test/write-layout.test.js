@@ -11,7 +11,7 @@ assert.ok(a > 0 && b > a, 'wr-pure block found');
 const W = new Function(html.slice(a, b) +
   '\nreturn {wrKeySpec, wrVfKey, WR_ACC, wrPackLines, wrStretch, wrTupGroups, wrFallbackX, wrBarNoteWidth,' +
   ' wrTopDia, wrYToDia, wrDiaToY, wrDragDia, wrNearDia, wrNoteName, wrSemitone, wrPrevAt, wrEditTarget, wrRefDia, wrHit,' +
-  ' wrClampZoom, wrZoomStep, wrKeyName, wrParseTs, wrPickupBeats};')();
+  ' wrClampZoom, wrZoomStep, wrKeyName, wrParseTs, wrPickupBeats, wrPerLine, WR_PAGE};')();
 
 test('key specs and staff keys', () => {
   assert.equal(W.wrKeySpec(0), 'C');
@@ -189,11 +189,12 @@ test('hit-testing against the layout map', () => {
 test('zoom steps', () => {
   assert.equal(W.wrZoomStep(1, 1), 1.25);
   assert.equal(W.wrZoomStep(1, -1), 0.75);
-  assert.equal(W.wrZoomStep(3, 1), 3);
+  assert.equal(W.wrZoomStep(3, 1), 4);
+  assert.equal(W.wrZoomStep(4, 1), 4);
   assert.equal(W.wrZoomStep(0.75, -1), 0.75);
   assert.equal(W.wrZoomStep(1.8, 1), 2);
   assert.equal(W.wrZoomStep(1.8, -1), 1.5);
-  assert.equal(W.wrClampZoom(5), 3);
+  assert.equal(W.wrClampZoom(5), 4);
   assert.equal(W.wrClampZoom(0.2), 0.75);
   assert.equal(W.wrClampZoom(1.234), 1.23);
 });
@@ -241,4 +242,15 @@ test('custom time signatures and pickup beats', () => {
   assert.equal(W.wrPickupBeats(4, 4), 0);
   assert.equal(W.wrPickupBeats('x', 4), 0);
   assert.equal(W.wrPickupBeats(-1, 3), 0);
+});
+
+test('a page line holds a set number of bars by the time signature (like A4), whatever the screen', () => {
+  assert.equal(W.wrPerLine([4, 4]), 4);
+  assert.equal(W.wrPerLine([3, 4]), 4);
+  assert.equal(W.wrPerLine([2, 4]), 4);
+  assert.equal(W.wrPerLine([6, 8]), 4);
+  assert.equal(W.wrPerLine([5, 4]), 3);
+  assert.equal(W.wrPerLine([12, 8]), 3);
+  assert.equal(W.wrPerLine([7, 4]), 2);
+  assert.ok(W.WR_PAGE > 0);
 });

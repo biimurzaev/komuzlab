@@ -509,6 +509,23 @@ function homeOpen(mode){const L=lsGet('komuz-last');if(!L||!L.src)return;Transpo
 $('homePractice').onclick=()=>homeOpen('practice');
 /* Home: the komuz opens Play mode on the song you were learning (Books first if there is none); Wait for me opens it
    with the song waiting for you; Hum a tune opens Create with the hum recorder */
+/* the camera: Play mode's face-on komuz (body left, neck right), tilted so the neck points up right; drawn once, still */
+function hmCam(W,H){const c=KNeck.camFor({view:KNeck.VIEWS.front,zoom:0,focusX:50,W,H,t:0,amp:0});c.roll+=HM_TILT;c.f*=HM_SIZE;
+  const h=KNeck.project(c,-KNeck.HEAD,.35,0),e=KNeck.project(c,KNeck.END,.35,0);c.cx+=(W*.5-(h.x+e.x)/2)/W;c.cy+=(H*.3-(h.y+e.y)/2)/H;return c}
+const HM_TILT=-.6,HM_SIZE=.62;
+let hmRAF=0,hmBg=null,hmKey='',hmLast=0;
+function hmStart(){cancelAnimationFrame(hmRAF);hmLast=0;hmPaint(performance.now())}
+function hmPaint(tm){hmRAF=0;const cv=$('hmCv');if(!cv||curScreen!=='home'||pOpen)return;
+  const still=true;if(!still&&tm-hmLast<33){hmRAF=requestAnimationFrame(hmPaint);return}hmLast=tm;
+  const W=cv.clientWidth,H=cv.clientHeight;if(!W||!H)return;const D=LITE?1:Math.min(2,devicePixelRatio||1);
+  if(still&&cv.dataset.drawn===W+'x'+H)return; // drawn already and it never changes: opening Home is instant
+  if(cv.width!==Math.round(W*D)||cv.height!==Math.round(H*D)){cv.width=Math.round(W*D);cv.height=Math.round(H*D)}
+  if(hmKey!==W+'x'+H){hmKey=W+'x'+H;hmBg=document.createElement('canvas');hmBg.width=W;hmBg.height=H;try{KLLaunch.backdrop(hmBg.getContext('2d'),W,H,'roof')}catch(e){hmBg=null}}
+  if(nvFont==='system-ui')nvFont=getComputedStyle(document.body).fontFamily;
+  const keep=[nvNow,nvFlashes];nvNow=null;nvFlashes=[];
+  nvOut={cv,W,H,dpr:D,cam:hmCam(W,H),bg:hmBg};try{nvDraw(tm);cv.dataset.drawn=W+'x'+H}finally{nvOut=null;nvNow=keep[0];nvFlashes=keep[1]}
+  if(!still)hmRAF=requestAnimationFrame(hmPaint)}
+if(window.ResizeObserver)new ResizeObserver(()=>{if(curScreen==='home')hmStart()}).observe($('hmCv'));
 const hmHas=()=>{const L=lsGet('komuz-last');return !!(L&&L.src)};
 $('hmKomuz').onclick=()=>{if(hmHas())homeOpen('3d');else setView('songs')};
 $('hmLearn').onclick=()=>homeOpen('practice');

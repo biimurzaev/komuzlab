@@ -44,6 +44,7 @@ let pOpen=false,nvRAF=0,nvLast=0,wakeLock=null,nvW=0,nvH=0,nvDPR=1,nvFont='syste
 /* filled by the song (play along): nvNow = KNeck.at(…) {cur,next,win} or null; nvPlaying while it plays; nvGlow = 1 on each new note */
 let nvNow=null,nvPlaying=false,nvGlow=0;
 let nvFlashes=[]; // pressed spots {s,off,t0}
+let nvOut=null; // {cv,W,H,dpr,cam,bg}: nvDraw paints there instead (Home's komuz)
 const NVC={from:KNeck.VIEWS[NV.view],to:KNeck.VIEWS[NV.view],blend:1,amp:0,focus:22};
 const nvBand={a:0,b:0,on:0};
 const nvSec=()=>performance.now()/1000;
@@ -91,8 +92,8 @@ function nvFrame(tm){nvRAF=0;if(!pOpen){nvLast=0;return}
 const nvGrain=Array.from({length:46},(_,i)=>({z:(Math.sin(i*12.9898)*43758.5453%1+1)%1*2-1,x0:-12+((i*37)%30),x1:62+((i*53)%40),a:.05+((i*7)%5)*.02}));
 const NV_DOTS=[2,4,5,7,9,12]; // the painted dots on the Play-mode neck: the octave at 12, none at 13
 function nvDraw(tm){
-  const cv=$('nvNeck'),g=cv.getContext('2d'),W=nvW,H=nvH;if(!W||!H)return;
-  const cam=nvCamAt(tm);nvCamera=cam;
+  const O=nvOut,cv=O?O.cv:$('nvNeck'),g=cv.getContext('2d'),W=O?O.W:nvW,H=O?O.H:nvH;if(!W||!H)return;
+  const cam=O?O.cam:nvCamAt(tm);if(!O)nvCamera=cam;
   const K=KNeck,P=(x,y,z)=>K.project(cam,x,y,z),half=K.halfW,sz=K.stringZ,noteX=K.noteX,J=K.JOINT;
   const rm=RM.matches,t=tm/1000,now=nvSec();
   const line=(a,b,w,c)=>{g.beginPath();g.moveTo(a.x,a.y);g.lineTo(b.x,b.y);g.lineWidth=w;g.strokeStyle=c;g.stroke()};
@@ -101,9 +102,9 @@ function nvDraw(tm){
   const poly=(ps,fill)=>{path(ps);g.fillStyle=fill;g.fill()};
   const flat=(pts,y)=>pts.map(([x,z])=>P(x,y||0,z));
   const circ=(cx,cz,r,n)=>Array.from({length:n||28},(_,i)=>{const a=i/(n||28)*Math.PI*2;return [cx+Math.cos(a)*r,cz+Math.sin(a)*r]});
-  g.setTransform(nvDPR,0,0,nvDPR,0,0);g.clearRect(0,0,W,H);
+  const D=O?O.dpr:nvDPR,BG=O?O.bg:nvBgC;g.setTransform(D,0,0,D,0,0);g.clearRect(0,0,W,H);
   // studio backdrop: charcoal, lit from above
-  if(nvBgC&&nvBgC.width)g.drawImage(nvBgC,0,0,W,H);
+  if(BG&&BG.width)g.drawImage(BG,0,0,W,H);
   else{const vg=g.createRadialGradient(W*.55,H*.15,0,W*.5,H*.4,Math.max(W,H)*.9);vg.addColorStop(0,'#4B4A48');vg.addColorStop(.5,'#272625');vg.addColorStop(1,'#0F0F0E');g.fillStyle=vg;g.fillRect(0,0,W,H)}
   const X0=-K.HEAD,X1=K.END,BR=K.BRIDGE,TAIL=K.TAIL;
   // body (outline traced from a komuz drawing): about twice the neck's width at the joint, a narrow waist of dark wood,
@@ -157,7 +158,7 @@ function nvDraw(tm){
   // semitone numbers past the far edge, upright
   const win=nvNow?nvNow.win:null;
   g.textAlign='center';g.textBaseline='middle';
-  for(let o=1;o<=K.MAXO;o++){const p=P(noteX(o),1.2,-bh(noteX(o))-2.6),inW=win!=null&&o>=win&&o<=win+3;
+  if(!O)for(let o=1;o<=K.MAXO;o++){const p=P(noteX(o),1.2,-bh(noteX(o))-2.6),inW=win!=null&&o>=win&&o<=win+3;
     g.font=`${inW?600:400} ${Math.max(9,Math.min(15,p.k*2.4))}px ${nvFont}`;
     g.fillStyle=inW?'#F3C9B4':NV_DOTS.includes(o)?'rgba(241,231,216,.75)':'rgba(169,154,136,.6)';g.fillText(o,p.x,p.y)}
   if(nvNow&&nvBand.on>.01&&!nums){const p=P((nvBand.a+nvBand.b)/2,1.2,-half(20)-6.5);g.font=`500 13px ${nvFont}`;g.fillStyle=`rgba(232,135,95,${nvBand.on})`;g.fillText('Position '+posTag(nvNow.win),p.x,p.y)}
@@ -197,7 +198,7 @@ function nvDraw(tm){
     if(NV.names){const tx=nm(tuning[f.s]+f.off),y=Math.max(14,p.y-r*1.6-10);g.font=`600 13px ${nvFont}`;const w=g.measureText(tx).width+14;
       g.fillStyle=`rgba(20,17,15,${.8*a})`;g.beginPath();g.roundRect?g.roundRect(p.x-w/2,y-11,w,22,11):g.rect(p.x-w/2,y-11,w,22);g.fill();
       g.fillStyle=`rgba(241,231,216,${a})`;g.fillText(tx,p.x,y+.5)}}
-  nvDrawStrip();
+  if(!O)nvDrawStrip();
 }
 /* the strip under the neck: the song's tab (or its notes on a staff) scrolling past a playhead, the same px per beat in both */
 const nvPx=()=>Math.max(56,$('nvStripWrap').clientWidth/9);

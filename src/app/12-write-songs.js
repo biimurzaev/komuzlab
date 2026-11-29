@@ -27,10 +27,10 @@ function wrAsk(q,body,btns){
 }
 function wrAskClose(){$('wrAsk').hidden=true;$('wrAskBody').innerHTML='';$('wrAskBtns').innerHTML=''}
 /* put a score on the sheet as a fresh start (no undo history) */
-function wrLoad(score,o){
+function wrLoad(score,o){wrFull(true);
   wrAskClose();wrOpenPick(false);wrOpenSyms(false);wrSay('');
   wr.score=score;wr.cur={bar:0,ev:0};wr.sel=null;wrNoRange();wr.undo=[];wr.redo=[];
-  wr.songId=o.songId||null;wr.dirty=!!o.dirty;$('wrTitle').value=o.title||'';
+  wr.songId=o.songId||null;wr.dirty=!!o.dirty;$('wrTitle').value=o.title||'';$('wrBarTtl').textContent=o.title||'Untitled song';
   wrSaveDraft();wrInfo();renderWrite(); // renderWrite draws nothing until VexFlow is there; openWrite draws it then
 }
 /* rebuild a sheet from notes; on lengths it cannot write it says so and the current sheet stays */
@@ -103,7 +103,21 @@ document.querySelectorAll('.tune-seg [data-go]').forEach(b=>b.onclick=()=>{locat
 $('wrImport').onclick=()=>$('wrImportFile').click();
 $('crImport').onclick=()=>$('wrImportFile').click();
 $('crHum').onclick=()=>{if(typeof humOpen==='function')humOpen({})};
-$('crWrite').onclick=()=>{const v=$('v-write');if(v)v.scrollIntoView({behavior:RM.matches?'auto':'smooth',block:'start'})};
+/* Create: your songs (the ones with a sheet) as books; a song or New song opens the sheet in its own full-screen window */
+function wrFull(on){const sc=document.querySelector('[data-screen="write"]');if(!sc||sc.classList.contains('wr-on')===on)return;
+  sc.classList.toggle('wr-on',on);document.body.classList.toggle('wr-full',on);
+  if(on){$('wrBarTtl').textContent=$('wrTitle').value.trim()||'Untitled song';scrollTo(0,0);openWrite()}else crRender()}
+function crRender(){const el=$('crSongs');if(!el)return;const list=myAll().filter(s=>s&&s.score&&s.score.bars).sort((a,b)=>(b.updated||0)-(a.updated||0));
+  el.innerHTML='';$('crEmpty').hidden=!!list.length;
+  list.forEach((sg,i)=>{const it=myItem(sg),bt=document.createElement('button');bt.type='button';bt.className='cov';
+    bt.innerHTML=`<span class="bk"><svg viewBox="0 0 120 170" aria-hidden="true">${coverArt(it,'cr'+i+'_')}</svg></span><span class="ct"></span><span class="cb"></span>`;
+    bt.querySelector('.ct').textContent=sg.title||'Untitled';bt.querySelector('.cb').textContent=plural(sg.score.bars.length,'bar');
+    bt.onclick=()=>{wrFull(true);openInWrite(it)};el.appendChild(bt)})}
+$('crNew').onclick=()=>{if(wr.dirty&&wr.score){const pend=lsGet('komuz-write-pending')||[];pend.unshift({score:wr.score,title:$('wrTitle').value,songId:wr.songId,dirty:true});lsSet('komuz-write-pending',pend.slice(0,5))}
+  wrLoad(KScore.newScore(),{})};
+$('wrClose').onclick=()=>wrFull(false);
+$('wrDone').onclick=()=>{if(!$('wrTitle').value.trim()){saveWrite();return}saveWrite();setTimeout(()=>{if(!wr.dirty)wrFull(false)},600)};
+$('wrTitle').addEventListener('input',()=>{$('wrBarTtl').textContent=$('wrTitle').value.trim()||'Untitled song'});
 $('wrImportFile').addEventListener('change',async e=>{
   const files=[...(e.target.files||[])];e.target.value='';if(!files.length)return;
   if(files.some(f=>/^image\//.test(f.type)||/pdf$/i.test(f.type)||/\.(pdf|heic|heif|jpe?g|png|webp)$/i.test(f.name))){setView('analyze');$('im-sheet').click();importSheetFiles(files);return}
@@ -250,26 +264,12 @@ const wrPlayToggle=()=>{if(wr.playing)wrPlayStop();else wrPlay()};
 /* the centre of the bottom bar on Tab and Write: play / pause what the page shows. Pause keeps the place: Write puts
    the cursor on the note that was sounding, Tab (the whole song) goes on from the note it stopped at */
 var tbResume=null;
-function tbMode(r){const bar=$('tabBar'),b=$('tbPlay');if(!bar||!b)return;
-  const items=[...bar.querySelectorAll(':scope>a,:scope>button')],before=new Map(items.map(el=>[el,el.getBoundingClientRect()]));
-  const m=r==='play'||r==='write'?r:'';if(m)bar.dataset.mode=m;else delete bar.dataset.mode;
-  b.hidden=!m;$('tbPlayL').textContent=r==='write'?'Create':'Tab';if(r!=='play')tbResume=null;tbSync();
-  tbGlow(true);
-  if(RM.matches||!bar.offsetParent&&getComputedStyle(bar).position!=='fixed')return;
-  for(const el of items){const o=before.get(el),n=el.getBoundingClientRect();if(!o.width||!n.width)continue;const dx=o.left-n.left;
-    if(Math.abs(dx)>1&&el.animate)el.animate([{transform:'translateX('+dx+'px)'},{transform:'none'}],{duration:420,easing:'cubic-bezier(.3,1.25,.5,1)'})}}
-/* the glow under the open page (wider at the centre, so it shows either side of the button); none on other pages */
-function tbGlow(pluck){const bar=$('tabBar'),g=$('tbGlow');if(!bar||!g)return;
-  const act=bar.dataset.mode?$('tbPlay'):bar.querySelector(':scope>a[aria-current="page"]');
-  const r=act&&act.getBoundingClientRect();if(!r||!r.width){g.classList.remove('on');return}
-  const B=bar.getBoundingClientRect(),w=bar.dataset.mode||act.classList.contains('tb-main')?84:36;
-  g.style.width=w+'px';g.style.setProperty('--gx',(r.left+r.width/2-B.left-w/2)+'px');g.classList.add('on');
-  if(pluck){g.classList.remove('pl');void g.offsetWidth;g.classList.add('pl')}}
-addEventListener('resize',()=>tbGlow(false));
-function tbSync(){const bar=$('tabBar'),b=$('tbPlay');if(!bar||!b||b.hidden)return;
+function tbMode(r){const b=$('tbPlay');if(!b)return;const m=r==='play'||r==='write'?r:'';b.dataset.mode=m;b.hidden=!m;
+  $('tbPlayL').textContent=r==='write'?'Create':'Learn';if(r!=='play')tbResume=null;tbSync()}
+function tbSync(){const b=$('tbPlay'),bar=b;if(!b||b.hidden)return;
   let on=false;try{on=bar.dataset.mode==='write'?!!wr.playing:!!player.on}catch(e){}
   b.querySelector('use').setAttribute('href',on?'#i-pause':'#i-play');b.setAttribute('aria-label',(on?'Pause ':'Play ')+(bar.dataset.mode==='write'?'the sheet':'the tab'))}
-$('tbPlay').onclick=()=>{const m=$('tabBar').dataset.mode;
+$('tbPlay').onclick=()=>{const m=$('tbPlay').dataset.mode;
   if(m==='write'){const p=wr.playing;
     if(p){wrPlayStop();if(p.cur){wr.cur={bar:p.cur.bar,ev:p.cur.ev};renderWrite()}}else wrPlay()}
   else if(m==='play'){
