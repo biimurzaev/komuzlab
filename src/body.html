@@ -1,0 +1,808 @@
+
+</head><body>
+<!-- icons: Phosphor Icons, regular weight (MIT licence, phosphoricons.com) -->
+<svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false"><defs>
+<symbol id="i-arrow-clockwise" viewBox="0 0 256 256"><path d="M240,56v48a8,8,0,0,1-8,8H184a8,8,0,0,1,0-16H211.4L184.81,71.64l-.25-.24a80,80,0,1,0-1.67,114.78,8,8,0,0,1,11,11.63A95.44,95.44,0,0,1,128,224h-1.32A96,96,0,1,1,195.75,60L224,85.8V56a8,8,0,1,1,16,0Z"/></symbol>
+<symbol id="i-arrow-counter-clockwise" viewBox="0 0 256 256"><path d="M224,128a96,96,0,0,1-94.71,96H128A95.38,95.38,0,0,1,62.1,197.8a8,8,0,0,1,11-11.63A80,80,0,1,0,71.43,71.39a3.07,3.07,0,0,1-.26.25L44.59,96H72a8,8,0,0,1,0,16H24a8,8,0,0,1-8-8V56a8,8,0,0,1,16,0V85.8L60.25,60A96,96,0,0,1,224,128Z"/></symbol>
+<symbol id="i-arrow-left" viewBox="0 0 256 256"><path d="M224,128a8,8,0,0,1-8,8H59.31l58.35,58.34a8,8,0,0,1-11.32,11.32l-72-72a8,8,0,0,1,0-11.32l72-72a8,8,0,0,1,11.32,11.32L59.31,120H216A8,8,0,0,1,224,128Z"/></symbol>
+<symbol id="i-arrow-right" viewBox="0 0 256 256"><path d="M221.66,133.66l-72,72a8,8,0,0,1-11.32-11.32L196.69,136H40a8,8,0,0,1,0-16H196.69L138.34,61.66a8,8,0,0,1,11.32-11.32l72,72A8,8,0,0,1,221.66,133.66Z"/></symbol>
+<symbol id="i-arrows-out-simple" viewBox="0 0 256 256"><path d="M216,48V96a8,8,0,0,1-16,0V67.31l-50.34,50.35a8,8,0,0,1-11.32-11.32L188.69,56H160a8,8,0,0,1,0-16h48A8,8,0,0,1,216,48ZM106.34,138.34,56,188.69V160a8,8,0,0,0-16,0v48a8,8,0,0,0,8,8H96a8,8,0,0,0,0-16H67.31l50.35-50.34a8,8,0,0,0-11.32-11.32Z"/></symbol>
+<symbol id="i-backspace" viewBox="0 0 256 256"><path d="M216,40H68.53a16.08,16.08,0,0,0-13.72,7.77L9.14,123.88a8,8,0,0,0,0,8.24l45.67,76.11A16.08,16.08,0,0,0,68.53,216H216a16,16,0,0,0,16-16V56A16,16,0,0,0,216,40ZM61.67,204.12,68.53,200h0ZM216,200H68.53l-43.2-72,43.2-72H216ZM106.34,146.34,124.69,128l-18.35-18.34a8,8,0,0,1,11.32-11.32L136,116.69l18.34-18.35a8,8,0,0,1,11.32,11.32L147.31,128l18.35,18.34a8,8,0,0,1-11.32,11.32L136,139.31l-18.34,18.35a8,8,0,0,1-11.32-11.32Z"/></symbol>
+<symbol id="i-books" viewBox="0 0 256 256"><path d="M231.65,194.55,198.46,36.75a16,16,0,0,0-19-12.39L132.65,34.42a16.08,16.08,0,0,0-12.3,19l33.19,157.8A16,16,0,0,0,169.16,224a16.25,16.25,0,0,0,3.38-.36l46.81-10.06A16.09,16.09,0,0,0,231.65,194.55ZM136,50.15c0-.06,0-.09,0-.09l46.8-10,3.33,15.87L139.33,66Zm6.62,31.47,46.82-10.05,3.34,15.9L146,97.53Zm6.64,31.57,46.82-10.06,13.3,63.24-46.82,10.06ZM216,197.94l-46.8,10-3.33-15.87L212.67,182,216,197.85C216,197.91,216,197.94,216,197.94ZM104,32H56A16,16,0,0,0,40,48V208a16,16,0,0,0,16,16h48a16,16,0,0,0,16-16V48A16,16,0,0,0,104,32ZM56,48h48V64H56Zm0,32h48v96H56Zm48,128H56V192h48v16Z"/></symbol>
+<symbol id="i-caret-down" viewBox="0 0 256 256"><path d="M213.66,101.66l-80,80a8,8,0,0,1-11.32,0l-80-80A8,8,0,0,1,53.66,90.34L128,164.69l74.34-74.35a8,8,0,0,1,11.32,11.32Z"/></symbol>
+<symbol id="i-gear-six" viewBox="0 0 256 256"><path d="M128,80a48,48,0,1,0,48,48A48.05,48.05,0,0,0,128,80Zm0,80a32,32,0,1,1,32-32A32,32,0,0,1,128,160Zm109.94-52.79a8,8,0,0,0-3.89-5.4l-29.83-17-.12-33.62a8,8,0,0,0-2.83-6.08,111.91,111.91,0,0,0-36.72-20.67,8,8,0,0,0-6.46.59L128,41.85,97.88,25a8,8,0,0,0-6.47-.6A112.1,112.1,0,0,0,54.73,45.15a8,8,0,0,0-2.83,6.07l-.15,33.65-29.83,17a8,8,0,0,0-3.89,5.4,106.47,106.47,0,0,0,0,41.56,8,8,0,0,0,3.89,5.4l29.83,17,.12,33.62a8,8,0,0,0,2.83,6.08,111.91,111.91,0,0,0,36.72,20.67,8,8,0,0,0,6.46-.59L128,214.15,158.12,231a7.91,7.91,0,0,0,3.9,1,8.09,8.09,0,0,0,2.57-.42,112.1,112.1,0,0,0,36.68-20.73,8,8,0,0,0,2.83-6.07l.15-33.65,29.83-17a8,8,0,0,0,3.89-5.4A106.47,106.47,0,0,0,237.94,107.21Zm-15,34.91-28.57,16.25a8,8,0,0,0-3,3c-.58,1-1.19,2.06-1.81,3.06a7.94,7.94,0,0,0-1.22,4.21l-.15,32.25a95.89,95.89,0,0,1-25.37,14.3L134,199.13a8,8,0,0,0-3.91-1h-.19c-1.21,0-2.43,0-3.64,0a8.08,8.08,0,0,0-4.1,1l-28.84,16.1A96,96,0,0,1,67.88,201l-.11-32.2a8,8,0,0,0-1.22-4.22c-.62-1-1.23-2-1.8-3.06a8.09,8.09,0,0,0-3-3.06l-28.6-16.29a90.49,90.49,0,0,1,0-28.26L61.67,97.63a8,8,0,0,0,3-3c.58-1,1.19-2.06,1.81-3.06a7.94,7.94,0,0,0,1.22-4.21l.15-32.25a95.89,95.89,0,0,1,25.37-14.3L122,56.87a8,8,0,0,0,4.1,1c1.21,0,2.43,0,3.64,0a8.08,8.08,0,0,0,4.1-1l28.84-16.1A96,96,0,0,1,188.12,55l.11,32.2a8,8,0,0,0,1.22,4.22c.62,1,1.23,2,1.8,3.06a8.09,8.09,0,0,0,3,3.06l28.6,16.29A90.49,90.49,0,0,1,222.9,142.12Z"/></symbol>
+<symbol id="i-info" viewBox="0 0 256 256"><path d="M128,24A104,104,0,1,0,232,128,104.11,104.11,0,0,0,128,24Zm0,192a88,88,0,1,1,88-88A88.1,88.1,0,0,1,128,216Zm16-40a8,8,0,0,1-8,8,16,16,0,0,1-16-16V128a8,8,0,0,1,0-16,16,16,0,0,1,16,16v40A8,8,0,0,1,144,176ZM112,84a12,12,0,1,1,12,12A12,12,0,0,1,112,84Z"/></symbol>
+<symbol id="i-list" viewBox="0 0 256 256"><path d="M224,128a8,8,0,0,1-8,8H40a8,8,0,0,1,0-16H216A8,8,0,0,1,224,128ZM40,72H216a8,8,0,0,0,0-16H40a8,8,0,0,0,0,16ZM216,184H40a8,8,0,0,0,0,16H216a8,8,0,0,0,0-16Z"/></symbol>
+<symbol id="i-microphone" viewBox="0 0 256 256"><path d="M128,176a48.05,48.05,0,0,0,48-48V64a48,48,0,0,0-96,0v64A48.05,48.05,0,0,0,128,176ZM96,64a32,32,0,0,1,64,0v64a32,32,0,0,1-64,0Zm40,143.6V240a8,8,0,0,1-16,0V207.6A80.11,80.11,0,0,1,48,128a8,8,0,0,1,16,0,64,64,0,0,0,128,0,8,8,0,0,1,16,0A80.11,80.11,0,0,1,136,207.6Z"/></symbol>
+<symbol id="i-minus" viewBox="0 0 256 256"><path d="M224,128a8,8,0,0,1-8,8H40a8,8,0,0,1,0-16H216A8,8,0,0,1,224,128Z"/></symbol>
+<symbol id="i-music-notes" viewBox="0 0 256 256"><path d="M212.92,17.69a8,8,0,0,0-6.86-1.45l-128,32A8,8,0,0,0,72,56V166.08A36,36,0,1,0,88,196V110.25l112-28v51.83A36,36,0,1,0,216,164V24A8,8,0,0,0,212.92,17.69ZM52,216a20,20,0,1,1,20-20A20,20,0,0,1,52,216ZM88,93.75V62.25l112-28v31.5ZM180,184a20,20,0,1,1,20-20A20,20,0,0,1,180,184Z"/></symbol>
+<symbol id="i-pencil-simple-line" viewBox="0 0 256 256"><path d="M227.32,73.37,182.63,28.69a16,16,0,0,0-22.63,0L36.69,152A15.86,15.86,0,0,0,32,163.31V208a16,16,0,0,0,16,16H216a8,8,0,0,0,0-16H115.32l112-112A16,16,0,0,0,227.32,73.37ZM92.69,208H48V163.31l88-88L180.69,120ZM192,108.69,147.32,64l24-24L216,84.69Z"/></symbol>
+<symbol id="i-play-circle" viewBox="0 0 256 256"><path d="M128,24A104,104,0,1,0,232,128,104.11,104.11,0,0,0,128,24Zm0,192a88,88,0,1,1,88-88A88.1,88.1,0,0,1,128,216Zm48.24-94.78-64-40A8,8,0,0,0,100,88v80a8,8,0,0,0,12.24,6.78l64-40a8,8,0,0,0,0-13.56ZM116,153.57V102.43L156.91,128Z"/></symbol>
+<symbol id="i-camera" viewBox="0 0 256 256"><path d="M208,56H180.28L166.65,35.56A8,8,0,0,0,160,32H96a8,8,0,0,0-6.65,3.56L75.71,56H48A24,24,0,0,0,24,80V192a24,24,0,0,0,24,24H208a24,24,0,0,0,24-24V80A24,24,0,0,0,208,56Zm8,136a8,8,0,0,1-8,8H48a8,8,0,0,1-8-8V80a8,8,0,0,1,8-8H80a8,8,0,0,0,6.66-3.56L100.28,48h55.43l13.63,20.44A8,8,0,0,0,176,72h32a8,8,0,0,1,8,8ZM128,88a44,44,0,1,0,44,44A44.05,44.05,0,0,0,128,88Zm0,72a28,28,0,1,1,28-28A28,28,0,0,1,128,160Z"/></symbol><symbol id="i-eye" viewBox="0 0 256 256"><path d="M247.31,124.76c-.35-.79-8.82-19.58-27.65-38.41C194.57,61.26,162.88,48,128,48S61.43,61.26,36.34,86.35C17.51,105.18,9,124,8.69,124.76a8,8,0,0,0,0,6.5c.35.79,8.82,19.57,27.65,38.4C61.43,194.74,93.12,208,128,208s66.57-13.26,91.66-38.34c18.83-18.83,27.3-37.61,27.65-38.4A8,8,0,0,0,247.31,124.76ZM128,192c-30.78,0-57.67-11.19-79.93-33.25A133.47,133.47,0,0,1,25,128,133.33,133.33,0,0,1,48.07,97.25C70.33,75.19,97.22,64,128,64s57.67,11.19,79.93,33.25A133.46,133.46,0,0,1,231.05,128C223.84,141.46,192.43,192,128,192Zm0-112a48,48,0,1,0,48,48A48.05,48.05,0,0,0,128,80Zm0,80a32,32,0,1,1,32-32A32,32,0,0,1,128,160Z"/></symbol><symbol id="i-play" viewBox="0 0 256 256"><path d="M232.4,114.49,88.32,26.35a16,16,0,0,0-16.2-.3A15.86,15.86,0,0,0,64,39.87V216.13A15.94,15.94,0,0,0,80,232a16.07,16.07,0,0,0,8.36-2.35L232.4,141.51a15.81,15.81,0,0,0,0-27ZM80,215.94V40l143.83,88Z"/></symbol>
+<symbol id="i-plus" viewBox="0 0 256 256"><path d="M224,128a8,8,0,0,1-8,8H136v80a8,8,0,0,1-16,0V136H40a8,8,0,0,1,0-16h80V40a8,8,0,0,1,16,0v80h80A8,8,0,0,1,224,128Z"/></symbol>
+<symbol id="i-search" viewBox="0 0 256 256"><path d="M229.66,218.34l-50.07-50.06a88.11,88.11,0,1,0-11.31,11.31l50.06,50.07a8,8,0,0,0,11.32-11.32ZM40,112a72,72,0,1,1,72,72A72.08,72.08,0,0,1,40,112Z"/></symbol>
+<symbol id="i-skip-back" viewBox="0 0 256 256"><path d="M199.81,34a16,16,0,0,0-16.24.43L64,109.23V40a8,8,0,0,0-16,0V216a8,8,0,0,0,16,0V146.77l119.57,74.78A15.95,15.95,0,0,0,208,208.12V47.88A15.86,15.86,0,0,0,199.81,34ZM192,208,64.16,128,192,48.07Z"/></symbol>
+<symbol id="i-skip-forward" viewBox="0 0 256 256"><path d="M200,32a8,8,0,0,0-8,8v69.23L72.43,34.45A15.95,15.95,0,0,0,48,47.88V208.12a16,16,0,0,0,24.43,13.43L192,146.77V216a8,8,0,0,0,16,0V40A8,8,0,0,0,200,32ZM64,207.93V48.05l127.84,80Z"/></symbol>
+<symbol id="i-sliders-horizontal" viewBox="0 0 256 256"><path d="M40,88H73a32,32,0,0,0,62,0h81a8,8,0,0,0,0-16H135a32,32,0,0,0-62,0H40a8,8,0,0,0,0,16Zm64-24A16,16,0,1,1,88,80,16,16,0,0,1,104,64ZM216,168H199a32,32,0,0,0-62,0H40a8,8,0,0,0,0,16h97a32,32,0,0,0,62,0h17a8,8,0,0,0,0-16Zm-48,24a16,16,0,1,1,16-16A16,16,0,0,1,168,192Z"/></symbol>
+<symbol id="i-stop" viewBox="0 0 256 256"><path d="M200,40H56A16,16,0,0,0,40,56V200a16,16,0,0,0,16,16H200a16,16,0,0,0,16-16V56A16,16,0,0,0,200,40Zm0,160H56V56H200V200Z"/></symbol><symbol id="i-pause" viewBox="0 0 256 256"><path d="M200,32H160a16,16,0,0,0-16,16V208a16,16,0,0,0,16,16h40a16,16,0,0,0,16-16V48A16,16,0,0,0,200,32Zm0,176H160V48h40ZM96,32H56A16,16,0,0,0,40,48V208a16,16,0,0,0,16,16H96a16,16,0,0,0,16-16V48A16,16,0,0,0,96,32Zm0,176H56V48H96Z"/></symbol>
+<symbol id="i-tray-arrow-down" viewBox="0 0 256 256"><path d="M208,32H48A16,16,0,0,0,32,48V208a16,16,0,0,0,16,16H208a16,16,0,0,0,16-16V48A16,16,0,0,0,208,32Zm0,16V152h-28.7A15.86,15.86,0,0,0,168,156.69L148.69,176H107.31L88,156.69A15.86,15.86,0,0,0,76.69,152H48V48Zm0,160H48V168H76.69L96,187.31A15.86,15.86,0,0,0,107.31,192h41.38A15.86,15.86,0,0,0,160,187.31L179.31,168H208v40ZM90.34,125.66a8,8,0,0,1,11.32-11.32L120,132.69V72a8,8,0,0,1,16,0v60.69l18.34-18.35a8,8,0,0,1,11.32,11.32l-32,32a8,8,0,0,1-11.32,0Z"/></symbol>
+<symbol id="i-waveform" viewBox="0 0 256 256"><path d="M56,96v64a8,8,0,0,1-16,0V96a8,8,0,0,1,16,0ZM88,24a8,8,0,0,0-8,8V224a8,8,0,0,0,16,0V32A8,8,0,0,0,88,24Zm40,32a8,8,0,0,0-8,8V192a8,8,0,0,0,16,0V64A8,8,0,0,0,128,56Zm40,32a8,8,0,0,0-8,8v64a8,8,0,0,0,16,0V96A8,8,0,0,0,168,88Zm40-16a8,8,0,0,0-8,8v96a8,8,0,0,0,16,0V80A8,8,0,0,0,208,72Z"/></symbol>
+<symbol id="i-heart" viewBox="0 0 256 256"><path d="M178,40c-20.65,0-38.73,8.88-50,23.89C116.73,48.88,98.65,40,78,40a62.07,62.07,0,0,0-62,62c0,70,103.79,126.66,108.21,129a8,8,0,0,0,7.58,0C136.21,228.66,240,172,240,102A62.07,62.07,0,0,0,178,40ZM128,214.8C109.74,204.16,32,155.69,32,102A46.06,46.06,0,0,1,78,56c19.45,0,35.78,10.36,42.6,27a8,8,0,0,0,14.8,0c6.82-16.67,23.15-27,42.6-27a46.06,46.06,0,0,1,46,46C224,155.61,146.24,204.15,128,214.8Z"/></symbol>
+<symbol id="i-heart-fill" viewBox="0 0 256 256"><path d="M240,102c0,70-103.79,126.66-108.21,129a8,8,0,0,1-7.58,0C119.79,228.66,16,172,16,102A62.07,62.07,0,0,1,78,40c20.65,0,38.73,8.88,50,23.89C139.27,48.88,157.35,40,178,40A62.07,62.07,0,0,1,240,102Z"/></symbol>
+<symbol id="i-x" viewBox="0 0 256 256"><path d="M205.66,194.34a8,8,0,0,1-11.32,11.32L128,139.31,61.66,205.66a8,8,0,0,1-11.32-11.32L116.69,128,50.34,61.66A8,8,0,0,1,61.66,50.34L128,116.69l66.34-66.35a8,8,0,0,1,11.32,11.32L139.31,128Z"/></symbol>
+<symbol id="i-komuz" viewBox="0 0 24 24"><g transform="translate(0 -.4)" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path stroke-width="1.3" d="M12.8 12.16L13.21 12.32L13.49 12.55L13.59 12.95L13.63 14.05L13.71 15L13.82 15.79L13.96 16.26L14.24 16.73L14.54 17.21L14.87 17.68L15.64 18.31L16.31 18.94L16.75 19.57L16.91 20.05A4.91 3.5 0 0 1 7.09 20.05L7.25 19.57L7.69 18.94L8.36 18.31L9.13 17.68L9.46 17.21L9.76 16.73L10.04 16.26L10.18 15.79L10.29 15L10.37 14.05L10.41 12.95L10.51 12.55L10.79 12.32L11.2 12.16Z"/><path stroke-width="1.7" d="M12 1.6V12.4"/><path stroke-width="1" d="M11.2 1.6H9.7M11.2 2.6H9.7M11.2 3.6H9.7"/><path stroke-width="1" d="M12 19.9c-1.1 0-1.8-.6-1.8-1.3 0-.6.5-.9 1-.7M12 19.9c1.1 0 1.8-.6 1.8-1.3 0-.6-.5-.9-1-.7M12 19.9V22"/></g></symbol>
+</defs></svg>
+
+<a class="skip" href="#main">Skip to content</a>
+<nav class="tabbar" id="tabBar" aria-label="Main, bottom">
+  <div class="tb-bg" aria-hidden="true"><i></i><svg width="122" height="100%"><path class="tb-hump" d="M0 12.5C31 12.5 37 .5 61 .5S91 12.5 122 12.5V600H0Z"/><path class="tb-str" d="M0 17.5H122M0 21.5H122M0 25.5H122"/><path class="tb-edge" d="M0 12.5C31 12.5 37 .5 61 .5S91 12.5 122 12.5"/></svg><i></i></div>
+  <span class="tb-glow" id="tbGlow" aria-hidden="true"></span>
+  <a href="#/songs" data-route="songs"><svg class="ic" aria-hidden="true"><use href="#i-books"/></svg><span>Books</span></a>
+  <a href="#/play" data-route="play"><svg class="ic" aria-hidden="true"><use href="#i-music-notes"/></svg><span>Learn</span></a>
+  <a href="#/home" class="tb-main" data-route="home" aria-label="Home"><span class="tb-disc"><svg class="ic" aria-hidden="true"><use href="#i-komuz"/></svg></span><span>Home</span></a>
+  <button type="button" class="tb-main tb-play" id="tbPlay" aria-label="Play" hidden><span class="tb-disc"><svg class="ic" aria-hidden="true"><use href="#i-play"/></svg></span><span id="tbPlayL">Tab</span></button>
+  <a href="#/write" data-route="write"><svg class="ic" aria-hidden="true"><use href="#i-pencil-simple-line"/></svg><span>Create</span></a>
+  <a href="#/tune" data-route="tune"><svg class="ic" aria-hidden="true"><use href="#i-waveform"/></svg><span>Tune</span></a>
+</nav>
+<header class="topbar">
+  <nav class="knav" id="knav" aria-label="Main">
+    <a class="knav-brand" href="#/songs" aria-label="KomuzLab, songs"><svg viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="8" fill="#8A3B2E"/><path d="M23.6 5.2l3.2 3.2-1.4 1.4-1-1-6.7 6.7c1.5 2.6 1.3 5.6-.7 7.6-2.6 2.6-7.2 2.2-10.3-.9s-3.5-7.7-.9-10.3c2-2 5-2.2 7.6-.7l6.7-6.7-1-1z" fill="#FBF7F1"/><circle cx="11.2" cy="20.8" r="1.8" fill="#8A3B2E"/></svg>KomuzLab</a>
+    <button type="button" class="knav-tog" id="navTog" aria-expanded="false" aria-controls="navMenu" aria-label="Open menu"><svg class="knav-ico" viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path class="l1" d="M4 8h16"/><path class="l2" d="M4 16h16"/></svg></button>
+    <ul class="knav-list" id="navMenu">
+      <li style="--i:0"><a href="#/songs" data-route="songs"><svg class="ic" aria-hidden="true"><use href="#i-books"/></svg>Songs</a></li>
+      <li style="--i:1"><a href="#/play" data-route="play"><svg class="ic" aria-hidden="true"><use href="#i-play"/></svg>Tab</a></li>
+      <li style="--i:2"><a href="#/write" data-route="write"><svg class="ic" aria-hidden="true"><use href="#i-pencil-simple-line"/></svg>Create</a></li>
+      <li style="--i:3"><a href="#/chords" data-route="chords"><svg class="ic" aria-hidden="true"><use href="#i-music-notes"/></svg>Chord finder</a></li>
+      <li style="--i:4"><a href="#/tune" data-route="tune"><svg class="ic" aria-hidden="true"><use href="#i-waveform"/></svg>Tune</a></li>
+      <li style="--i:5"><a href="#/import" data-route="import"><svg class="ic" aria-hidden="true"><use href="#i-tray-arrow-down"/></svg>Import</a></li>
+      <li style="--i:6" class="knav-intro"><a href="#/" data-route="launch"><svg class="ic" aria-hidden="true"><use href="#i-play-circle"/></svg>Show intro</a></li>
+      <li style="--i:7" class="knav-ac" id="acPhone" hidden></li>
+    </ul>
+    <div class="knav-more"><button type="button" id="navMore" aria-expanded="false" aria-controls="navMorePop" aria-haspopup="true" aria-label="More"><svg class="ic" viewBox="0 0 256 256" aria-hidden="true"><circle cx="60" cy="128" r="14"/><circle cx="128" cy="128" r="14"/><circle cx="196" cy="128" r="14"/></svg></button>
+      <div class="knav-pop" id="navMorePop" hidden><a href="#/"><svg class="ic" aria-hidden="true"><use href="#i-play-circle"/></svg>Show intro</a><div class="knav-ac" id="acPop" hidden></div></div></div>
+  </nav>
+</header>
+<main id="main" tabindex="-1">
+<section data-screen="launch" aria-label="Welcome to KomuzLab" hidden><div class="kl-launch" id="klLaunch"></div></section>
+<section data-screen="home" aria-label="Home" hidden>
+<div class="home-stage">
+  <h1 class="sr-only">KomuzLab</h1>
+  <button type="button" class="hm-komuz" id="hmKomuz" aria-label="Play in 3D">
+    <svg viewBox="0 0 160 400" aria-hidden="true"><defs>
+      <radialGradient id="hmGlow" cx=".5" cy=".62" r=".5"><stop offset="0" stop-color="#C9B496" stop-opacity=".28"/><stop offset="1" stop-color="#C9B496" stop-opacity="0"/></radialGradient>
+      <linearGradient id="hmWood" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#4A2E1C"/><stop offset=".45" stop-color="#8A5A34"/><stop offset="1" stop-color="#3A2416"/></linearGradient>
+      <linearGradient id="hmBoard" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#B98A5A"/><stop offset="1" stop-color="#8A6440"/></linearGradient></defs>
+      <ellipse cx="80" cy="250" rx="80" ry="150" fill="url(#hmGlow)"/>
+      <rect x="69" y="6" width="22" height="40" rx="6" fill="#3A2416"/>
+      <g fill="#C9B496"><circle cx="64" cy="16" r="4"/><circle cx="96" cy="22" r="4"/><circle cx="64" cy="32" r="4"/></g>
+      <rect x="72" y="36" width="16" height="170" rx="4" fill="url(#hmWood)"/>
+      <path d="M80 168C100 168 112 210 128 250C146 292 146 350 124 376C110 392 96 396 80 396S50 392 36 376C14 350 14 292 32 250C48 210 60 168 80 168Z" fill="url(#hmWood)"/>
+      <path d="M80 250C104 250 128 280 130 318C132 350 116 382 80 386S28 350 30 318C32 280 56 250 80 250Z" fill="url(#hmBoard)"/>
+      <rect x="66" y="346" width="28" height="5" rx="1.5" fill="#2A1A10"/>
+      <g stroke="#EFE4CE" stroke-width="1" opacity=".85"><path d="M76 40V380"/><path d="M80 40V380"/><path d="M84 40V380"/></g>
+    </svg>
+    <span class="hm-tap">Tap to play in 3D</span>
+  </button>
+  <section class="hm-cont" id="hmCont" aria-labelledby="hmTtl" hidden>
+    <div><span class="lbl">Continue</span><h2 id="hmTtl"></h2><p class="sub" id="hmMeta"></p></div>
+    <button type="button" class="btn" id="hmLearn">Learn</button>
+  </section>
+  <div class="hm-feats">
+    <button type="button" id="hmWait"><svg class="ic" aria-hidden="true"><use href="#i-music-notes"/></svg><span>Wait for me</span></button>
+    <button type="button" id="hmHum"><svg class="ic" aria-hidden="true"><use href="#i-microphone"/></svg><span>Hum a tune</span></button>
+    <a href="#/tune"><svg class="ic" aria-hidden="true"><use href="#i-waveform"/></svg><span>Tune up</span></a>
+    <a href="#/chords"><svg class="ic" aria-hidden="true"><use href="#i-sliders-horizontal"/></svg><span>Chord finder</span></a>
+  </div>
+</div>
+</section>
+<section data-screen="songs" aria-label="Songs" hidden>
+<div class="wrap lib-wrap">
+  <div class="scr-head lib-head">
+    <h1 class="scr-ttl">Songs</h1>
+    <label class="btn ghost small" for="shelfFile" id="shAddBtn" hidden title="A PDF or photo of printed music, a MusicXML or a MIDI file"><svg class="ic" aria-hidden="true"><use href="#i-plus"/></svg><span>Add song</span></label>
+    <input type="file" id="shelfFile" accept="image/*,.heic,.pdf,application/pdf,.musicxml,.xml,.mxl,.mid,.midi" multiple hidden>
+  </div>
+  <div class="row" id="shAddBusy" hidden><span class="msg" id="shAddBusyText">Reading…</span><button class="btn ghost small" id="shAddStop">Stop</button></div>
+  <p class="msg" id="shAddMsg" hidden></p>
+  <div class="lib-search"><svg class="ic" aria-hidden="true"><use href="#i-search"/></svg><input type="search" id="libQ" placeholder="Search songs" autocomplete="off" aria-label="Search songs"></div>
+  <div class="lib-tabs" role="tablist" aria-label="Library">
+    <button type="button" role="tab" id="tabMine" aria-selected="true" aria-controls="libMine">My library</button>
+    <button type="button" role="tab" id="tabShared" aria-selected="false" aria-controls="libShared" tabindex="-1">Shared library</button>
+  </div>
+  <section class="home-cont" id="homeCont" aria-labelledby="homeTtl" hidden>
+    <span class="lbl">Continue learning</span>
+    <h2 id="homeTtl"></h2>
+    <p class="sub" id="homeMeta"></p>
+    <div class="home-acts">
+      <button type="button" class="btn" id="homePractice"><svg class="ic" aria-hidden="true"><use href="#i-play"/></svg><span>Practice</span></button>
+      <button type="button" class="btn ghost" id="homePlay3d">Play in 3D</button>
+    </div>
+  </section>
+  <p class="msg" id="libMsg"></p>
+  <section class="lib" id="v-songs" hidden>
+    <div id="libMine" role="tabpanel" aria-labelledby="tabMine">
+      <div id="shelfRows"></div>
+      <button type="button" class="btn ghost small lib-newshelf" id="shelfNew"><svg class="ic" aria-hidden="true"><use href="#i-plus"/></svg><span>New shelf</span></button>
+      <div class="lib-all">
+        <div class="lib-allhead"><h2>All my songs</h2><span class="lbl" id="allCount"></span></div>
+        <div class="lib-filt">
+          <select id="fShelf" aria-label="Shelf"></select>
+          <select id="fTune" aria-label="Tuning"></select>
+          <select id="fLevel" aria-label="Level"><option value="">Any level</option><option value="easy">Easy</option><option value="medium">Medium</option><option value="hard">Hard</option></select>
+          <select id="fSort" aria-label="Sort"><option value="recent">Recent</option><option value="az">A–Z</option><option value="ease">Easiest first</option></select>
+        </div>
+        <p class="msg" id="libNote"></p>
+        <div class="lib-list" id="songList"></div>
+        <button type="button" class="btn ghost small" id="libMore" hidden>Show more</button>
+      </div>
+      <div class="lib-first" id="libFirst" hidden>
+        <div><h2>Recommended</h2><p class="sub">Easy melodies to begin with. Open one, then save it to keep it.</p></div>
+        <div class="lib-list" id="firstList"></div>
+      </div>
+
+    </div>
+    <div id="libShared" role="tabpanel" aria-labelledby="tabShared" hidden>
+      <p class="sub lib-soon" id="shSoon">Sign in to share — coming soon. Until then, these are the melodies that come with KomuzLab.</p>
+      <div class="lib-filt sh-filt" id="shFilt" hidden>
+        <select id="shTune" aria-label="Tuning"></select>
+        <select id="shLevel" aria-label="Level"><option value="">Any level</option><option value="easy">Easy</option><option value="medium">Medium</option><option value="hard">Hard</option></select>
+      </div>
+      <div class="lib-note" id="shNote" role="status" hidden></div>
+      <div class="lib-list" id="libList"></div>
+      <button type="button" class="btn ghost small" id="shMore" hidden>Show more</button>
+      <p class="sub" id="shHint" hidden>Sign in from the menu to save songs to your library and to share your own.</p>
+    </div>
+  </section>
+</div>
+<div class="lmenu" id="libMenu" role="menu" hidden></div>
+</section>
+
+<section data-screen="play" class="wrap" aria-label="Play" hidden>
+  <div class="scr-head"><h1 class="scr-ttl">Tab</h1></div>
+  <section class="panel pick-empty" id="playEmpty" hidden>
+    <h2>Choose a song</h2>
+    <p class="sub">Open a song from your library to read its tab.</p>
+    <div class="pick-acts">
+      <a class="btn" href="#/songs"><svg class="ic" aria-hidden="true"><use href="#i-books"/></svg><span>Choose a song</span></a>
+      <button type="button" class="btn ghost" id="playEmptyCont" hidden></button>
+    </div>
+  </section>
+  <div data-slot="ctx"><div class="song-ctx" id="songCtx">
+    <div class="sc-it"><span class="lbl">Song</span><b id="ctxTitle">Untitled song</b></div>
+    <div class="sc-it"><span class="lbl">Tuning</span><b id="ctxTune"></b></div>
+    <button type="button" class="btn ghost small" id="ctxSaveTog" aria-expanded="false" aria-controls="ctxSave">Save song</button>
+    <button type="button" class="btn ghost small" id="ctxChange" aria-haspopup="dialog">Change tuning</button>
+    <div class="sc-save" id="ctxSave" hidden>
+      <p class="sub" id="saveWhere">Saves the tuning, chords and tab you have now.</p>
+      <div class="row">
+        <input type="text" id="songTitle" placeholder="Song name" autocomplete="off" style="flex:1;min-width:0" aria-label="Song name">
+        <button class="btn" id="saveSong">Save</button>
+      </div>
+      <p class="msg" id="songMsg"></p>
+    </div>
+  </div></div>
+  <section class="tab-map" id="tabMap" hidden aria-label="The song on the neck">
+    <svg id="tabMapSvg" viewBox="0 0 320 66" role="img" aria-label="Where the song's notes sit on the neck, open string to 14. Opens Play mode"></svg>
+    <button type="button" class="tm-go" id="tabMapGo"><svg class="ic" aria-hidden="true"><use href="#i-play"/></svg>Play in 3D</button>
+    <p class="tm-sub">Fingers light up on a 3D komuz as the song plays</p>
+  </section>
+  <!-- TABS (first, right under the song bar; the neck follows, folded on phones) -->
+  <section class="panel" id="v-tabs" hidden>
+    <details class="fold fit-fold" id="tabRec" hidden><summary id="tabRecSum">Tunings that fit better</summary>
+      <div class="msg" id="tabRecText"></div>
+      <div class="sugg" id="tabRecOpts"></div>
+      <div class="row"><button class="btn ghost small" id="tabRecNo">Keep mine</button></div>
+    </details>
+    <div>
+      <h2 id="staffTitle">Read and play</h2>
+    </div>
+    <details class="fold fit-fold" id="fitFold" hidden><summary id="fitSum">Notes about this tab</summary>
+      <p class="sub" id="staffSub"></p>
+      <p class="msg" id="fitNote" hidden></p>
+    <div class="miss-box" id="missBox" hidden>
+      <p class="msg" id="missText"></p>
+      <div class="row" id="missOpts"></div>
+      <div class="lbl" id="missRecLbl" hidden>Tunings that fit</div>
+      <div class="sugg" id="missRecs"></div>
+    </div>
+    </details>
+    <div class="player">
+      <button class="btn" id="playTab" aria-label="Play"><svg class="ic" aria-hidden="true"><use href="#i-play"/></svg><span>Play</span></button>
+      <label class="tempo"><span class="lbl">Tempo</span><input type="range" id="tempo" min="40" max="160" step="5" value="90"><span id="tempoVal" class="mono">90</span></label>
+    </div>
+    <details class="fold" id="pracFold"><summary>Practice options <span class="fold-hint">loops, swing, octave, sections</span></summary>
+    <div class="row" id="modeRow"><span class="lbl">Practice</span>
+      <button class="chip" data-mode="whole" aria-pressed="true">Whole song</button>
+      <button class="chip" data-mode="loop" aria-pressed="false" title="Repeat one line">Loop line</button>
+      <button class="chip" data-mode="step" aria-pressed="false" title="Play each line a few times, then move on">Line by line</button>
+      <button class="chip" data-mode="section" aria-pressed="false" id="secModeBtn" hidden>Loop section</button>
+      <button class="chip" id="swingBtn" aria-pressed="false" title="Play pairs of eighth notes long-short">Swing</button>
+    </div>
+    <div class="row" id="octRow"><span class="lbl">Octave</span>
+      <button class="chip" id="octDown" aria-label="Whole song an octave lower">−</button>
+      <span class="mono" id="octVal">0</span>
+      <button class="chip" id="octUp" aria-label="Whole song an octave higher">+</button>
+      <button class="chip" id="octAuto" aria-pressed="true">Auto</button>
+      <span id="chordCtl" hidden style="display:contents"><span class="lbl" style="margin-left:12px">Chords</span>
+      <button class="chip" id="chMel" aria-pressed="true">Melody only</button>
+      <button class="chip" id="chTog" aria-pressed="false">Play together</button></span>
+    </div>
+    <div class="row" id="secOctRow" hidden><span class="lbl">Moved</span></div>
+    <div class="row" id="secRow" hidden><span class="lbl">Sections</span></div>
+    </details>
+    <div class="row" id="lineCtl" hidden>
+      <button class="btn ghost small" id="prevLine" aria-label="Previous line"><svg class="ic" aria-hidden="true"><use href="#i-skip-back"/></svg><span>Previous</span></button>
+      <span class="mono" id="lineInfo">Line 1 of 1</span>
+      <button class="btn ghost small" id="nextLine" aria-label="Next line"><span>Next</span><svg class="ic" aria-hidden="true"><use href="#i-skip-forward"/></svg></button>
+    </div>
+    <div class="row" id="repRow" hidden><span class="lbl">Play each line</span>
+      <button class="chip" data-rep="1" aria-pressed="false">×1</button>
+      <button class="chip" data-rep="2" aria-pressed="true">×2</button>
+      <button class="chip" data-rep="3" aria-pressed="false">×3</button>
+      <button class="chip" data-rep="4" aria-pressed="false">×4</button>
+    </div>
+    <div class="vw-bar">
+      <div class="seg" role="tablist" aria-label="Show as">
+        <button role="tab" id="vw-tab" aria-selected="true">Komuz tab</button>
+        <button role="tab" id="vw-sheet" aria-selected="false">Sheet music</button>
+      </div>
+      <button class="btn ghost small vw-btn" id="viewBtn" aria-expanded="false" aria-controls="viewPop"><svg class="ic" aria-hidden="true"><use href="#i-sliders-horizontal"/></svg><span>View</span></button>
+      <div class="vw-pop" id="viewPop" role="dialog" aria-label="View options" hidden>
+        <div class="lbl">Bars per line</div>
+        <div class="seg" id="vwPer"><button data-v="auto">Auto</button><button data-v="1">1</button><button data-v="2">2</button><button data-v="4">4</button></div>
+        <div class="lbl">Text size</div>
+        <div class="seg" id="vwSize"><button data-v="s" aria-label="Small">S</button><button data-v="m" aria-label="Medium">M</button><button data-v="l" aria-label="Large">L</button></div>
+        <label class="opt"><input type="checkbox" id="vwNames"><span>Note names under the tab</span></label>
+        <label class="opt"><input type="checkbox" id="vwSheet"><span>Sheet music above the tab</span></label>
+        
+      </div>
+    </div>
+    <div id="sheetView" hidden style="display:flex;flex-direction:column;gap:12px">
+      <label class="opt"><input type="checkbox" id="shFing" checked><span>Show komuz fingering under the notes</span></label>
+      <div id="sheetOut" class="sheet-out"></div>
+      <p class="msg" id="sheetMsg">Treble clef with an 8 below, like guitar: written an octave above how it sounds, in 4/4</p>
+      <div class="row">
+        <button class="btn ghost small" id="dlSvg"><svg class="ic" aria-hidden="true"><use href="#i-download-simple"/></svg><span>Download sheet (SVG)</span></button>
+        <button class="btn ghost small" id="dlXml"><svg class="ic" aria-hidden="true"><use href="#i-download-simple"/></svg><span>Download MusicXML (.zip)</span></button>
+      </div>
+      <p class="msg" id="dlMsg"></p>
+    </div>
+    <div class="legend" id="tabLegend" aria-hidden="true">
+      <span><i style="background:var(--f1)">1</i>index</span><span><i style="background:var(--f2)">2</i>middle</span><span><i style="background:var(--f3)">3</i>ring</span><span><i style="background:var(--f4)">4</i>pinkie</span><span><i class="open">0</i>open</span>
+    </div>
+    <div id="staff" class="staff"></div>
+    <p class="msg">Tap play beside a line to start from it</p>
+
+    <div class="row"><button class="btn ghost small" id="tabToWrite">Open in Write</button><span class="msg">Edit this melody as a sheet</span></div>
+    <details class="edit" id="editBox">
+      <summary><h2 style="display:inline">Edit the tab</h2></summary>
+      <div style="display:flex;flex-direction:column;gap:12px;margin-top:12px">
+        <p class="sub">Finger, then string: <span class="mono">1<sup>3</sup></span> = index on string 3, <span class="mono">0<sup>2</sup></span> = open string 2. Put a position in brackets, like <span class="mono">[1.5]</span>. Note length: <span class="mono">1¹-</span> holds 2 beats, <span class="mono">1¹.</span> 1½, <span class="mono">1¹,</span> half a beat, <span class="mono">1¹,,</span> a quarter beat, and <span class="mono">'</span> adds a quarter beat (<span class="mono">1¹.'</span> = 1¾). Slide: <span class="mono">1³/3³</span> slides from the first note into the next. Section: <span class="mono">{Chorus}</span> starts a named part.</p>
+        <textarea id="tabInput" aria-label="Tab" spellcheck="false"></textarea>
+        <div class="lbl">Tap to write</div>
+        <div class="row" id="posKeys"></div>
+        <div class="keypad" id="fingerKeys"></div>
+        <div class="msg" id="tabWritten"></div>
+        <p class="msg" id="tabMsg"></p>
+        <div>
+          <div class="lbl" id="convLbl">In the current tuning</div>
+          <div class="tab-out" id="tabConverted"></div>
+        </div>
+        <div class="row"><button class="btn ghost small" id="adoptConv">Use this as my tab</button><button class="btn ghost small" id="findTabTuning">Find easier tunings</button></div>
+        <div class="sugg" id="tabSugg"></div>
+      </div>
+    </details>
+  </section>
+</section>
+
+<section data-screen="write" class="wrap" aria-label="Create" hidden>
+  <div class="scr-head"><h1 class="scr-ttl">Create</h1></div>
+  <div class="cr-tiles" role="group" aria-label="Ways to make a song">
+    <button type="button" class="cr-tile" id="crWrite" aria-current="true"><svg class="ic" aria-hidden="true"><use href="#i-pencil-simple-line"/></svg>Write<small>Tap notes onto the sheet</small></button>
+    <button type="button" class="cr-tile" id="crHum"><svg class="ic" aria-hidden="true"><use href="#i-microphone"/></svg>Hum<small>Sing it, get the notes</small></button>
+    <button type="button" class="cr-tile" id="crImport"><svg class="ic" aria-hidden="true"><use href="#i-tray-arrow-down"/></svg>Import<small>MusicXML, MIDI, PDF, photo</small></button>
+  </div>
+  <div data-slot="ctx"></div>
+  <!-- WRITE -->
+  <section class="panel" id="v-write" hidden>
+    <div>
+      <h2>Write the sheet</h2>
+      <button class="wr-head" id="wrInfo" aria-expanded="false" aria-controls="wrPick" title="Time, key, clef and tempo from this bar on"></button>
+    </div>
+    <div class="row">
+      <input type="text" id="wrTitle" placeholder="Song name" autocomplete="off" style="flex:1;min-width:0" aria-label="Song name for the sheet">
+      <button class="btn ghost" id="wrImport" hidden title="Open MusicXML, MIDI, a PDF or a photo of sheet music">Import</button>
+      <button class="btn" id="wrSave">Save</button>
+      <input type="file" id="wrImportFile" accept="image/*,.heic,.pdf,application/pdf,.musicxml,.xml,.mxl,.mid,.midi" multiple hidden>
+    </div>
+    <p class="msg" id="wrNote" hidden aria-live="polite"></p>
+    <div class="wr-pop" id="wrAsk" hidden role="alertdialog" aria-labelledby="wrAskQ">
+      <p id="wrAskQ" style="margin:0"></p>
+      <div id="wrAskBody"></div>
+      <div class="row" id="wrAskBtns" style="gap:8px"></div>
+    </div>
+    <div class="wr-pop" id="wrPick" hidden role="group" aria-label="Bar settings">
+      <p class="lbl" id="wrPickFrom" style="margin:0">From bar 1 on</p>
+      <div class="row"><span class="lbl">Time</span>
+        <button class="chip" data-ts="2/4">2/4</button><button class="chip" data-ts="3/4">3/4</button><button class="chip" data-ts="4/4">4/4</button><button class="chip" data-ts="6/8">6/8</button><button class="chip" data-ts="2/2">2/2</button>
+        <span class="row" style="gap:4px"><input type="number" id="wrTsN" min="1" max="32" step="1" class="pgnum wr-num" aria-label="Beats in a bar"><span>/</span><select id="wrTsD" class="pgnum wr-sel" aria-label="Beat note"><option>2</option><option selected>4</option><option>8</option><option>16</option></select><button class="btn small" id="wrTsSet">Set</button></span>
+      </div>
+      <div class="row"><span class="lbl">Key</span><select id="wrKey" class="pgnum wr-sel" aria-label="Key signature"></select></div>
+      <div class="row"><span class="lbl">Clef</span><button class="chip" data-clef="treble">Treble</button><button class="chip" data-clef="bass">Bass</button></div>
+      <div class="row"><span class="lbl">Tempo</span><span>♩ =</span><input type="number" id="wrTempo" min="20" max="400" step="1" class="pgnum wr-num" aria-label="Tempo, quarter notes a minute"></div>
+      <div class="row" id="wrPickupRow" hidden><span class="lbl">Pickup</span><input type="number" id="wrPickup" min="0" step="0.5" class="pgnum wr-num" aria-label="Pickup beats (0 for none)"><span class="sub">beats before bar 1</span></div>
+      <button class="btn ghost small" id="wrPickClose" style="align-self:flex-start">Done</button>
+    </div>
+    <div class="wr-tools">
+      <button class="wr-ib" id="wrPlay" aria-label="Play" title="Play (Space)"><svg class="ic" aria-hidden="true"><use href="#i-play"/></svg></button>
+      <button class="wr-ib" id="wrUndo" aria-label="Undo" title="Undo (Ctrl+Z)" disabled><svg class="ic" aria-hidden="true"><use href="#i-arrow-counter-clockwise"/></svg></button>
+      <button class="wr-ib" id="wrRedo" aria-label="Redo" title="Redo (Ctrl+Shift+Z)" disabled><svg class="ic" aria-hidden="true"><use href="#i-arrow-clockwise"/></svg></button>
+      <span class="sp"></span>
+      <button class="wr-ib" id="wrZoomOut" aria-label="Smaller" title="Smaller"><svg class="ic" aria-hidden="true"><use href="#i-minus"/></svg></button>
+      <span class="wr-zl" id="wrZoomLbl" aria-live="polite">100%</span>
+      <button class="wr-ib" id="wrZoomIn" aria-label="Bigger" title="Bigger"><svg class="ic" aria-hidden="true"><use href="#i-plus"/></svg></button>
+    </div>
+    <p class="msg" id="wrMsg" hidden></p>
+    <button class="btn ghost small" id="wrRetry" hidden>Try again</button>
+    <div class="wr-staff" id="wrStaff"></div>
+    <div class="wr-pal" id="wrPal" role="toolbar" aria-label="Notes">
+      <button type="button" class="wr-paltog" id="wrPalTog" aria-expanded="true" aria-controls="wrPal"><svg class="ic" aria-hidden="true"><use href="#i-caret-down"/></svg><span>Hide keys</span></button>
+      <div class="wr-selbar" id="wrSelBar" role="group" aria-label="Selection" hidden>
+        <span class="wr-seln" id="wrSelN" aria-live="polite"></span>
+        <button class="btn ghost small" data-sel="copy" title="Copy (Ctrl+C)">Copy</button>
+        <button class="btn ghost small" data-sel="cut" title="Cut (Ctrl+X)">Cut</button>
+        <button class="btn ghost small" id="wrSelPaste" data-sel="paste" title="Paste over from the selection start (Ctrl+V)">Paste</button>
+        <span class="wr-selgap" aria-hidden="true"></span>
+        <button class="btn ghost small" data-sel="-2" aria-label="Down a whole tone" title="Down a whole tone (Shift+↓)">−1 tone</button>
+        <button class="btn ghost small" data-sel="-1" aria-label="Down a semitone" title="Down a semitone (↓)">−½</button>
+        <button class="btn ghost small" data-sel="1" aria-label="Up a semitone" title="Up a semitone (↑)">+½</button>
+        <button class="btn ghost small" data-sel="2" aria-label="Up a whole tone" title="Up a whole tone (Shift+↑)">+1 tone</button>
+        <span class="wr-selgap" aria-hidden="true"></span>
+        <button class="btn ghost small" data-sel="clear" title="Delete the notes (Delete)">Delete</button>
+      </div>
+      <div class="wr-row wr-r1">
+        <button class="wr-ib wr-mu" data-len="w" aria-label="Whole note" title="Whole note (1)">𝅝</button>
+        <button class="wr-ib wr-mu" data-len="h" aria-label="Half note" title="Half note (2)">𝅗𝅥</button>
+        <button class="wr-ib wr-mu" data-len="q" aria-label="Quarter note" title="Quarter note (4)">♩</button>
+        <button class="wr-ib wr-mu" data-len="8" aria-label="Eighth note" title="Eighth note (8)">♪</button>
+        <button class="wr-ib wr-mu" data-len="16" aria-label="Sixteenth note" title="Sixteenth note (6)">𝅘𝅥𝅯</button>
+        <button class="wr-ib" data-act="dot" aria-label="Dot" title="Dot (.)">•</button>
+        <button class="wr-ib" data-act="tup" aria-label="Triplet" title="Triplet (T)">3</button>
+        <button class="wr-ib wr-mu" data-act="rest" aria-label="Rest" title="Rest: taps place rests (R places one)">𝄽</button>
+        <button class="wr-ib" data-alt="1" aria-label="Sharp" title="Sharp">♯</button>
+        <button class="wr-ib" data-alt="-1" aria-label="Flat" title="Flat">♭</button>
+        <button class="wr-ib" data-alt="0" aria-label="Natural" title="Natural">♮</button>
+        <button class="wr-ib wr-tx" data-act="tie" aria-label="Tie" title="Tie to the next note (-)">tie</button>
+        <button class="wr-ib wr-tx" data-act="chord" aria-label="Add to chord" title="Add notes to a chord (+)">+ chord</button>
+        <button class="wr-ib" data-act="del" aria-label="Delete" title="Delete (Backspace)"><svg class="ic" aria-hidden="true"><use href="#i-backspace"/></svg></button>
+      </div>
+      <div class="wr-row wr-r2">
+        <button class="wr-ib wr-sf" data-step="0">Do</button><button class="wr-ib wr-sf" data-step="1">Re</button><button class="wr-ib wr-sf" data-step="2">Mi</button><button class="wr-ib wr-sf" data-step="3">Fa</button><button class="wr-ib wr-sf" data-step="4">Sol</button><button class="wr-ib wr-sf" data-step="5">La</button><button class="wr-ib wr-sf" data-step="6">Si</button>
+        <button class="wr-ib" data-act="up" aria-label="Octave up" title="Octave up (Ctrl+↑; ↑ is a semitone, Shift+↑ a tone)">▲</button>
+        <button class="wr-ib" data-act="down" aria-label="Octave down" title="Octave down (Ctrl+↓; ↓ is a semitone, Shift+↓ a tone)">▼</button>
+      </div>
+      <div class="wr-foot">
+      <button class="wr-more" id="wrMore" aria-expanded="false" aria-controls="wrSyms"><span>More symbols</span><svg class="ic" aria-hidden="true"><use href="#i-caret-down"/></svg></button>
+        <button class="btn ghost small wr-hum" id="wrHum" title="Hum a phrase into the sheet at the cursor"><svg class="ic" aria-hidden="true"><use href="#i-microphone"/></svg><span>Hum here</span></button>
+        <button class="btn ghost small wr-selt" data-act="selmode" aria-pressed="false" title="Select a range: tap the first note, turn this on, tap the last note (with a mouse: drag across the staff, or Shift+click)">Select</button>
+      </div>
+      <div class="wr-syms" id="wrSyms" hidden role="group" aria-label="More symbols">
+        <div class="row"><span class="lbl" id="wrSymBar">Bar 1</span>
+          <button class="chip wr-ch" data-bar="repStart">𝄆 Repeat start</button><button class="chip wr-ch" data-bar="repEnd">Repeat end 𝄇</button>
+          <button class="chip wr-ch" data-bar="end1">1st ending</button><button class="chip wr-ch" data-bar="end2">2nd ending</button>
+        </div>
+        <div class="row"><span class="lbl">Section</span><input type="text" id="wrSec" maxlength="40" placeholder="Name, then Enter" aria-label="Section name (Enter sets it, empty clears it)" autocomplete="off"></div>
+        <div class="row"><span class="lbl">Tempo</span><span>♩ =</span><input type="number" id="wrSymTempo" min="20" max="400" step="1" class="pgnum wr-num" aria-label="Tempo change from this bar, quarter notes a minute"></div>
+        <div class="row"><span class="lbl">Note</span>
+          <button class="chip wr-ch" data-look="sl">Slide</button><button class="chip wr-ch" data-slur="start">Slur start</button><button class="chip wr-ch" data-slur="end">Slur end</button>
+          <button class="chip wr-ch" data-look="ferm">𝄐 Fermata</button><button class="chip wr-ch" data-look="stacc">Staccato</button><button class="chip wr-ch" data-look="acc">&gt; Accent</button>
+        </div>
+        <div class="row"><span class="lbl">Dynamics</span>
+          <button class="chip wr-dy" data-dyn="pp">pp</button><button class="chip wr-dy" data-dyn="p">p</button><button class="chip wr-dy" data-dyn="mp">mp</button><button class="chip wr-dy" data-dyn="mf">mf</button><button class="chip wr-dy" data-dyn="f">f</button><button class="chip wr-dy" data-dyn="ff">ff</button><button class="chip wr-dy" data-dyn="cresc.">cresc.</button><button class="chip wr-dy" data-dyn="dim.">dim.</button>
+        </div>
+      </div>
+    </div>
+  </section>
+  <div class="wr-bubble" id="wrBubble" hidden></div>
+  <div class="wr-ghost" id="wrGhost" hidden></div>
+  <div class="wr-drag" id="wrDragBand" hidden></div>
+</section>
+
+<section data-screen="chords" class="wrap" aria-label="Chord finder" hidden>
+  <div class="scr-head"><h1 class="scr-ttl">Tune</h1></div>
+  <div class="seg tune-seg" role="tablist" aria-label="Tune"><button role="tab" aria-selected="false" data-go="#/tune">Tuner</button><button role="tab" aria-selected="true" data-go="#/chords">Chord finder</button></div>
+  <div data-slot="ctx"></div>
+  <div data-slot="neck"></div>
+  <!-- CHORDS -->
+  <section class="panel" id="v-chords">
+    <div>
+      <h2>Chords for a song</h2>
+      <p class="sub">Type chords with spaces between; each gets the shape with the least hand movement</p>
+    </div>
+    <input type="text" id="chordInput" value="Dm Em" autocomplete="off" aria-label="Chords">
+    <div class="prog" id="prog"></div>
+    <p class="msg" id="progMsg"></p>
+    <div class="row">
+      <button class="btn small" id="playProg"><svg class="ic" aria-hidden="true"><use href="#i-play"/></svg><span>Play chords</span></button>
+      <button class="btn ghost small" id="findChordTuning">Find easier tunings</button>
+    </div>
+    <div class="sugg" id="chordSugg"></div>
+    <div>
+      <div class="lbl" id="altLbl">Other shapes</div>
+    </div>
+    <div class="shapes" id="altShapes"></div>
+  </section>
+</section>
+
+<section data-screen="tune" class="wrap" aria-label="Tune" hidden>
+  <div class="scr-head"><h1 class="scr-ttl">Tune</h1></div>
+  <div class="seg tune-seg" role="tablist" aria-label="Tune"><button role="tab" aria-selected="true" data-go="#/tune">Tuner</button><button role="tab" aria-selected="false" data-go="#/chords">Chord finder</button></div>
+  <span id="tunePanelHome" hidden></span><section class="panel" id="tunePanel" aria-label="Tuning">
+    <div class="row" style="justify-content:space-between">
+      <div>
+        <div class="lbl">Tuning (string 3 · 2 · 1)</div>
+        <div class="tuning-name" id="tuningName">Re · La · Mi</div>
+      </div>
+      <button class="btn ghost small" id="strumOpen">Strum open</button>
+    </div>
+    <div class="strings" id="strings"></div>
+    <div class="row" id="presets"></div>
+    <div class="row" hidden><span class="lbl">Sound</span>
+      <button class="chip" id="sndKomuz" aria-pressed="true">Your komuz</button>
+      <button class="chip" id="sndSimple" aria-pressed="false">Simple</button>
+    </div>
+  </section>
+  <div data-slot="neck">
+  <section class="panel" id="neckPanel" aria-label="Neck" style="gap:8px">
+    <div class="row" style="justify-content:space-between">
+      <span class="lbl" id="neckLabel">Neck</span>
+      <span class="msg" id="neckHint">Tap a note to hear it, drag along a string to slide</span>
+    </div>
+    <div class="neck-wrap"><svg class="neck" id="neck" viewBox="0 0 482 136" role="img" aria-label="Komuz neck diagram"></svg></div>
+    <div id="kbBar" class="kbbar" hidden></div>
+  </section>
+  </div>
+  <!-- TUNER -->
+  <section class="panel" id="v-tuner" hidden>
+    <div>
+      <h2>Tuner</h2>
+      <p class="sub">Tap Listen and pluck one open string, or tap a string below to tune by ear (La♭2 to Si3)</p>
+    </div>
+    <div class="mic-tuner" id="micTuner">
+      <div class="row"><button class="btn" id="micBtn" aria-pressed="false"><svg class="ic" aria-hidden="true"><use href="#i-microphone"/></svg><span>Listen</span></button><span class="msg" id="micMsg">Uses the microphone; nothing is recorded or sent</span></div>
+      <div class="mt-read" id="mtRead" hidden>
+        <div class="mt-note"><b id="mtNote">–</b><span id="mtHz">pluck a string</span></div>
+        <div class="mt-meter" aria-hidden="true"><span class="mt-zone"></span><span class="mt-tick" style="left:0">−50</span><span class="mt-tick" style="left:50%">0</span><span class="mt-tick" style="left:100%">+50</span><span class="mt-needle" id="mtNeedle"></span></div>
+        <div class="mt-say" id="mtSay" aria-live="polite">&nbsp;</div>
+        <p class="msg" id="mtLock">Picks the nearest string; tap one below to tune only that one</p>
+      </div>
+    </div>
+    <div class="tuner-strings" id="tunerStrings"></div>
+    <div class="row" hidden>
+      <span class="lbl">Sound</span>
+      <button class="chip" id="toneHold" aria-pressed="false">Steady tone</button>
+      <button class="chip" id="tonePluck" aria-pressed="true">Repeated pluck</button>
+    </div>
+  </section>
+</section>
+
+<section data-screen="import" class="wrap" aria-label="Import" hidden>
+  <div class="scr-head"><h1 class="scr-ttl">Import</h1><button class="btn ghost" id="humImport"><svg class="ic" aria-hidden="true"><use href="#i-microphone"/></svg><span>Hum a song</span></button></div>
+  <!-- ANALYZE -->
+  <section class="panel" id="v-analyze" hidden>
+    <div class="seg" role="tablist" aria-label="Import from">
+      <button role="tab" id="im-sheet" aria-selected="true">Sheet music</button>
+      <button role="tab" id="im-audio" aria-selected="false">Recording</button>
+    </div>
+
+    <div id="imSheet" style="display:flex;flex-direction:column;gap:12px">
+      <div>
+        <h2>Import sheet music</h2>
+        <p class="sub">MusicXML, MIDI, a PDF or a photo of printed music, fingered for your tuning</p>
+      </div>
+      <label class="btn" for="sheetFile" style="align-self:flex-start">Choose sheet music</label>
+      <input type="file" id="sheetFile" accept=".musicxml,.xml,.mxl,.mid,.midi,image/*,.pdf,application/pdf" multiple hidden>
+      <p class="msg" id="shMsg">MusicXML and MIDI read exactly; check PDFs and photos by ear</p>
+      <div class="row" id="shPartRow"><span class="lbl">Piano music (two staves)</span>
+        <button class="chip" id="shPartUp" aria-pressed="true">Melody · upper staff</button>
+        <button class="chip" id="shPartLow" aria-pressed="false">Bass · lower staff</button>
+      </div>
+      <div id="shPick" class="divided" hidden style="display:flex;flex-direction:column;gap:12px">
+        <p class="msg" id="shPickInfo" style="color:var(--fg)"></p>
+        <div class="row">
+          <span class="lbl">Pages</span>
+          <input type="number" id="shFrom" min="1" value="1" class="pgnum" aria-label="First page">
+          <span class="lbl">to</span>
+          <input type="number" id="shTo" min="1" value="1" class="pgnum" aria-label="Last page">
+          <button class="btn small" id="shRead">Read these pages</button>
+          <button class="btn ghost small" id="shPickCancel">Cancel</button>
+        </div>
+        <p class="msg" id="shPickNote">Up to 10 pages of one song; the preview shows the first</p>
+        <canvas id="shThumb" width="10" height="10" style="width:min(260px,70vw);height:auto;align-self:flex-start"></canvas>
+      </div>
+      <div class="row" id="shBusy" hidden><span class="msg" id="shBusyText">Reading the sheet…</span><button class="btn ghost small" id="shStop">Stop</button></div>
+      <div id="shResult" class="divided" hidden style="display:flex;flex-direction:column;gap:12px">
+        <label class="lbl" for="shTitle">Song name</label>
+        <input type="text" id="shTitle" autocomplete="off">
+        <div class="msg" id="shStats"></div>
+        <div class="row" id="shSecs"></div>
+        <div id="shRange" class="sugg-row" style="flex-direction:column;align-items:stretch;gap:8px"></div>
+        <div class="row">
+          <button class="btn ghost small" id="shHear"><svg class="ic" aria-hidden="true"><use href="#i-play"/></svg><span>Hear melody</span></button>
+          <button class="btn small" id="shOpen">Open in Tabs</button>
+          <button class="btn ghost small" id="shSave">Save to songs</button>
+          <button class="btn ghost small" id="shClaude" hidden>Try with Claude instead</button>
+        </div>
+        <p class="msg" id="shSaveMsg"></p>
+      </div>
+    </div>
+
+    <div id="imAudio" hidden style="display:flex;flex-direction:column;gap:12px">
+    <div>
+      <h2>Analyze a recording</h2>
+      <p class="sub">One instrument or voice works best; full band recordings come out rough</p>
+    </div>
+    <label class="btn" for="audioFile" style="align-self:flex-start">Choose audio file</label>
+    <input type="file" id="audioFile" accept="audio/*,.mp3,.m4a,.wav,.ogg,.aac,.flac" hidden>
+    <p class="msg" id="anMsg">No file yet</p>
+    <div id="anClip" hidden style="display:flex;flex-direction:column;gap:12px">
+      <canvas id="wave" height="90" style="width:100%;height:90px;display:block"></canvas>
+      <div class="row">
+        <label class="tempo"><span class="lbl">From</span><input type="range" id="anFrom" min="0" max="1" step="0.1" value="0"><span class="mono" id="anFromV">0.0</span></label>
+        <label class="tempo"><span class="lbl">To</span><input type="range" id="anTo" min="0" max="1" step="0.1" value="1"><span class="mono" id="anToV">0.0</span></label>
+      </div>
+      <p class="msg">Pick the part with the melody, up to 45 seconds</p>
+      <div class="row">
+        <button class="btn ghost small" id="anPlayClip"><svg class="ic" aria-hidden="true"><use href="#i-play"/></svg><span>Hear this part</span></button>
+        <button class="btn small" id="anRun">Find the melody</button>
+      </div>
+    </div>
+    <div id="anResult" hidden style="display:flex;flex-direction:column;gap:12px">
+      <div class="lbl" id="anSummary"></div>
+      <canvas id="roll" height="140" style="width:100%;height:140px;display:block"></canvas>
+      <div class="row">
+        <button class="btn ghost small" id="anPlayNotes"><svg class="ic" aria-hidden="true"><use href="#i-play"/></svg><span>Hear detected notes</span></button>
+        <button class="btn small" id="anOpen">Open in Tabs</button>
+      </div>
+      <p class="msg">Compare by ear; if notes are missing or doubled, try a shorter, cleaner part</p>
+    </div>
+    </div>
+  </section>
+</section>
+</main>
+
+<div class="detail" id="detail" hidden role="dialog" aria-modal="true" aria-labelledby="dtTitle">
+  <button class="btn ghost small dt-close" id="dtClose"><svg class="ic" aria-hidden="true"><use href="#i-x"/></svg><span>Close</span></button>
+  <div class="dt-brand">KomuzLab<i></i>Tab archive</div>
+  <div class="dt-grid">
+    <div class="dt-left">
+      <div class="dt-m"><span class="lbl dt-sub" id="dtSub"></span></div>
+      <div class="dt-m"><h2 class="dt-title" id="dtTitle"></h2></div>
+      <div class="dt-m"><span class="dt-meta" id="dtMeta"></span></div>
+      <div class="dt-m"><p class="dt-syn" id="dtSyn"></p></div>
+      <div class="dt-m"><p class="dt-cred">Arranged for three strings in KomuzLab. Комуз үчүн.</p></div>
+      <div class="dt-m"><div class="row"><button class="btn" id="dtOpen">Learn the tab</button><button class="btn ghost" id="dtPlay3d">Play in 3D</button><button class="btn ghost dt-more" id="dtMore" aria-label="More" aria-expanded="false">⋯</button><button class="btn ghost dt-x" id="dtWrite">Fix in Write</button><button class="btn ghost dt-x" id="dtHear"><svg class="ic" aria-hidden="true"><use href="#i-play"/></svg><span>Hear it</span></button></div></div>
+    </div>
+    <div class="dt-right">
+      <svg id="dtPoster" viewBox="0 0 120 170" role="img" aria-label="Song cover">
+        <defs>
+          <filter id="dtInk" x="-20%" y="-20%" width="140%" height="140%"><feTurbulence type="fractalNoise" baseFrequency=".043" numOctaves="3" seed="7"/><feDisplacementMap in="SourceGraphic" scale="30" xChannelSelector="R" yChannelSelector="G"/></filter>
+          <mask id="dtMask" maskUnits="userSpaceOnUse" x="0" y="0" width="120" height="170"><g filter="url(#dtInk)" id="dtBlots"></g></mask>
+          <clipPath id="dtClip"><rect width="120" height="170"/></clipPath>
+        </defs>
+        <g clip-path="url(#dtClip)" mask="url(#dtMask)" id="dtArt"></g>
+      </svg>
+    </div>
+  </div>
+</div>
+
+<div id="play" class="play" hidden aria-label="Play mode">
+  <div id="nvStage" class="nv-stage"><canvas id="nvNeck" role="img" aria-label="Komuz neck: press a string to play it"></canvas><div class="nv-wait" id="nvWaitSay" role="status" hidden></div>
+    <div class="nv-top">
+      <button class="pbtn nv-tb" id="nvPanelBtn" aria-label="Menu" aria-expanded="false" aria-controls="nvPanel"><svg class="ic" aria-hidden="true"><use href="#i-list"/></svg></button>
+      <button type="button" class="nv-tune" id="nvTune" aria-haspopup="dialog" title="Change tuning"></button>
+      <button class="pbtn nv-tb" id="pExit" aria-label="Close play mode"><svg class="ic" aria-hidden="true"><use href="#i-x"/></svg></button>
+    </div>
+    <div class="nv-quick" id="nvQuick">
+      <button type="button" class="nv-qb nv-qplay" id="nvQOpen"><svg class="ic" aria-hidden="true"><use href="#i-books"/></svg><span>Open a song</span></button>
+      <button type="button" class="nv-qb" id="nvQClose" aria-label="Close the song (just the komuz)" title="Close the song" hidden><svg class="ic" aria-hidden="true"><use href="#i-x"/></svg></button>
+      <button type="button" class="nv-qb" id="nvQBack" aria-label="Back to start" hidden><svg class="ic" aria-hidden="true"><use href="#i-skip-back"/></svg></button>
+      <button type="button" class="nv-qb nv-qplay" id="nvQPlay" hidden><svg class="ic" aria-hidden="true"><use href="#i-play"/></svg><span>Play</span></button>
+      <button type="button" class="nv-qb nv-qcam" id="nvQCam" title="Change the camera"><svg class="ic" aria-hidden="true"><use href="#i-camera"/></svg><span id="nvQCamL">Across</span></button>
+      <span class="nv-qwrap"><button type="button" class="nv-qb" id="nvQClean" aria-label="Clean view for screen capture" title="Clean view for screen capture" aria-expanded="false" aria-controls="nvCleanMenu"><svg class="ic" aria-hidden="true"><use href="#i-arrows-out-simple"/></svg></button>
+        <span class="nv-cmenu" id="nvCleanMenu" role="menu" hidden><span class="nv-cm-h">Clean view for screen capture</span><button type="button" role="menuitem" data-clean="neck">Komuz only</button><button type="button" role="menuitem" data-clean="strip">Komuz and the tab strip</button></span></span>
+    </div>
+    <button type="button" class="nv-cx" id="nvCleanX" aria-label="Show the controls again (Esc)" title="Show the controls (Esc)"><svg class="ic" aria-hidden="true"><use href="#i-eye"/></svg></button>
+  </div>
+  <div class="nv-bar nv-panel" id="nvPanel" role="dialog" aria-label="Play mode menu" hidden>
+    <button class="btn ghost small" id="nvSongs" aria-haspopup="dialog" aria-expanded="false" aria-controls="nvLib"><svg class="ic" aria-hidden="true"><use href="#i-books"/></svg><span>Songs</span></button>
+    <span class="nv-grp" id="nvSongCtl" hidden>
+      <button class="pbtn" id="nvBack" aria-label="Back to start"><svg class="ic" aria-hidden="true"><use href="#i-skip-back"/></svg></button>
+      <button class="btn small" id="nvPlay"><svg class="ic" aria-hidden="true"><use href="#i-play"/></svg><span>Play</span></button>
+      <label class="nv-lab"><span class="nv-tl">Tempo</span> <input type="range" id="nvTempo" min="40" max="160" step="5" value="100" aria-label="Tempo"><span class="mono" id="nvTempoV">100</span></label>
+      <select id="nvSec" aria-label="Section"><option value="">Whole song</option></select>
+      <span class="seg" id="nvChord" role="group" aria-label="Chords" hidden><button data-nvch="melody">Melody</button><button data-nvch="together">Chords</button></span>
+      <button class="chip" id="nvLoop" aria-pressed="false"><svg class="ic" aria-hidden="true"><use href="#i-arrow-clockwise"/></svg><span>Loop</span></button>
+      <div class="seg" id="nvShow" role="group" aria-label="Show"><button data-nvshow="sheet">Sheet</button><button data-nvshow="tab">Fingers</button><button data-nvshow="nums">Numbers</button></div>
+    </span>
+    <label class="nv-lab" id="nvZoomLab">Zoom <input type="range" id="nvZoom" min="0" max="100" value="35"></label>
+    <div class="seg" id="nvCam" role="group" aria-label="Camera"><button data-nvview="side">Across</button><button data-nvview="rise">Up the neck</button><button data-nvview="front">From the front</button></div>
+    <span class="nv-sp" id="nvSp"></span>
+    <button class="pbtn" id="pFull" aria-label="Full screen"><svg class="ic" aria-hidden="true"><use href="#i-arrows-out-simple"/></svg></button>
+    <div class="nv-mwrap">
+      <button class="pbtn" id="nvMenuBtn" aria-label="More options" aria-expanded="false" aria-controls="nvMenu"><svg class="ic" aria-hidden="true"><use href="#i-sliders-horizontal"/></svg></button>
+      <div class="vw-pop nv-menu" id="nvMenu" role="dialog" aria-label="Play mode options" hidden>
+        <div class="nv-mview" id="nvMenuView" hidden></div>
+        <div class="lbl">Backdrop</div>
+        <div class="seg" id="nvBgSeg" role="group" aria-label="Backdrop"><button data-nvbg="wall">Yurt wall</button><button data-nvbg="roof">Yurt roof</button><button data-nvbg="studio">Plain</button></div>
+        <div class="lbl">On the neck</div>
+        <div class="seg" id="nvNeckShow" role="group" aria-label="On the neck"><button data-nvneck="fingers">Fingers 1–4 + position</button><button data-nvneck="nums">Numbers 1–15</button></div>
+        <label class="opt"><input type="checkbox" id="nvNames"><span>Note names</span></label>
+        <label class="opt" hidden><input type="checkbox" id="nvReal"><span>Real samples</span></label>
+        <label class="opt" id="nmWait"><input type="checkbox" id="nvWait"><span>Wait for me <small class="sub">the song waits until you play each note</small></span></label>
+      </div>
+    </div>
+  </div>
+  <div id="nvStripWrap" class="nv-strip" hidden><canvas id="nvStrip"></canvas></div>
+  <div id="nvLib" class="nv-lib" hidden>
+    <div class="nv-lib-in" role="dialog" aria-modal="true" aria-label="Songs">
+      <div class="nv-lib-hd"><div class="lib-search"><svg class="ic" aria-hidden="true"><use href="#i-search"/></svg><input id="nvLibQ" type="search" placeholder="Search by title, artist or source" aria-label="Search songs" autocomplete="off"></div>
+        <button class="pbtn" id="nvLibX" aria-label="Close songs"><svg class="ic" aria-hidden="true"><use href="#i-x"/></svg></button></div>
+      <div id="nvLibList" class="nv-lib-list"></div>
+    </div>
+  </div>
+</div>
+
+<div id="wrRing" hidden></div>
+<div class="wr-hold" id="wrHold" role="menu" aria-label="Note" hidden>
+  <button type="button" role="menuitem" data-hold="sharp" aria-label="Sharp">♯</button><button type="button" role="menuitem" data-hold="flat" aria-label="Flat">♭</button><button type="button" role="menuitem" data-hold="nat" aria-label="Natural">♮</button>
+  <button type="button" role="menuitem" data-hold="dot" aria-label="Dot">·</button><button type="button" role="menuitem" data-hold="tie">tie</button>
+  <button type="button" role="menuitem" data-hold="chord">chord</button>
+  <button type="button" role="menuitem" data-hold="rest">rest</button><button type="button" role="menuitem" data-hold="note">note</button>
+  <button type="button" role="menuitem" data-hold="del" class="del" aria-label="Delete"><svg class="ic" aria-hidden="true"><use href="#i-x"/></svg></button>
+  <div class="wr-holdch" id="wrHoldChords"></div>
+</div>
+<dialog class="pdlg" id="wrDraftDlg" aria-labelledby="wrDraftTtl"><div class="pdlg-in">
+  <h2 id="wrDraftTtl">You have an unsaved sheet</h2>
+  <p><b id="wrDraftName"></b><br><span id="wrDraftMeta"></span></p>
+  <div class="pdlg-act" id="wrDraftMain"><button type="button" class="btn ghost small del" id="wrDraftDel">Discard</button><span style="flex:1"></span><button type="button" class="btn ghost small" id="wrDraftLater">Later</button><button type="button" class="btn small" id="wrDraftOpen">Open</button></div>
+  <div class="pdlg-in" id="wrDraftSure" hidden><p>Delete this sheet for good? It cannot be brought back.</p>
+    <div class="pdlg-act"><button type="button" class="btn ghost small" id="wrDraftNo">Keep it</button><button type="button" class="btn ghost small del" id="wrDraftYes">Delete</button></div></div>
+</div></dialog>
+<dialog class="pdlg" id="tuneDlg" aria-labelledby="tuneDlgTtl"><div class="pdlg-in">
+  <h2 id="tuneDlgTtl">Tuning</h2>
+  <div id="tuneDlgBody"></div>
+  <div class="pdlg-act"><a class="btn ghost small" href="#/tune" id="tuneDlgTuner">Open the tuner</a><button type="button" class="btn small" id="tuneDlgDone">Done</button></div>
+</div></dialog>
+<dialog class="pdlg" id="privDlg" aria-labelledby="privTtl"><div class="pdlg-in">
+  <h2 id="privTtl">Privacy</h2>
+  <p>Without an account, your songs and shelves stay in this browser. Nothing is sent anywhere.</p>
+  <p>When you sign in with Google, KomuzLab keeps in its database your name, email address and picture from Google, your songs (the notes, tab and tuning, never scans or photos), your shelves, your favourites and the reports you send. Songs you share can be seen by everyone, with your name. Everything else can be seen only by you.</p>
+  <p>On this device it keeps the sign-in token, a copy of your account songs so they open offline, and changes waiting to be sent. Signing out removes all three. Songs saved without an account stay.</p>
+  <p>No ads, no analytics, no tracking cookies.</p>
+  <h3>Delete your account</h3>
+  <p id="privGuest">Sign in first, then open this note again. Songs saved without an account are deleted from the Songs screen.</p>
+  <div class="pdlg-in" id="privAcct" hidden>
+    <p>This removes your account with its songs, shelves, favourites and reports. Copies other people saved to their own library stay with them. It cannot be undone.</p>
+    <button type="button" class="btn ghost small del" id="privDel">Delete my account</button>
+    <div class="pdlg-in" id="privSure" hidden><p>Delete the account and everything in it for good?</p>
+      <div class="pdlg-act"><button type="button" class="btn ghost small" id="privNo">Keep my account</button><button type="button" class="btn ghost small del" id="privYes">Delete account</button></div></div>
+    <p class="msg err" id="privMsg" role="alert"></p>
+  </div>
+  <div class="pdlg-act"><button type="button" class="btn ghost small" id="privClose">Close</button></div>
+</div></dialog>
+<dialog class="pdlg" id="pubDlg" aria-labelledby="pubTtl"><form class="pdlg-in" method="dialog" id="pubForm">
+  <h2 id="pubTtl">Share to the library</h2>
+  <p>Anyone will be able to find <b id="pubSong"></b>, open it and save a copy, with your name next to it.</p>
+  <label class="fld" for="pubArtist">Artist or composer (optional)<input type="text" id="pubArtist" maxlength="200" autocomplete="off"></label>
+  <p>Only the song data is shared: the notes, tab and tuning. Scans and photos are never uploaded.</p>
+  <div class="pdlg-act"><button type="button" class="btn ghost small" id="pubNo">Cancel</button><button type="submit" class="btn small" id="pubYes">Share</button></div>
+</form></dialog>
+<dialog class="pdlg" id="repDlg" aria-labelledby="repTtl"><form class="pdlg-in" method="dialog" id="repForm">
+  <h2 id="repTtl">Report a song</h2>
+  <p>Tell the admin what is wrong with <b id="repSong"></b>.</p>
+  <label class="fld" for="repWhy">Reason<select id="repWhy"><option>Wrong notes</option><option>Not a komuz tune</option><option>Offensive</option><option>Spam</option><option>Other</option></select></label>
+  <label class="fld" for="repText">Anything to add (optional)<textarea id="repText" maxlength="300" rows="3"></textarea></label>
+  <p class="msg err" id="repMsg" role="alert"></p>
+  <div class="pdlg-act"><button type="button" class="btn ghost small" id="repNo">Cancel</button><button type="submit" class="btn small" id="repSend">Send report</button></div>
+</form></dialog>
+<dialog class="pdlg wide" id="admDlg" aria-labelledby="admTtl"><div class="pdlg-in">
+  <h2 id="admTtl">Admin</h2>
+  <p class="msg" id="admState" role="status"></p>
+  <h3>Reported and hidden</h3>
+  <div class="adm-list" id="admQueue"></div>
+  <h3>Recommended</h3>
+  <div class="adm-list" id="admPinned"></div>
+  <h3>Ease scores</h3>
+  <p>Scores again every song whose score was made with an older formula. The songs do not show as updated.</p>
+  <button type="button" class="btn ghost small start" id="admEase">Recompute ease for all</button>
+  <p class="msg" id="admMsg" role="status"></p>
+  <div class="pdlg-act"><button type="button" class="btn ghost small" id="admClose">Close</button></div>
+</div></dialog>
+<dialog class="pdlg" id="outDlg" aria-labelledby="outTtl"><div class="pdlg-in">
+  <h2 id="outTtl">Sign out</h2>
+  <p id="outTxt"></p>
+  <div class="pdlg-act"><button type="button" class="btn ghost small" id="outNo">Stay signed in</button><button type="button" class="btn ghost small del" id="outYes">Sign out</button></div>
+</div></dialog>
+<div class="hum" id="humWin" hidden>
+  <div class="hum-box" role="dialog" aria-modal="true" aria-labelledby="humTtl" aria-describedby="humSub" tabindex="-1">
+    <div class="hum-head">
+      <div><h2 class="heading-6" id="humTtl">Hum a song</h2><p class="sub" id="humSub">Set the tempo, press Record, wait for the count-in and hum along with the beat.</p></div>
+      <button class="btn ghost small" id="humClose"><svg class="ic" aria-hidden="true"><use href="#i-x"/></svg><span>Close</span></button>
+    </div>
+    <div class="hum-set">
+      <div class="hum-f hum-wide">
+        <span class="lbl" id="humTempoL">Tempo ♩ =</span>
+        <div class="hum-tempo">
+          <button class="btn ghost small hum-pm" id="humSlower" aria-label="Slower"><svg class="ic" aria-hidden="true"><use href="#i-minus"/></svg></button>
+          <input type="number" id="humBpm" min="30" max="240" step="1" inputmode="numeric" class="pgnum" aria-labelledby="humTempoL">
+          <button class="btn ghost small hum-pm" id="humFaster" aria-label="Faster"><svg class="ic" aria-hidden="true"><use href="#i-plus"/></svg></button>
+          <button class="btn ghost small" id="humTap" title="Tap along with the beat, at least 4 times">Tap</button>
+        </div>
+      </div>
+      <div class="hum-f">
+        <span class="lbl" id="humTsL">Time</span>
+        <div class="row" id="humTsPick" role="group" aria-labelledby="humTsL">
+          <button class="chip" data-ts="2/4">2/4</button><button class="chip" data-ts="3/4">3/4</button><button class="chip" data-ts="4/4">4/4</button><button class="chip" data-ts="6/8">6/8</button>
+        </div>
+        <p class="body-5" id="humTsLock" hidden></p>
+        <button class="chip" id="humEighths" aria-pressed="false" hidden title="Click every eighth note instead of every dotted quarter">Click eighths</button>
+      </div>
+      <div class="hum-f hum-wide">
+        <span class="lbl" id="humMetroL">Beat</span>
+        <div class="seg" id="humMetro" role="group" aria-labelledby="humMetroL">
+          <button data-m="sound" aria-pressed="false">Sound</button><button data-m="blink" aria-pressed="false">Blink</button><button data-m="both" aria-pressed="false">Both</button>
+        </div>
+        <label class="hum-vol"><span class="lbl">Volume</span><input type="range" id="humVol" min="0" max="100" step="5"><span class="caption-4" id="humVolV"></span></label>
+        <p class="caption-5 hum-calv" id="humBlinkNote" hidden>The volume is off, so the beat blinks instead.</p>
+      </div>
+      <div class="hum-f">
+        <span class="lbl">Timing</span>
+        <button class="btn ghost small hum-cal" id="humCal">Calibrate</button>
+        <p class="caption-5 hum-calv" id="humCalV"></p>
+      </div>
+    </div>
+    <div class="hum-stage">
+      <div class="hum-blink" id="humBlink" aria-hidden="true"><i></i><b id="humCount"></b></div>
+      <canvas class="hum-cv" id="humCv" role="img" aria-label="Live pitch line over the beat grid"></canvas>
+    </div>
+    <p class="sr-only" id="humLive" aria-live="polite"></p>
+    <p class="msg" id="humMsg" aria-live="polite"></p>
+    <div class="hum-err" id="humErr" hidden>
+      <p class="msg err" id="humErrTxt"></p>
+      <button class="btn ghost small" id="humUpload"><svg class="ic" aria-hidden="true"><use href="#i-tray-arrow-down"/></svg><span>Upload a recording instead</span></button>
+    </div>
+    <div class="hum-pv" id="humPv" hidden>
+      <div class="hum-strip" id="humStrip" role="list" tabindex="0" aria-label="Notes from your take, scrollable"></div>
+      <div class="hum-none" id="humNone" hidden>
+        <p class="body-4" id="humNoneT">No notes found in that take.</p>
+        <p class="sub" id="humNoneS">Hum a little louder or closer to the microphone, on "la" or "da", and try again.</p>
+      </div>
+      <div class="hum-none" id="humAsk" hidden role="group" aria-labelledby="humAskT">
+        <p class="body-4" id="humAskT">The sheet in Write has changes that are not saved.</p>
+        <p class="sub">Open your hummed melody there instead? The sheet you have now will be replaced.</p>
+        <div class="hum-pvc"><button class="btn" id="humAskYes">Open my hummed melody</button><button class="btn ghost" id="humAskNo">Keep my sheet</button></div>
+      </div>
+      <div class="hum-pvc" id="humPvC">
+        <button class="btn ghost" id="humPlay"><svg class="ic" aria-hidden="true"><use href="#i-play"/></svg><span>Play</span></button>
+        <div class="hum-oct" role="group" aria-label="Octave">
+          <span class="lbl">Octave</span>
+          <button class="btn ghost small hum-pm" id="humOctDn" aria-label="Octave down"><svg class="ic" aria-hidden="true"><use href="#i-minus"/></svg></button>
+          <span class="body-5" id="humOctV" aria-live="polite"></span>
+          <button class="btn ghost small hum-pm" id="humOctUp" aria-label="Octave up"><svg class="ic" aria-hidden="true"><use href="#i-plus"/></svg></button>
+        </div>
+        <button class="chip" id="humSimple" aria-pressed="false" title="Nothing shorter than an eighth note">Simpler rhythm</button>
+        <button class="chip" id="humSnap" aria-pressed="false" title="Notes sung between two keys go to the nearest note of the key">Snap to key</button>
+      </div>
+      <div class="hum-foot">
+        <button class="btn button-lg" id="humKeep">Keep</button>
+        <button class="btn ghost" id="humRedo"><svg class="ic" aria-hidden="true"><use href="#i-arrow-counter-clockwise"/></svg><span>Redo</span></button>
+        <button class="btn ghost" id="humCancel">Cancel</button>
+      </div>
+    </div>
+    <div class="hum-foot">
+      <button class="btn button-lg hum-rec" id="humRec"><svg class="ic" aria-hidden="true"><use href="#i-microphone"/></svg><span>Record</span></button>
+      <button class="btn ghost hum-prac" id="humPrac" aria-pressed="false" title="Hear the count-in and the beat without recording"><svg class="ic" aria-hidden="true"><use href="#i-play"/></svg><span>Practice</span></button>
+    </div>
+  </div>
+</div>

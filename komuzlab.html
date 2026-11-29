@@ -233,10 +233,10 @@ kbd{font-family:var(--mono);border:1px solid var(--line-strong);border-radius:va
   .tb-disc .ic{width:24px;height:24px}
   /* on Tab and Write the open page takes the centre as its play / pause button; Play mode moves to its place */
   .tabbar>[hidden]{display:none!important}
-  .tabbar>a[data-route="songs"]{order:1}.tabbar>a[data-route="play"]{order:2}.tabbar>a[data-route="play-mode"],#tbPlay{order:3}
+  .tabbar>a[data-route="songs"]{order:1}.tabbar>a[data-route="play"]{order:2}.tabbar>a[data-route="home"],#tbPlay{order:3}
   .tabbar>a[data-route="write"]{order:4}.tabbar>a[data-route="tune"]{order:5}
   .tabbar[data-mode="play"]>a[data-route="play"],.tabbar[data-mode="write"]>a[data-route="write"]{display:none}
-  .tabbar[data-mode="play"]>a[data-route="play-mode"]{order:2}.tabbar[data-mode="write"]>a[data-route="play-mode"]{order:4}
+  .tabbar[data-mode="play"]>a[data-route="home"]{order:2}.tabbar[data-mode="write"]>a[data-route="home"]{order:4}
   .tabbar[data-mode]>a.tb-main{color:var(--muted)}
   .tabbar[data-mode]>a.tb-main .tb-disc{width:auto;height:auto;margin:0;background:none;color:inherit;box-shadow:none}
   .tabbar[data-mode]>a.tb-main .tb-disc .ic{width:22px;height:22px}
@@ -582,7 +582,7 @@ details.edit[open] summary::before{transform:rotate(45deg)}
 .shelf-empty{margin:0;padding:var(--space-200);border:1px dashed var(--line-strong);border-radius:var(--radius-xl);color:var(--muted);font-size:14px;line-height:20px}
 .covs{display:flex;gap:var(--space-200);overflow-x:auto;overscroll-behavior-x:contain;scroll-snap-type:x mandatory;scroll-padding-inline:var(--space-50);padding:var(--space-75) var(--space-50) var(--space-200);margin:0 calc(var(--space-50) * -1);scrollbar-width:thin;scrollbar-color:var(--line-strong) transparent}
 .cov{flex:none;width:96px;display:flex;flex-direction:column;gap:var(--space-75);padding:0;border:0;background:none;color:var(--ink);text-align:left;font:inherit;cursor:pointer;scroll-snap-align:start;perspective:640px;border-radius:var(--radius)}
-.cov .bk{position:relative;display:block;aspect-ratio:474/900;border-radius:2px var(--radius) var(--radius) 2px;overflow:hidden;background:var(--paper);transform:rotateY(-14deg);transform-origin:left center;box-shadow:0 1px 0 rgba(42,33,28,.12),6px 10px 18px -10px rgba(42,33,28,.55);transition:transform var(--t-layout) var(--ease),box-shadow var(--t-layout) var(--ease)}
+.cov .bk{position:relative;display:block;aspect-ratio:120/170;border-radius:2px var(--radius) var(--radius) 2px;overflow:hidden;background:var(--paper);transform:rotateY(-14deg);transform-origin:left center;box-shadow:0 1px 0 rgba(42,33,28,.12),6px 10px 18px -10px rgba(42,33,28,.55);transition:transform var(--t-layout) var(--ease),box-shadow var(--t-layout) var(--ease)}
 .cov .bk svg{display:block;width:100%;height:100%}
 .cov .bk::before{content:"";position:absolute;inset:0 auto 0 0;width:9%;background:linear-gradient(90deg,rgba(42,33,28,.38),rgba(42,33,28,.08) 70%,rgba(255,255,255,.18));pointer-events:none}
 .cov:hover .bk,.cov:focus-visible .bk{transform:rotateY(0) translateY(-4px);box-shadow:0 1px 0 rgba(42,33,28,.12),0 14px 22px -12px rgba(42,33,28,.55)}
@@ -678,7 +678,7 @@ button.lr-tag:disabled{opacity:.45;cursor:default}
 .dt-syn{max-width:42ch;color:var(--ink)}
 .dt-cred{color:var(--muted)}
 .dt-right{display:flex;justify-content:center;align-items:center;min-width:0}
-.dt-right svg{height:min(100%,78vh);max-height:78vh;width:auto;max-width:100%;aspect-ratio:474/900}
+.dt-right svg{height:min(100%,78vh);max-height:78vh;width:auto;max-width:100%;aspect-ratio:120/170}
 @media (min-width:1024px){.dt-title{font-size:48px;line-height:48px}}
 @media (max-width:767px){.dt-grid{grid-template-columns:1fr;padding:var(--space-800) var(--space-200) var(--space-500);gap:var(--space-300);align-items:start}.dt-right{order:-1}.dt-right svg{height:46svh}.dt-brand{display:none}.dt-close{left:var(--space-200);top:var(--space-200)}}
 
@@ -899,6 +899,39 @@ body.on-launch .topbar,body.on-launch .skip{display:none}
 .pwa-note svg{flex:none;color:var(--ok)}
 .pwa-note .btn{border-radius:var(--radius-lg)}
 @media (prefers-reduced-motion:reduce){.pwa-note{transform:translate(-50%,0)}}
+
+/* light mode (weak phones): nothing animates, nothing blurs what is behind it */
+.lite *,.lite *::before,.lite *::after{animation:none!important;transition:none!important;-webkit-backdrop-filter:none!important;backdrop-filter:none!important}
+.lite .knav-list{background:var(--paper)}
+
+/* Home (the middle tab): a dark stage with the komuz, the song you were learning and four ways in */
+.home-stage{min-height:calc(100svh - 140px);display:flex;flex-direction:column;align-items:center;gap:var(--space-300);padding:var(--space-300) var(--space-200) var(--space-400);
+  background:radial-gradient(120% 70% at 50% 38%,#2A211C 0%,#17120F 60%,#0F0C0A 100%);color:#EFE4CE}
+.hm-komuz{display:flex;flex-direction:column;align-items:center;gap:var(--space-100);background:none;border:0;padding:0;color:#C9B496;font:500 13px/18px var(--font);cursor:pointer;perspective:600px}
+.hm-komuz svg{width:auto;height:min(46svh,380px);transform-style:preserve-3d;animation:hmSway 7s ease-in-out infinite;filter:drop-shadow(0 18px 24px rgba(0,0,0,.55))}
+.hm-komuz:focus-visible{outline:2px solid #C9B496;outline-offset:6px;border-radius:12px}
+@keyframes hmSway{0%,100%{transform:rotateY(-16deg) rotateZ(-4deg)}50%{transform:rotateY(16deg) rotateZ(3deg) translateY(-6px)}}
+@media (prefers-reduced-motion:reduce){.hm-komuz svg{animation:none}}
+.hm-cont{width:100%;max-width:420px;display:flex;align-items:center;justify-content:space-between;gap:var(--space-200);padding:var(--space-150) var(--space-200);
+  border:1px solid rgba(201,180,150,.22);border-radius:var(--radius-2xl);background:rgba(239,228,206,.05)}
+.hm-cont[hidden]{display:none}
+.hm-cont .lbl{color:#C9B496}.hm-cont h2{margin:0;color:#EFE4CE;font-size:18px;line-height:24px;font-weight:500}.hm-cont .sub{margin:0;color:rgba(239,228,206,.6)}
+.hm-feats{width:100%;max-width:420px;display:grid;grid-template-columns:1fr 1fr;gap:var(--space-100)}
+.hm-feats>*{display:flex;align-items:center;gap:var(--space-100);min-height:52px;padding:0 var(--space-150);border:1px solid rgba(201,180,150,.18);border-radius:var(--radius-xl,14px);
+  background:rgba(239,228,206,.04);color:#EFE4CE;font:500 14px/20px var(--font);text-decoration:none;cursor:pointer;text-align:left}
+.hm-feats .ic{width:20px;height:20px;color:#C9B496;flex:none}
+.hm-feats>*:active{background:rgba(239,228,206,.1)}
+@media (max-width:768px){body:has([data-screen="home"]:not([hidden])){background:#17120F}}
+/* the song page: Learn the tab and Play in 3D up front, the rest behind ⋯ */
+.detail:not(.more) .dt-x{display:none}
+.detail.more .dt-more{display:none}
+/* Books on a phone: the Continue card and rows of books only (no tabs, search, filters or lists) */
+.shelf-x{display:none}
+@media (max-width:767px){
+  .lib-tabs,.lib-search,.lib-all,.lib-first,#libShared,.lib-newshelf{display:none!important}
+  .shelf-x{display:block}
+  .detail .dt-cred,.detail .dt-syn{display:none}
+}
 </style>
 </head><body>
 <!-- icons: Phosphor Icons, regular weight (MIT licence, phosphoricons.com) -->
@@ -938,9 +971,9 @@ body.on-launch .topbar,body.on-launch .skip{display:none}
 <nav class="tabbar" id="tabBar" aria-label="Main, bottom">
   <div class="tb-bg" aria-hidden="true"><i></i><svg width="122" height="100%"><path class="tb-hump" d="M0 12.5C31 12.5 37 .5 61 .5S91 12.5 122 12.5V600H0Z"/><path class="tb-str" d="M0 17.5H122M0 21.5H122M0 25.5H122"/><path class="tb-edge" d="M0 12.5C31 12.5 37 .5 61 .5S91 12.5 122 12.5"/></svg><i></i></div>
   <span class="tb-glow" id="tbGlow" aria-hidden="true"></span>
-  <a href="#/songs" data-route="songs"><svg class="ic" aria-hidden="true"><use href="#i-books"/></svg><span>Songs</span></a>
-  <a href="#/play" data-route="play"><svg class="ic" aria-hidden="true"><use href="#i-music-notes"/></svg><span>Tab</span></a>
-  <a href="#/play-mode" class="tb-main" data-route="play-mode" aria-label="Play mode"><span class="tb-disc"><svg class="ic" aria-hidden="true"><use href="#i-komuz"/></svg></span><span>Play mode</span></a>
+  <a href="#/songs" data-route="songs"><svg class="ic" aria-hidden="true"><use href="#i-books"/></svg><span>Books</span></a>
+  <a href="#/play" data-route="play"><svg class="ic" aria-hidden="true"><use href="#i-music-notes"/></svg><span>Learn</span></a>
+  <a href="#/home" class="tb-main" data-route="home" aria-label="Home"><span class="tb-disc"><svg class="ic" aria-hidden="true"><use href="#i-komuz"/></svg></span><span>Home</span></a>
   <button type="button" class="tb-main tb-play" id="tbPlay" aria-label="Play" hidden><span class="tb-disc"><svg class="ic" aria-hidden="true"><use href="#i-play"/></svg></span><span id="tbPlayL">Tab</span></button>
   <a href="#/write" data-route="write"><svg class="ic" aria-hidden="true"><use href="#i-pencil-simple-line"/></svg><span>Create</span></a>
   <a href="#/tune" data-route="tune"><svg class="ic" aria-hidden="true"><use href="#i-waveform"/></svg><span>Tune</span></a>
@@ -965,6 +998,37 @@ body.on-launch .topbar,body.on-launch .skip{display:none}
 </header>
 <main id="main" tabindex="-1">
 <section data-screen="launch" aria-label="Welcome to KomuzLab" hidden><div class="kl-launch" id="klLaunch"></div></section>
+<section data-screen="home" aria-label="Home" hidden>
+<div class="home-stage">
+  <h1 class="sr-only">KomuzLab</h1>
+  <button type="button" class="hm-komuz" id="hmKomuz" aria-label="Play in 3D">
+    <svg viewBox="0 0 160 400" aria-hidden="true"><defs>
+      <radialGradient id="hmGlow" cx=".5" cy=".62" r=".5"><stop offset="0" stop-color="#C9B496" stop-opacity=".28"/><stop offset="1" stop-color="#C9B496" stop-opacity="0"/></radialGradient>
+      <linearGradient id="hmWood" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#4A2E1C"/><stop offset=".45" stop-color="#8A5A34"/><stop offset="1" stop-color="#3A2416"/></linearGradient>
+      <linearGradient id="hmBoard" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#B98A5A"/><stop offset="1" stop-color="#8A6440"/></linearGradient></defs>
+      <ellipse cx="80" cy="250" rx="80" ry="150" fill="url(#hmGlow)"/>
+      <rect x="69" y="6" width="22" height="40" rx="6" fill="#3A2416"/>
+      <g fill="#C9B496"><circle cx="64" cy="16" r="4"/><circle cx="96" cy="22" r="4"/><circle cx="64" cy="32" r="4"/></g>
+      <rect x="72" y="36" width="16" height="170" rx="4" fill="url(#hmWood)"/>
+      <path d="M80 168C100 168 112 210 128 250C146 292 146 350 124 376C110 392 96 396 80 396S50 392 36 376C14 350 14 292 32 250C48 210 60 168 80 168Z" fill="url(#hmWood)"/>
+      <path d="M80 250C104 250 128 280 130 318C132 350 116 382 80 386S28 350 30 318C32 280 56 250 80 250Z" fill="url(#hmBoard)"/>
+      <rect x="66" y="346" width="28" height="5" rx="1.5" fill="#2A1A10"/>
+      <g stroke="#EFE4CE" stroke-width="1" opacity=".85"><path d="M76 40V380"/><path d="M80 40V380"/><path d="M84 40V380"/></g>
+    </svg>
+    <span class="hm-tap">Tap to play in 3D</span>
+  </button>
+  <section class="hm-cont" id="hmCont" aria-labelledby="hmTtl" hidden>
+    <div><span class="lbl">Continue</span><h2 id="hmTtl"></h2><p class="sub" id="hmMeta"></p></div>
+    <button type="button" class="btn" id="hmLearn">Learn</button>
+  </section>
+  <div class="hm-feats">
+    <button type="button" id="hmWait"><svg class="ic" aria-hidden="true"><use href="#i-music-notes"/></svg><span>Wait for me</span></button>
+    <button type="button" id="hmHum"><svg class="ic" aria-hidden="true"><use href="#i-microphone"/></svg><span>Hum a tune</span></button>
+    <a href="#/tune"><svg class="ic" aria-hidden="true"><use href="#i-waveform"/></svg><span>Tune up</span></a>
+    <a href="#/chords"><svg class="ic" aria-hidden="true"><use href="#i-sliders-horizontal"/></svg><span>Chord finder</span></a>
+  </div>
+</div>
+</section>
 <section data-screen="songs" aria-label="Songs" hidden>
 <div class="wrap lib-wrap">
   <div class="scr-head lib-head">
@@ -1451,14 +1515,14 @@ body.on-launch .topbar,body.on-launch .skip{display:none}
       <div class="dt-m"><span class="dt-meta" id="dtMeta"></span></div>
       <div class="dt-m"><p class="dt-syn" id="dtSyn"></p></div>
       <div class="dt-m"><p class="dt-cred">Arranged for three strings in KomuzLab. Комуз үчүн.</p></div>
-      <div class="dt-m"><div class="row"><button class="btn" id="dtOpen">Open in tabs</button><button class="btn ghost" id="dtWrite">Fix in Write</button><button class="btn ghost" id="dtHear"><svg class="ic" aria-hidden="true"><use href="#i-play"/></svg><span>Hear it</span></button></div></div>
+      <div class="dt-m"><div class="row"><button class="btn" id="dtOpen">Learn the tab</button><button class="btn ghost" id="dtPlay3d">Play in 3D</button><button class="btn ghost dt-more" id="dtMore" aria-label="More" aria-expanded="false">⋯</button><button class="btn ghost dt-x" id="dtWrite">Fix in Write</button><button class="btn ghost dt-x" id="dtHear"><svg class="ic" aria-hidden="true"><use href="#i-play"/></svg><span>Hear it</span></button></div></div>
     </div>
     <div class="dt-right">
-      <svg id="dtPoster" viewBox="0 0 474 900" role="img" aria-label="Song cover">
+      <svg id="dtPoster" viewBox="0 0 120 170" role="img" aria-label="Song cover">
         <defs>
-          <filter id="dtInk" x="-20%" y="-20%" width="140%" height="140%"><feTurbulence type="fractalNoise" baseFrequency=".011" numOctaves="3" seed="7"/><feDisplacementMap in="SourceGraphic" scale="120" xChannelSelector="R" yChannelSelector="G"/></filter>
-          <mask id="dtMask" maskUnits="userSpaceOnUse" x="0" y="0" width="474" height="900"><g filter="url(#dtInk)" id="dtBlots"></g></mask>
-          <clipPath id="dtClip"><rect width="474" height="900"/></clipPath>
+          <filter id="dtInk" x="-20%" y="-20%" width="140%" height="140%"><feTurbulence type="fractalNoise" baseFrequency=".043" numOctaves="3" seed="7"/><feDisplacementMap in="SourceGraphic" scale="30" xChannelSelector="R" yChannelSelector="G"/></filter>
+          <mask id="dtMask" maskUnits="userSpaceOnUse" x="0" y="0" width="120" height="170"><g filter="url(#dtInk)" id="dtBlots"></g></mask>
+          <clipPath id="dtClip"><rect width="120" height="170"/></clipPath>
         </defs>
         <g clip-path="url(#dtClip)" mask="url(#dtMask)" id="dtArt"></g>
       </svg>
@@ -4881,7 +4945,7 @@ function mount(root,opts={}){
   const stage=q('.kl-stage'), bg=q('.kl-bg'), fx=q('.kl-fx'), glc=q('.kl-gl'), still=q('.kl-still');
   const abort=new AbortController(), sig={signal:abort.signal};
   const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
-  const DPR=()=>Math.min(window.devicePixelRatio||1,2);
+  const LITE=document.documentElement.classList.contains('lite'),DPR=()=>LITE?1:Math.min(window.devicePixelRatio||1,2);
   const I={alive:true,abort,raf:0,timers:[],dispose:[],ac:null};
   inst=I;I.root=root;
   let lang='en', cur=clamp(opts.model|0,0,MODELS.length-1);
@@ -5200,7 +5264,7 @@ function mount(root,opts={}){
     try{THREE=await import('https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js')}catch(e){return false}
     if(!I.alive)return false;
     let renderer;
-    try{renderer=new THREE.WebGLRenderer({canvas:glc,alpha:true,antialias:true,powerPreference:'high-performance'})}catch(e){return false}
+    try{renderer=new THREE.WebGLRenderer({canvas:glc,alpha:true,antialias:!LITE,powerPreference:'high-performance'})}catch(e){return false}
     if(!renderer.getContext()){try{renderer.dispose()}catch(e){}return false}
     /* a throw while building the scene must not leave a live WebGL context behind */
     try{return build3D(THREE,renderer)}catch(e){console.warn('KomuzLab launch: 3D scene failed',e);try{renderer.dispose();renderer.forceContextLoss()}catch(_){}return false}
@@ -5497,6 +5561,9 @@ window.KLLaunch={mount,unmount,onOpen,backdrop,get mounted(){return !!inst},_set
 <script>
 (function(){
 const $=id=>document.getElementById(id);
+const LITE=(()=>{try{const q=new URLSearchParams(location.search).get('lite');if(q!=null){localStorage.setItem('komuz-lite',q==='0'?'0':'1');return q!=='0'}
+  const v=localStorage.getItem('komuz-lite');if(v!=null)return v==='1';const n=navigator;return !!((n.deviceMemory&&n.deviceMemory<=2)||(n.hardwareConcurrency&&n.hardwareConcurrency<=4))}catch(e){return false}})();
+if(LITE)document.documentElement.classList.add('lite'); // weak phones: no animations or blur, Play mode drawn at 1x, no intro on opening
 /* Phosphor icon from the sprite at the top of the body; icoText puts an icon and a label in a button */
 const ICO=n=>`<svg class="ic" aria-hidden="true"><use href="#i-${n}"/></svg>`;
 function icoText(el,n,t){el.innerHTML=ICO(n)+(t?`<span>${t}</span>`:'')}
@@ -7219,7 +7286,7 @@ function nvKick(){if(!pOpen||nvRAF)return;nvRAF=requestAnimationFrame(nvFrame)}
 function nvStep(dt){
   if(nvSong){const a=KNeck.at(nvSong.tl,nvBeat()); // the neck follows the song's clock
     if(a.i!==nvAtI){if(nvPlaying)nvGlow=1;nvAtI=a.i}nvNow=a}
-  const rm=RM.matches,ampTo=nvPlaying&&!nvWt&&!rm?1:0;
+  const rm=RM.matches,ampTo=nvPlaying&&!nvWt&&!rm&&!LITE?1:0;
   NVC.blend=rm?1:Math.min(1,NVC.blend+dt/0.8);
   NVC.amp=rm?0:nvEase(NVC.amp,ampTo,Math.min(1,dt*1.2));
   let easing=false;
@@ -7400,7 +7467,7 @@ function nvDrawStrip(){const wrap=$('nvStripWrap');if(!nvSong||wrap.hidden)retur
   g.fillStyle='rgba(241,231,216,.9)';g.fillRect(o.ph-1,4,2,H-8);
 }
 /* both canvases follow the stage at the device pixel ratio (at most 2) */
-function nvSize(){if(!pOpen)return;nvDPR=Math.min(2,window.devicePixelRatio||1);
+function nvSize(){if(!pOpen)return;nvDPR=LITE?1:Math.min(2,window.devicePixelRatio||1);
   const st=$('nvStage'),sw=$('nvStripWrap'),c=$('nvNeck'),s=$('nvStrip');
   nvW=st.clientWidth;nvH=st.clientHeight;c.width=Math.round(nvW*nvDPR);c.height=Math.round(nvH*nvDPR);
   s.width=Math.round(sw.clientWidth*nvDPR);s.height=Math.round(sw.clientHeight*nvDPR);
@@ -7639,34 +7706,50 @@ document.addEventListener('keydown',e=>{if(e.key==='Escape'&&pOpen&&!$('nvLib').
 /* ---------- song covers: the book art, drawn for each song from its title ---------- */
 function hashStr(t){let h=2166136261;for(const c of String(t)){h^=c.charCodeAt(0);h=Math.imul(h,16777619)}return h>>>0}
 function mulberry(a){return()=>{a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
-const CI='#2A211C',CC='#8A3B2E',CV='#B98232',CR='#F4EDE3';
-function coverArt(item,pid){
-  const h=hashStr(item.title),r=mulberry(h),motif=h%4;
-  const words=item.title.toUpperCase().replace(/[,.!?]/g,'').split(/\s+/);const lines=[];let cur='';
-  words.forEach(w=>{if(cur&&(cur+' '+w).length>11){lines.push(cur);cur=w}else cur=cur?cur+' '+w:w});if(cur)lines.push(cur);
-  const L=lines.slice(0,3),fs=L.length===1?118:L.length===2?96:76;
-  let o=`<defs><pattern id="${pid}d" width="7" height="7" patternUnits="userSpaceOnUse"><circle cx="3.5" cy="3.5" r="2" fill="${CC}"/></pattern><pattern id="${pid}v" width="7" height="7" patternUnits="userSpaceOnUse"><circle cx="3.5" cy="3.5" r="2.1" fill="${CV}"/></pattern><pattern id="${pid}h" width="8" height="8" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="3" height="8" fill="${CI}"/></pattern></defs>`;
-  o+=`<rect width="474" height="900" fill="${CR}"/><rect x="16" y="16" width="442" height="868" fill="none" stroke="${CI}" stroke-width="2"/>`;
-  o+=`<text x="237" y="58" text-anchor="middle" font-family="Geist,system-ui,sans-serif" font-weight="600" font-size="15" letter-spacing="4" fill="${CI}">A KOMUZLAB TUNE</text>`;
-  let y=86;L.forEach(l=>{y+=fs*0.9;const est=l.length*fs*0.7;o+=`<text x="30" y="${y}" font-family="Geist,system-ui,sans-serif" font-weight="600" font-size="${fs}" letter-spacing="-3" fill="${CI}"${est>414?' textLength="414" lengthAdjust="spacingAndGlyphs"':''}>${escH(l)}</text>`});
-  o+=`<text x="32" y="${y+40}" font-family="Geist,system-ui,sans-serif" font-weight="600" font-size="13" letter-spacing="3" fill="${CC}">${escH((item.by||'').toUpperCase().slice(0,34))}</text>`;
-  const top=y+76,bot=800,mid=(top+bot)/2,hh=bot-top;
-  o+=`<g>`;
-  if(motif===0){const sx=150+r()*170;o+=`<circle cx="${sx}" cy="${top+hh*.3}" r="${hh*.2}" fill="url(#${pid}v)"/><circle cx="${sx}" cy="${top+hh*.3}" r="${hh*.2}" fill="none" stroke="${CV}" stroke-width="3"/>`;
-    const peaks=(base,amp,fill)=>{let p=`30,${bot} `;for(let x=30;x<=444;x+=46){p+=`${x},${base-r()*amp} `}p+=`444,${bot}`;return `<polygon points="${p}" fill="${fill}"/>`};
-    o+=peaks(top+hh*.62,hh*.32,`url(#${pid}d)`)+peaks(top+hh*.78,hh*.26,CC)+peaks(top+hh*.92,hh*.14,CI);
-    for(let i=0;i<4;i++)o+=`<line x1="30" x2="444" y1="${bot-6-i*9}" y2="${bot-6-i*9}" stroke="${CR}" stroke-width="2"/>`}
-  else if(motif===1){const R=Math.min(170,hh*.42),cx=237,cy=mid;o+=`<circle cx="${cx}" cy="${cy}" r="${R+26}" fill="url(#${pid}v)"/><circle cx="${cx}" cy="${cy}" r="${R}" fill="url(#${pid}d)" stroke="${CI}" stroke-width="12"/><clipPath id="${pid}c"><circle cx="${cx}" cy="${cy}" r="${R}"/></clipPath><g clip-path="url(#${pid}c)" stroke="${CI}" stroke-width="9" fill="none">`;
-    [-0.5,0,0.5].forEach(k=>{o+=`<path d="M${cx-R} ${cy+k*R*.9} Q${cx} ${cy-R*.55+k*R*.9} ${cx+R} ${cy+k*R*.9}"/><path d="M${cx+k*R*.9} ${cy-R} Q${cx+R*.55+k*R*.9} ${cy} ${cx+k*R*.9} ${cy+R}"/>`});
-    o+=`</g><circle cx="${cx}" cy="${cy}" r="${R*.2}" fill="${CV}" stroke="${CI}" stroke-width="6"/>`}
-  else if(motif===2){const cx=237,cy=mid+20;o+=`<circle cx="${cx+70}" cy="${top+hh*.28}" r="${hh*.22}" fill="url(#${pid}v)"/><g transform="rotate(${-18+r()*8} ${cx} ${cy})"><rect x="${cx-15}" y="${top-10}" width="30" height="${hh*.62}" fill="${CI}"/><rect x="${cx-24}" y="${top-24}" width="48" height="40" fill="${CC}"/><ellipse cx="${cx}" cy="${cy+hh*.18}" rx="${hh*.21}" ry="${hh*.28}" fill="${CC}"/><ellipse cx="${cx}" cy="${cy+hh*.18}" rx="${hh*.21}" ry="${hh*.28}" fill="url(#${pid}h)" opacity=".25"/>`;
-    [-8,0,8].forEach(dx=>{o+=`<line x1="${cx+dx}" y1="${top-8}" x2="${cx+dx*1.4}" y2="${cy+hh*.36}" stroke="${CR}" stroke-width="2.4"/>`});o+=`<rect x="${cx-34}" y="${cy+hh*.36}" width="68" height="8" fill="${CI}"/></g>`}
-  else{o+=`<circle cx="${110+r()*250}" cy="${top+hh*.2}" r="${hh*.13}" fill="${CV}"/>`;
-    for(let i=0;i<6;i++){const yy=top+hh*(.38+i*.11),a=16+r()*22,f=[CC,CI,`url(#${pid}d)`][i%3];let d=`M30 ${yy}`;for(let x=30;x<444;x+=69)d+=` q34.5 ${-a} 69 0`;d+=` L444 ${bot} L30 ${bot}Z`;o+=`<path d="${d}" fill="${f}"/>`}}
-  o+=`</g><line x1="30" x2="444" y1="824" y2="824" stroke="${CI}" stroke-width="2"/>`;
-  o+=`<text x="30" y="862" font-family="Geist,system-ui,sans-serif" font-weight="600" font-size="18" letter-spacing="4" fill="${CI}">КОМУЗ</text><rect x="372" y="840" width="72" height="30" fill="none" stroke="${CI}" stroke-width="2"/><text x="408" y="861" text-anchor="middle" font-family="Geist,system-ui,sans-serif" font-weight="600" font-size="15" letter-spacing="3" fill="${CI}">TAB</text>`;
-  return o;
-}
+/* ---------- book covers: made from Kyrgyz art (boz üy, tunduk, kochkor müyüz, shyrdak felt, runes, mountains, lake,
+   eagle, komuz) on felt grain, in muted earth dyes like the intro. The title picks the layout; the mood picks the dyes.
+   Drawn in a 120 x 170 box. ---------- */
+const MOODS={calm:[['#33504F','#6E8682','#E6DCC8','#B39563','#141A19'],['#3E5446','#7E9081','#E8DFCB','#B08A5A','#151C17']],
+  joyful:[['#94573A','#C49A63','#EFE4CE','#5E6E54','#24170F'],['#9C6A3A','#CFAA6E','#F0E6D0','#7A4A3A','#22160D']],
+  sad:[['#4A4558','#857E92','#E2DCD6','#A3877D','#18161D'],['#45505E','#808C99','#E1E2DF','#A08A72','#161A20']],
+  epic:[['#5C2C24','#A3824C','#E7DAC2','#2A201B','#0F0C0A'],['#3A2A24','#9A4A36','#E4D6BC','#A3824C','#0E0B09']],
+  folk:[['#7A3D2C','#BF975A','#ECE1CB','#45594E','#1E1511'],['#45594E','#93503A','#EAE0CB','#BF975A','#141B17']]};
+/* mood: a kuu is Folk; otherwise minor or major (the third above the last note) and slow or fast (90 bpm) */
+function moodOf(it){const src=it.src||it,by=String(it.by||src.artist||src.by||'')+' '+String(it.title||'');
+  if(/\bku+u?s?\b|күү/i.test(by))return 'folk';
+  const n=it.n||(src.mel&&src.mel.map(x=>[x.p!=null?x.p:x[0]]))||[],ps=n.map(x=>x[0]).filter(p=>typeof p==='number');
+  const fast=Number(src.tempo||90)>=100;if(!ps.length)return fast?'joyful':'calm';
+  const t=ps[ps.length-1],pc=p=>((p-t)%12+12)%12;let m3=0,M3=0;ps.forEach(p=>{const k=pc(p);if(k===3)m3++;else if(k===4)M3++});
+  return m3>M3?(fast?'epic':'sad'):(fast?'joyful':'calm')}
+const CE={
+ grain:(id,o)=>`<filter id="f${id}"><feTurbulence type="fractalNoise" baseFrequency="${o}" numOctaves="3" seed="${hashStr(id)%97}"/><feColorMatrix values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 .34 0"/><feComposite in2="SourceGraphic" operator="in"/></filter><rect width="120" height="170" filter="url(#f${id})"/><radialGradient id="v${id}" cx=".5" cy=".45" r=".75"><stop offset=".55" stop-color="#000" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".45"/></radialGradient><rect width="120" height="170" fill="url(#v${id})"/>`,
+ sky:(c,id)=>`<linearGradient id="s${id}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${c[1]}"/><stop offset="1" stop-color="${c[2]}"/></linearGradient><rect width="120" height="170" fill="url(#s${id})"/>`,
+ night:(c,id,r)=>`<linearGradient id="n${id}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${c[4]}"/><stop offset="1" stop-color="${c[0]}"/></linearGradient><rect width="120" height="170" fill="url(#n${id})"/>`+Array.from({length:20},()=>`<circle cx="${(r()*120).toFixed(1)}" cy="${(r()*80).toFixed(1)}" r="${(r()*.8+.3).toFixed(1)}" fill="${c[2]}" opacity="${(r()*.5+.2).toFixed(2)}"/>`).join(''),
+ rays:(c,x,y,r)=>{let s=`<rect width="120" height="170" fill="${c[4]}"/>`;for(let k=0;k<26;k++){const a=k/26*Math.PI*2+r()*.08;s+=`<line x1="${x}" y1="${y}" x2="${(x+Math.cos(a)*190).toFixed(1)}" y2="${(y+Math.sin(a)*190).toFixed(1)}" stroke="${k%3?c[0]:c[1]}" stroke-width="${(1.2+r()*1.4).toFixed(1)}" opacity=".7"/>`}return s},
+ sun:(c,x,y,R)=>`<circle cx="${x}" cy="${y}" r="${R}" fill="${c[3]}" opacity=".9"/>`,
+ tunduk:(c,x,y,R,col,fill)=>`<g fill="none" stroke="${col}" stroke-width="${R/7}">${fill?`<circle cx="${x}" cy="${y}" r="${R}" fill="${fill}"/>`:''}<circle cx="${x}" cy="${y}" r="${R}"/>${[-.45,0,.45].map(k=>`<path d="M${x+k*R*1.6} ${y-R*.95}Q${x+k*R*.8} ${y} ${x+k*R*1.6} ${y+R*.95}"/><path d="M${x-R*.95} ${y+k*R*1.6}Q${x} ${y+k*R*.8} ${x+R*.95} ${y+k*R*1.6}"/>`).join('')}</g>`,
+ mountains:(c,r,base,col,snow)=>{let s='';for(let L=0;L<2;L++){let d=`M-5 ${base}`,x=-5;const h=L?18:34;while(x<125){const w=14+r()*22,pk=base-h-r()*h;d+=`L${(x+w/2).toFixed(1)} ${pk.toFixed(1)}L${(x+w).toFixed(1)} ${(base-r()*8).toFixed(1)}`;if(snow&&!L)s+=`<path d="M${(x+w/2-4).toFixed(1)} ${(pk+6).toFixed(1)}L${(x+w/2).toFixed(1)} ${pk.toFixed(1)}L${(x+w/2+4).toFixed(1)} ${(pk+6).toFixed(1)}Z" fill="${c[2]}" opacity=".75"/>`;x+=w}s=`<path d="${d}L125 170L-5 170Z" fill="${col[L]}" opacity="${L?1:.8}"/>`+s;base+=14}return s},
+ lake:(c,y)=>`<rect y="${y}" width="120" height="${170-y}" fill="${c[1]}" opacity=".75"/>`+[0,1,2,3].map(k=>`<line x1="${20+k*17}" y1="${y+6+k*5}" x2="${44+k*17}" y2="${y+6+k*5}" stroke="${c[2]}" stroke-width="1" opacity=".45"/>`).join(''),
+ yurt:(c,x,y,s)=>`<g transform="translate(${x} ${y}) scale(${s})"><path d="M-24 0V-14Q0 -34 24 -14V0Z" fill="${c[2]}"/><path d="M-24 -14Q0 -34 24 -14" fill="none" stroke="${c[4]}" stroke-width="1.5"/><rect x="-24" y="-12" width="48" height="4" fill="${c[0]}"/><path d="M-21 -11h42" stroke="${c[3]}" stroke-width="1" stroke-dasharray="3 2"/><rect x="-5" y="-9" width="10" height="9" fill="${c[0]}"/><circle cx="0" cy="-30" r="3.2" fill="none" stroke="${c[4]}" stroke-width="1.2"/></g>`,
+ horn:(c,x,y,s,col)=>`<g transform="translate(${x} ${y}) scale(${s})" fill="none" stroke="${col}" stroke-width="2.6" stroke-linecap="round"><path d="M0 8V-2C0-10-8-14-13-9S-14 2-8 1-4-5-8-6"/><path d="M0-2C0-10 8-14 13-9S14 2 8 1 4-5 8-6"/><path d="M0 8C0 14-6 17-10 14M0 8C0 14 6 17 10 14"/></g>`,
+ hornBand:(c,y,col,bg)=>`<rect y="${y-9}" width="120" height="18" fill="${bg}"/>`+[0,1,2,3,4].map(k=>CE.horn(c,12+k*24,y,.62,col)).join(''),
+ shyrdak:c=>{let s=`<rect width="120" height="170" fill="${c[0]}"/>`;for(let j=0;j<5;j++)for(let i=0;i<3;i++){const x=20+i*40,y=18+j*34,col=(i+j)%2?c[3]:c[2];s+=`<g transform="translate(${x} ${y})"><path d="M0-15L15 0 0 15-15 0Z" fill="${col}" opacity=".85"/>${CE.horn(c,0,0,.75,(i+j)%2?c[4]:c[0])}</g>`}return s},
+ runes:(c,y,col,r)=>{const G=['M0 0V10M0 0L5 5','M0 0L5 10L10 0','M0 0V10M0 5H6','M0 10L5 0L10 10M2 6H8','M0 0H8V10','M0 0L8 5L0 10','M4 0V10M0 3L8 7','M0 0Q8 5 0 10'];let s='';for(let k=0;k<7;k++)s+=`<path d="${G[Math.floor(r()*G.length)]}" transform="translate(${10+k*15} ${y}) scale(.9)" fill="none" stroke="${col}" stroke-width="1.6" stroke-linecap="round" opacity=".85"/>`;return s},
+ eagle:(c,x,y,s,col)=>`<path transform="translate(${x} ${y}) scale(${s})" d="M0 0C-6-4-14-6-22-4C-15-2-9 1-5 4L-2 3 0 8 2 3 5 4C9 1 15-2 22-4C14-6 6-4 0 0Z" fill="${col}"/>`,
+ komuz:(c,x,y,s,col)=>`<g transform="translate(${x} ${y}) rotate(35) scale(${s})" fill="${col}"><rect x="-1.2" y="-30" width="2.4" height="26" rx="1"/><path d="M0-6C3-6 7-1 7 5 7 10 4 13 0 13S-7 10-7 5C-7-1-3-6 0-6Z"/></g>`,
+ frame:(c,col)=>`<rect x="5" y="5" width="110" height="160" fill="none" stroke="${col}" stroke-width="1" opacity=".8"/><rect x="8" y="8" width="104" height="154" fill="none" stroke="${col}" stroke-width=".5" stroke-dasharray="2 2" opacity=".7"/>`};
+const coverPlate=(t,a,c,y,dark)=>{const fs=t.length>12?10:12,T=escH(t.length>22?t.slice(0,21)+'…':t);return `<rect x="12" y="${y}" width="96" height="34" rx="2" fill="${dark?c[4]:c[2]}" opacity=".9"/><text x="60" y="${y+15}" text-anchor="middle" font-family="Georgia,serif" font-size="${fs}" font-weight="600" fill="${dark?c[2]:c[4]}"${t.length>16?' textLength="90" lengthAdjust="spacingAndGlyphs"':''}>${T}</text><text x="60" y="${y+27}" text-anchor="middle" font-family="sans-serif" font-size="6.5" letter-spacing=".8" fill="${dark?c[1]:c[0]}">${escH(String(a||'').toUpperCase().slice(0,26))}</text>`};
+const COVER_LAY=[
+ (c,r,id,t,a)=>CE.sky(c,id)+(r()<.5?CE.sun(c,85,40,13):CE.tunduk(c,85,40,13,c[3]))+CE.mountains(c,r,112,[c[0],c[4]],1)+CE.yurt(c,38+r()*30,132,.8+r()*.3)+CE.hornBand(c,158,c[3],c[4])+CE.grain(id,.9)+coverPlate(t,a,c,14,1),
+ (c,r,id,t,a)=>`<rect width="120" height="170" fill="${c[0]}"/>`+CE.frame(c,c[3])+CE.horn(c,60,70,2.6,c[3])+CE.tunduk(c,60,70,8,c[2])+CE.runes(c,112,c[2],r)+CE.grain(id,1.1)+coverPlate(t,a,c,126,0),
+ (c,r,id,t,a)=>CE.night(c,id,r)+`<circle cx="${30+r()*60}" cy="34" r="10" fill="${c[2]}" opacity=".8"/>`+CE.eagle(c,70,72,1.2,c[3])+CE.mountains(c,r,118,[c[4],'#0B0908'],1)+CE.lake(c,146)+CE.grain(id,.8)+coverPlate(t,a,c,92,1),
+ (c,r,id,t,a)=>CE.shyrdak(c)+CE.grain(id,1.3)+coverPlate(t,a,c,68,0),
+ (c,r,id,t,a)=>CE.rays(c,60,56,r)+CE.tunduk(c,60,56,24,c[4],c[2])+CE.runes(c,100,c[2],r)+CE.hornBand(c,156,c[1],c[4])+CE.grain(id,.95)+coverPlate(t,a,c,112,0),
+ (c,r,id,t,a)=>CE.sky(c,id)+CE.tunduk(c,60,62,34,c[0])+CE.komuz(c,60,78,1.6,c[4])+CE.runes(c,126,c[4],r)+CE.hornBand(c,150,c[2],c[0])+CE.grain(id,.9)+coverPlate(t,a,c,12,1),
+ (c,r,id,t,a)=>`<rect width="120" height="170" fill="${c[2]}"/>`+CE.mountains(c,r,70,[c[1],c[0]],0)+CE.lake(c,86)+CE.yurt(c,30,86,.55)+CE.yurt(c,52,88,.45)+CE.eagle(c,88,30,.8,c[4])+CE.grain(id,1)+coverPlate(t,a,c,124,1)];
+/* the inside of an <svg viewBox="0 0 120 170">; pid keeps the ids apart when several covers share a page */
+function coverArt(item,pid){const t=String(item.title||'Untitled'),r=mulberry(hashStr(t)),P=MOODS[moodOf(item)],c=P[Math.floor(r()*P.length)];
+  return COVER_LAY[Math.floor(r()*COVER_LAY.length)](c,r,pid,t,item.by||item.artist||'')+'<rect width="4" height="170" fill="#000" opacity=".22"/>'}
 const RM=matchMedia('(prefers-reduced-motion: reduce)');
 const FIT={};
 function itemFit(it){
@@ -7906,13 +7989,22 @@ function renderShelves(){
     if(!ss.length){row=document.createElement('p');row.className='shelf-empty';row.textContent='Nothing here yet. In All my songs, use ⋯ and Add to shelf.'}
     else{row=document.createElement('div');row.className='covs';
       ss.slice(0,COV_MAX).forEach((sg,i)=>{const b=document.createElement('button');b.type='button';b.className='cov';b.title=sg.title||'Untitled';
-        b.innerHTML=`<span class="bk"><svg viewBox="0 0 474 900" preserveAspectRatio="none" aria-hidden="true">${coverArt({title:sg.title||'Untitled',by:sg.artist||sg.by||''},'c'+si+'_'+i+'_')}</svg></span><span class="ct"></span>`;
-        b.querySelector('.ct').textContent=sg.title||'Untitled';b.onclick=()=>openItem(myItem(sg));row.appendChild(b)});
+        b.innerHTML=`<span class="bk"><svg viewBox="0 0 120 170" aria-hidden="true">${coverArt({title:sg.title||'Untitled',by:sg.artist||sg.by||'',src:sg},'c'+si+'_'+i+'_')}</svg></span><span class="ct"></span>`;
+        b.querySelector('.ct').textContent=sg.title||'Untitled';b.onclick=()=>openDetail(myItem(sg),b);row.appendChild(b)});
       if(ss.length>COV_MAX){const b=document.createElement('button');b.type='button';b.className='cov more';b.innerHTML=`<span class="bk"><span>All ${ss.length}</span></span><span class="ct">See the list</span>`;
         b.onclick=()=>{LB.shelfId=s.id;LB.limit=LIB_PAGE;renderAll();$('songList').closest('.lib-all').scrollIntoView({behavior:RM.matches?'auto':'smooth'})};row.appendChild(b)}}
     sec.appendChild(row);el.appendChild(sec);
     if(LB.ren&&LB.ren.id===s.id)shelfRenameField(sec,s)});
+  bookRow(el,'Recent',mine.slice().sort((a,b)=>(b.updated||0)-(a.updated||0)).slice(0,COV_MAX).map(sg=>({it:myItem(sg)})));
+  bookRow(el,'Easy to start',firstPicks().map(x=>({it:Object.assign(libItem(x),{_x:x})})));
   $('shelfNew').hidden=list.length>=KLib.MAX_SHELVES}
+/* a row of books that is not one of your shelves (phones only, in CSS): opens the song page */
+function bookRow(el,name,rows){if(!rows.length)return;const sec=document.createElement('section');sec.className='shelf shelf-x';sec.setAttribute('aria-label',name);
+  sec.innerHTML='<div class="shelf-hd"><h2></h2></div>';sec.querySelector('h2').textContent=name;const row=document.createElement('div');row.className='covs';
+  rows.forEach(({it},i)=>{const b=document.createElement('button');b.type='button';b.className='cov';b.title=it.title||'Untitled';
+    b.innerHTML=`<span class="bk"><svg viewBox="0 0 120 170" aria-hidden="true">${coverArt(it,'x'+hashStr(name)%999+'_'+i+'_')}</svg></span><span class="ct"></span>`;
+    b.querySelector('.ct').textContent=it.title||'Untitled';b.onclick=()=>openDetail(it,b);row.appendChild(b)});
+  sec.appendChild(row);el.appendChild(sec)}
 function renderAll(){
   const el=$('songList');if(!el||!shelves)return;
   const songs=myAll(); // here "songs" are all of yours, the saved copies included
@@ -8111,19 +8203,26 @@ function openItem(it){if(!it||!it.src)return;Transport.stop();menuClose();
   homeRemember(it);setView(openView(it.kind,it.src))}
 /* home (top of Songs): Continue learning = the last song opened, kept in komuz-last with the tuning it opened in */
 function homeRemember(it){lsSet('komuz-last',{kind:it.kind,title:it.title,by:it.by||'',src:it.src,tune:{...tuning}});homeRender()}
-function homeRender(){const L=lsGet('komuz-last'),c=$('homeCont');if(!c)return;c.hidden=!(L&&L.src);if(c.hidden)return;
-  $('homeTtl').textContent=L.title||'Untitled song';
-  const bits=[L.by&&!/^Saved · /.test(L.by)?L.by:null,L.tune?tuningName(L.tune):null];$('homeMeta').textContent=bits.filter(Boolean).join(' · ')}
+function homeRender(){const L=lsGet('komuz-last'),c=$('homeCont');if(!c)return;c.hidden=$('hmCont').hidden=!(L&&L.src);if(c.hidden)return;
+  $('homeTtl').textContent=$('hmTtl').textContent=L.title||'Untitled song';
+  const bits=[L.by&&!/^Saved · /.test(L.by)?L.by:null,L.tune?tuningName(L.tune):null];$('homeMeta').textContent=$('hmMeta').textContent=bits.filter(Boolean).join(' · ')}
 function homeOpen(mode){const L=lsGet('komuz-last');if(!L||!L.src)return;Transport.stop();
   if(L.kind==='lib'){const was=tuning;if(L.tune&&tuningKey(L.tune)!==tuningKey(tuning)){tuning={...L.tune};renderTuning()}
     if(openLib(L.src,{stay:true})===false){if(tuning!==was){tuning=was;renderTuning()}return}}
   else openSaved(L.src,{stay:true});
   if(mode==='3d')location.hash='#/play-mode';else setView(openView(L.kind,L.src))}
 $('homePractice').onclick=()=>homeOpen('practice');
+/* Home: the komuz opens Play mode on the song you were learning (Books first if there is none); Wait for me opens it
+   with the song waiting for you; Hum a tune opens Create with the hum recorder */
+const hmHas=()=>{const L=lsGet('komuz-last');return !!(L&&L.src)};
+$('hmKomuz').onclick=()=>{if(hmHas())homeOpen('3d');else setView('songs')};
+$('hmLearn').onclick=()=>homeOpen('practice');
+$('hmWait').onclick=()=>{if(!hmHas()){setView('songs');return}homeOpen('3d');setTimeout(()=>{const b=$('nvWait');if(b&&!b.checked){b.checked=true;nvWaitSet(true)}},300)};
+$('hmHum').onclick=()=>{setView('write');if(typeof humOpen==='function')humOpen({})};
 $('homePlay3d').onclick=()=>homeOpen('3d');
 homeRender();
 /* detail sheet: grows out of the row it was opened from */
-const BLOTS=[[150,330,0],[340,600,120],[250,120,220],[90,760,300],[400,250,360],[260,860,420],[230,470,180]];
+const BLOTS=[[38,62,0],[86,113,120],[63,23,220],[23,144,300],[101,47,360],[66,162,420],[58,89,180]];
 let dtItem=null,dtRaf=0,dtFrom=null;
 const fromRect=()=>dtFrom&&dtFrom.isConnected?dtFrom.getBoundingClientRect():null;
 const EASE='cubic-bezier(0.22,1,0.36,1)';
@@ -8135,7 +8234,7 @@ function openDetail(it,from){
   const secs=[...new Set((it.n||[]).map(x=>x[2]).filter(Boolean))];
   $('dtMeta').textContent=[plural(it.n?it.n.length:0,'note'),f.ok?`${nm(f.lo)}${oct(f.lo)}–${nm(f.hi)}${oct(f.hi)}`:null,f.ok?(f.folded?'simplified to fit':f.moves?plural(f.moves,'position change'):'one position')+' in '+tuningName(tuning):null,secs.length?plural(secs.length,'section'):null].filter(Boolean).join(' · ');
   $('dtSyn').textContent=it.desc||'';
-  $('dtArt').innerHTML=`<svg width="474" height="900" viewBox="0 0 474 900">${coverArt(it,'dp_')}</svg>`;
+  $('dtArt').innerHTML=coverArt(it,'dp_');$('detail').classList.remove('more');
   const g=$('dtBlots');g.innerHTML=BLOTS.map(([x,y])=>`<circle cx="${x}" cy="${y}" r="0" fill="#fff"/>`).join('');
   const d=$('detail');d.hidden=false;d.scrollTop=0;lockScroll();
   const r=fromRect(),fast=RM.matches;
@@ -8144,7 +8243,7 @@ function openDetail(it,from){
   d.animate(fast?[{opacity:0},{opacity:1}]:[{opacity:0,transform:'scale(.94)'},{opacity:1,transform:'none'}],{duration:fast?300:500,easing:EASE,fill:'both'});
   if(!fast)[...d.querySelectorAll('.dt-m>*')].forEach((el,i)=>el.animate([{transform:'translateY(110%)'},{transform:'translateY(0)'}],{duration:500,delay:Math.min(400,120+i*60),easing:EASE,fill:'both'}));
   const cs=[...g.children],t0=performance.now()-(fast?5000:0);cancelAnimationFrame(dtRaf);
-  const step=now=>{let more=false;cs.forEach((c,i)=>{const e=Math.max(0,Math.min(1,(now-t0-200-BLOTS[i][2])/1250));c.setAttribute('r',(720*(1-Math.pow(1-e,3))).toFixed(1));if(e<1)more=true});if(more&&!d.hidden)dtRaf=requestAnimationFrame(step)};
+  const step=now=>{let more=false;cs.forEach((c,i)=>{const e=Math.max(0,Math.min(1,(now-t0-200-BLOTS[i][2])/1250));c.setAttribute('r',(182*(1-Math.pow(1-e,3))).toFixed(1));if(e<1)more=true});if(more&&!d.hidden)dtRaf=requestAnimationFrame(step)};
   dtRaf=requestAnimationFrame(step);
   setTimeout(()=>$('dtClose').focus({preventScroll:true}),fast?0:500);
 }
@@ -8159,7 +8258,10 @@ function dropDetail(){const d=$('detail');if(d.hidden)return;d.getAnimations().f
 $('dtClose').onclick=()=>closeDetail();
 addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('detail').hidden){e.preventDefault();closeDetail()}});
 $('dtHear').onclick=()=>{if(Transport.is('shelf'))Transport.stop();else hearItem(dtItem)};
-$('dtOpen').onclick=()=>{const it=dtItem;closeDetail(()=>{if(it)openItem(it)})};
+const dtGo=(it,d3)=>{if(!it)return;if(it._x)openBuiltin(it._x);else openItem(it);if(d3)location.hash='#/play-mode'};
+$('dtOpen').onclick=()=>{const it=dtItem;closeDetail(()=>dtGo(it))};
+$('dtPlay3d').onclick=()=>{const it=dtItem;closeDetail(()=>dtGo(it,true))};
+$('dtMore').onclick=()=>{const on=$('detail').classList.toggle('more');$('dtMore').setAttribute('aria-expanded',on)};
 
 /* ---------- Write view (sheet editor) ---------- */
 /* The score (KScore model) is drawn with VexFlow, loaded the first time Write opens. wr.lay maps the drawing for
@@ -9947,8 +10049,8 @@ function setView(v){const r=viewToRoute(v),h='#/'+r;
 
 /* ---------- screens: hash router (#/songs #/play #/write #/chords #/tune #/import; #/ = launch, for now songs) ---------- */
 /* route-pure:start */
-function routeToView(r){return({songs:'songs',play:'tabs',write:'write',chords:'chords',tune:'tuner',import:'analyze'})[r]||null}
-function viewToRoute(v){return({songs:'songs',tabs:'play',write:'write',chords:'chords',tuner:'tune',analyze:'import'})[v]||'songs'}
+function routeToView(r){return({home:'home',songs:'songs',play:'tabs',write:'write',chords:'chords',tune:'tuner',import:'analyze'})[r]||null}
+function viewToRoute(v){return({home:'home',songs:'songs',tabs:'play',write:'write',chords:'chords',tuner:'tune',analyze:'import'})[v]||'songs'}
 /* '#/chords' → {screen:'chords'}; '#/play-mode' → the Play screen with Play mode open over it; '#play' (the old Play mode
    link) → the same, legacy; '', '#' and '#/' → the launch screen; anything else → null (the caller goes to songs) */
 function parseRoute(h){
@@ -9985,10 +10087,12 @@ function launchPlay(i,strum){if(curScreen!=='launch')return;if(!Transport.is('la
   if(++launchPos.i>=tune.ev.length){launchPos.i=0;launchPos.t=(launchPos.t+1)%LAUNCH_TUNES.length}}
 function launchUnmount(){const L=window.KLLaunch;if(L&&L.mounted)L.unmount()}
 /* Open the lab: the strum is let go (end, not stop) so it rings out under the songs; any other way off the launch cuts it */
-if(window.KLLaunch)KLLaunch.onOpen(()=>{if(curScreen!=='launch')return;if(Transport.is('launch'))Transport.end();setView('songs')});
-const SCREEN_TITLE={songs:'Songs',play:'Tab',write:'Create',chords:'Chord finder',tune:'Tune',import:'Import'};
+if(window.KLLaunch)KLLaunch.onOpen(()=>{if(curScreen!=='launch')return;if(Transport.is('launch'))Transport.end();setView(startScreen())});
+const SCREEN_TITLE={home:'Home',songs:'Books',play:'Tab',write:'Create',chords:'Chord finder',tune:'Tune',import:'Import'};
 /* the page stops scrolling while any overlay is open: phone menu, song detail sheet, Play mode, the Hum window */
 function lockScroll(){const n=$('knav');document.documentElement.style.overflow=(curScreen==='launch'||pOpen||!$('detail').hidden||!$('humWin').hidden||(n&&n.classList.contains('open')))?'hidden':''}
+/* where the app starts: Home on phones, Songs on a laptop */
+function startScreen(){return matchMedia('(max-width:768px)').matches?'home':'songs'}
 function showScreen(r,mode,init){
   const changed=r!==curScreen;
   if(changed){
@@ -10020,7 +10124,7 @@ function replaceRoute(h,kl){routeSeen=h;try{history.replaceState({kl},'',h)}catc
 function onRoute(init){
   const h=location.hash;if(!init&&h===routeSeen)return;
   let p=parseRoute(h);const kl=init?0:1;
-  if(!p||(p.screen==='launch'&&!shouldShowLaunch(h,skipIntro(),init))){p={screen:'songs'};replaceRoute('#/songs',kl)}
+  if(!p||(p.screen==='launch'&&!shouldShowLaunch(h,skipIntro()||LITE,init))){p={screen:startScreen()};replaceRoute('#/'+p.screen,kl)}
   else if(p.screen==='launch'){routeSeen=h;if(init||history.state==null)try{history.replaceState({kl},'',h||location.pathname+location.search)}catch(e){}}
   else if(p.legacy)replaceRoute('#/play-mode',kl);
   else{routeSeen=h;if(init||history.state==null)try{history.replaceState({kl},'',h)}catch(e){}}
