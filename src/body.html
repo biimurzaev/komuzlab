@@ -289,21 +289,27 @@
 
 <section data-screen="write" class="wrap" aria-label="Create" hidden>
   <div class="scr-head"><h1 class="scr-ttl">Create</h1></div>
-  <div class="cr-tiles" role="group" aria-label="Ways to make a song">
-    <button type="button" class="cr-tile" id="crWrite" aria-current="true"><svg class="ic" aria-hidden="true"><use href="#i-pencil-simple-line"/></svg>Write<small>Tap notes onto the sheet</small></button>
-    <button type="button" class="cr-tile" id="crHum"><svg class="ic" aria-hidden="true"><use href="#i-microphone"/></svg>Hum<small>Sing it, get the notes</small></button>
-    <button type="button" class="cr-tile" id="crImport"><svg class="ic" aria-hidden="true"><use href="#i-tray-arrow-down"/></svg>Import<small>MusicXML, MIDI, PDF, photo</small></button>
+  <div class="cr-home">
+    <div class="cr-acts">
+      <button type="button" class="btn" id="crNew"><svg class="ic" aria-hidden="true"><use href="#i-plus"/></svg><span>New song</span></button>
+      <button type="button" class="btn ghost small" id="crHum"><svg class="ic" aria-hidden="true"><use href="#i-microphone"/></svg><span>Hum a tune</span></button>
+      <button type="button" class="btn ghost small" id="crImport"><svg class="ic" aria-hidden="true"><use href="#i-tray-arrow-down"/></svg><span>Import sheet</span></button>
+    </div>
+    <h2 class="cr-h">Your songs</h2>
+    <div class="cr-songs" id="crSongs"></div>
+    <p class="sub" id="crEmpty" hidden>Songs you write, hum or import show here. New song starts a blank page.</p>
   </div>
   <div data-slot="ctx"></div>
   <!-- WRITE -->
   <section class="panel" id="v-write" hidden>
+    <div class="wr-bar"><button type="button" class="wr-x" id="wrClose" aria-label="Close the sheet"><svg class="ic" aria-hidden="true"><use href="#i-x"/></svg></button><span class="wr-bar-t" id="wrBarTtl">Untitled song</span><button type="button" class="btn small" id="wrDone">Done</button></div>
     <div>
       <h2>Write the sheet</h2>
       <button class="wr-head" id="wrInfo" aria-expanded="false" aria-controls="wrPick" title="Time, key, clef and tempo from this bar on"></button>
     </div>
     <div class="row">
       <input type="text" id="wrTitle" placeholder="Song name" autocomplete="off" style="flex:1;min-width:0" aria-label="Song name for the sheet">
-      <button class="btn ghost" id="wrImport" hidden title="Open MusicXML, MIDI, a PDF or a photo of sheet music">Import</button>
+      <button class="btn ghost" id="wrImport" title="Open MusicXML, MIDI, a PDF or a photo of sheet music">Import</button>
       <button class="btn" id="wrSave">Save</button>
       <input type="file" id="wrImportFile" accept="image/*,.heic,.pdf,application/pdf,.musicxml,.xml,.mxl,.mid,.midi" multiple hidden>
     </div>

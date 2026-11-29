@@ -73,7 +73,7 @@ function showScreen(r,mode,init){
     put('songCtx','ctx');put('neckPanel','neck');
     document.querySelectorAll('[data-slot]').forEach(s=>{s.hidden=!s.children.length});
     document.querySelectorAll('#tabBar a[data-route]').forEach(a=>{const on=a.dataset.route===r||(r==='chords'&&a.dataset.route==='tune');if(on)a.setAttribute('aria-current','page');else a.removeAttribute('aria-current');a.querySelector('use').setAttribute('href','#i-'+a.dataset.ic+(on?'-fill':''))});
-    tbMode(r);
+    tbMode(r);if(r!=='write'&&typeof wrFull==='function')wrFull(false);
     document.querySelectorAll('#navMenu a[data-route]').forEach(a=>{if(a.dataset.route===r)a.setAttribute('aria-current','page');else a.removeAttribute('aria-current')});
     navMenu(false,false);lockScroll();
     // tell keyboard and screen reader users the page changed: focus the new screen's heading (not on the first load)
@@ -81,7 +81,7 @@ function showScreen(r,mode,init){
     document.title=(SCREEN_TITLE[r]&&r!=='songs'?SCREEN_TITLE[r]+' · ':'')+'KomuzLab';
     scrollTo(0,0);
   }
-  showView(routeToView(r));ctxUpdate();if(r==='home')hmStart();
+  showView(routeToView(r));ctxUpdate();if(r==='home')hmStart();if(r==='write'&&typeof crRender==='function')crRender();
   if(changed){menuClose();const tog=$('ctxSaveTog');tog.hidden=r==='write';if(r==='write'){$('ctxSave').hidden=true;tog.setAttribute('aria-expanded','false')}}
   if(mode)openPlayMode();else closePlayMode();
 }

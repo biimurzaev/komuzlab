@@ -26,6 +26,11 @@ const wrVfKey=dia=>WR_STEP[wrMod7(dia)]+'/'+Math.floor(dia/7);
 const WR_ACC={'-2':'bb','-1':'b','0':'n','1':'#','2':'##'};
 /* bars:[{start,mid}] (minimum width when the bar opens a line / follows another bar) -> lines [{from,to,used}],
    bars from..to-1 on each line; greedy, at least one bar per line even if it is wider than W */
+/* bars on one line of an A4 page: 4 up to four quarter beats a bar, 3 up to six, else 2 */
+const WR_PAGE=680,wrPerLine=ts=>{const q=ts[0]*4/ts[1];return q<=4?4:q<=6?3:2};
+function wrPackFixed(meas,s){const lines=[];let i=0;
+  while(i<meas.length){const n=wrPerLine(KScore.ctx(s,i).ts),j=Math.min(meas.length,i+n);let used=meas[i].start;for(let k=i+1;k<j;k++)used+=meas[k].mid;lines.push({from:i,to:j,used,n});i=j}
+  return lines}
 function wrPackLines(bars,W){
   const lines=[];let i=0;
   while(i<bars.length){
@@ -147,10 +152,10 @@ function wrHit(lay,x,y,barInfo){
   return out;
 }
 /* zoom steps for the −/+ buttons; pinch is free within the same limits */
-const WR_ZOOMS=[.75,1,1.25,1.5,2,2.5,3];
-const wrClampZoom=z=>Math.max(.75,Math.min(3,Math.round(z*100)/100));
+const WR_ZOOMS=[.75,1,1.25,1.5,2,2.5,3,4];
+const wrClampZoom=z=>Math.max(.75,Math.min(4,Math.round(z*100)/100));
 function wrZoomStep(z,dir){
-  if(dir>0){const n=WR_ZOOMS.find(v=>v>z+1e-6);return n==null?3:n}
+  if(dir>0){const n=WR_ZOOMS.find(v=>v>z+1e-6);return n==null?4:n}
   const p=WR_ZOOMS.filter(v=>v<z-1e-6);return p.length?p[p.length-1]:.75;
 }
 /* key signature (fifths) -> "1♭ — Fa major / Re minor" */
@@ -538,10 +543,11 @@ function renderWrite(){
 function wrDraw(){
   const box=$('wrStaff'),VF=window.Vex&&Vex.Flow,s=wr.score;
   if(!VF||!s||!box)return null;
-  const z=wr.zoom||1,cw=box.clientWidth||wrW;
+  const cw=box.clientWidth||wrW;
   if(!cw)return null;
   wrW=cw;
-  const W=Math.max(120,Math.floor(cw/z)-2),col=wrColors(),SP=10;
+  // a page, not the screen: every line is WR_PAGE wide with a set number of bars, the page is scaled to fit, zoom on top
+  const W=WR_PAGE,z=Math.min(1,(cw-2)/(W+2))*(wr.zoom||1),col=wrColors(),SP=10;
   // 1. measure every bar: fixed (modifiers + barlines) and minimum note width, at a line start and mid-line
   const built=[],meas=s.bars.map((bar,i)=>{
     let b,nw=36;
@@ -555,7 +561,7 @@ function wrDraw(){
     const f0=fx(true),f1=fx(false);
     return {start:f0+nw,mid:f1+nw,f0,f1};
   });
-  const lines=wrPackLines(meas,W);
+  const lines=wrPackFixed(meas,s);
   // 2. vertical room per line
   const extent=(from,to)=>{
     let hi=-1e9,lo=1e9,text=false,volta=false,below=false,above=false;
@@ -580,7 +586,7 @@ function wrDraw(){
     y=o.top+4*SP+e.dn;o.y1=y;
     const idx=[];for(let i=ln.from;i<ln.to;i++)idx.push(i);
     const mins=idx.map((i,k)=>k?meas[i].mid:meas[i].start),fixed=idx.map((i,k)=>k?meas[i].f1:meas[i].f0);
-    o.w=wrStretch(mins,fixed,W,li===lines.length-1);
+    o.w=wrStretch(mins,fixed,W*idx.length/ln.n,false); // a short last line keeps the same bar length
     return o;
   });
   // two empty staves under the last line, drawn only (not bars of the song), so writing never sits on the bottom edge
@@ -741,7 +747,7 @@ function wrSyncPal(){
   pr(pal.querySelector('[data-act="rest"]'),t.rest);pr(pal.querySelector('[data-act="chord"]'),t.chord);
   $('wrUndo').disabled=!wr.undo.length;$('wrRedo').disabled=!wr.redo.length;
   const z=wr.zoom||1;$('wrZoomLbl').textContent=Math.round(z*100)+'%';
-  $('wrZoomOut').disabled=z<=.75+1e-6;$('wrZoomIn').disabled=z>=3-1e-6;
+  $('wrZoomOut').disabled=z<=.75+1e-6;$('wrZoomIn').disabled=z>=4-1e-6;
   wrSyncSyms();wrSyncSelBar();if(!$('wrPick').hidden)wrSyncPick();
 }
 /* an edit of an existing event: keeps the cursor and the selection */

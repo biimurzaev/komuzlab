@@ -933,6 +933,26 @@ body.on-launch .topbar,body.on-launch .skip{display:none}
 @media (max-width:768px){#playTab,#fitFold{display:none!important}}
 /* Tune: the tuner first; the tuning settings live in Change tuning (Learn), not here */
 [data-screen="tune"] #tunePanel{display:none}
+
+/* Create: your songs; the sheet opens in its own full-screen window, the page white like paper */
+.cr-home{display:grid;gap:var(--space-200)}
+.cr-acts{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.cr-h{margin:var(--space-100) 0 0;font-size:18px;line-height:24px;font-weight:500}
+.cr-songs{display:grid;grid-template-columns:repeat(auto-fill,minmax(96px,1fr));gap:16px}
+.cr-songs .cov{width:auto}.cr-songs .cb{font-size:12px;line-height:16px;color:var(--muted)}
+[data-screen="write"]:not(.wr-on) #v-write,.wr-bar{display:none!important}
+[data-screen="write"].wr-on>:not(#v-write){display:none!important}
+.wr-on #v-write{position:fixed;inset:0;z-index:60;overflow:auto;overscroll-behavior:contain;margin:0;border:0;border-radius:0;padding:0 12px 120px;background:#E9E4DA}
+.wr-on .wr-bar{display:flex!important;position:sticky;top:0;z-index:3;align-items:center;justify-content:space-between;gap:12px;margin:0 -12px;padding:8px 12px;background:var(--surface);border-bottom:1px solid var(--line)}
+.wr-on #v-write>div:nth-child(2)>h2{display:none}
+.wr-bar-t{flex:1;min-width:0;text-align:center;font-weight:500;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.wr-x{display:grid;place-items:center;width:40px;height:40px;border:0;border-radius:50%;background:none;color:var(--ink);cursor:pointer}.wr-x .ic{width:22px;height:22px}
+.wr-on .wr-staff{background:#fff;border:0;box-shadow:0 1px 4px rgba(42,33,28,.18);border-radius:2px}
+body.wr-full .tabbar{display:none!important}
+body.wr-full .fab-play{bottom:calc(16px + env(safe-area-inset-bottom,0px))}
+.wr-on #v-write{display:flex!important;flex-direction:column;width:100%;max-width:100vw}
+.wr-on #v-write>*{min-width:0;max-width:100%}
+body.wr-full #navTog,body.wr-full .topbar{display:none!important}
 </style>
 </head><body>
 <!-- icons: Phosphor Icons, regular weight (MIT licence, phosphoricons.com) -->
@@ -1224,21 +1244,27 @@ body.on-launch .topbar,body.on-launch .skip{display:none}
 
 <section data-screen="write" class="wrap" aria-label="Create" hidden>
   <div class="scr-head"><h1 class="scr-ttl">Create</h1></div>
-  <div class="cr-tiles" role="group" aria-label="Ways to make a song">
-    <button type="button" class="cr-tile" id="crWrite" aria-current="true"><svg class="ic" aria-hidden="true"><use href="#i-pencil-simple-line"/></svg>Write<small>Tap notes onto the sheet</small></button>
-    <button type="button" class="cr-tile" id="crHum"><svg class="ic" aria-hidden="true"><use href="#i-microphone"/></svg>Hum<small>Sing it, get the notes</small></button>
-    <button type="button" class="cr-tile" id="crImport"><svg class="ic" aria-hidden="true"><use href="#i-tray-arrow-down"/></svg>Import<small>MusicXML, MIDI, PDF, photo</small></button>
+  <div class="cr-home">
+    <div class="cr-acts">
+      <button type="button" class="btn" id="crNew"><svg class="ic" aria-hidden="true"><use href="#i-plus"/></svg><span>New song</span></button>
+      <button type="button" class="btn ghost small" id="crHum"><svg class="ic" aria-hidden="true"><use href="#i-microphone"/></svg><span>Hum a tune</span></button>
+      <button type="button" class="btn ghost small" id="crImport"><svg class="ic" aria-hidden="true"><use href="#i-tray-arrow-down"/></svg><span>Import sheet</span></button>
+    </div>
+    <h2 class="cr-h">Your songs</h2>
+    <div class="cr-songs" id="crSongs"></div>
+    <p class="sub" id="crEmpty" hidden>Songs you write, hum or import show here. New song starts a blank page.</p>
   </div>
   <div data-slot="ctx"></div>
   <!-- WRITE -->
   <section class="panel" id="v-write" hidden>
+    <div class="wr-bar"><button type="button" class="wr-x" id="wrClose" aria-label="Close the sheet"><svg class="ic" aria-hidden="true"><use href="#i-x"/></svg></button><span class="wr-bar-t" id="wrBarTtl">Untitled song</span><button type="button" class="btn small" id="wrDone">Done</button></div>
     <div>
       <h2>Write the sheet</h2>
       <button class="wr-head" id="wrInfo" aria-expanded="false" aria-controls="wrPick" title="Time, key, clef and tempo from this bar on"></button>
     </div>
     <div class="row">
       <input type="text" id="wrTitle" placeholder="Song name" autocomplete="off" style="flex:1;min-width:0" aria-label="Song name for the sheet">
-      <button class="btn ghost" id="wrImport" hidden title="Open MusicXML, MIDI, a PDF or a photo of sheet music">Import</button>
+      <button class="btn ghost" id="wrImport" title="Open MusicXML, MIDI, a PDF or a photo of sheet music">Import</button>
       <button class="btn" id="wrSave">Save</button>
       <input type="file" id="wrImportFile" accept="image/*,.heic,.pdf,application/pdf,.musicxml,.xml,.mxl,.mid,.midi" multiple hidden>
     </div>
@@ -8305,6 +8331,11 @@ const wrVfKey=dia=>WR_STEP[wrMod7(dia)]+'/'+Math.floor(dia/7);
 const WR_ACC={'-2':'bb','-1':'b','0':'n','1':'#','2':'##'};
 /* bars:[{start,mid}] (minimum width when the bar opens a line / follows another bar) -> lines [{from,to,used}],
    bars from..to-1 on each line; greedy, at least one bar per line even if it is wider than W */
+/* bars on one line of an A4 page: 4 up to four quarter beats a bar, 3 up to six, else 2 */
+const WR_PAGE=680,wrPerLine=ts=>{const q=ts[0]*4/ts[1];return q<=4?4:q<=6?3:2};
+function wrPackFixed(meas,s){const lines=[];let i=0;
+  while(i<meas.length){const n=wrPerLine(KScore.ctx(s,i).ts),j=Math.min(meas.length,i+n);let used=meas[i].start;for(let k=i+1;k<j;k++)used+=meas[k].mid;lines.push({from:i,to:j,used,n});i=j}
+  return lines}
 function wrPackLines(bars,W){
   const lines=[];let i=0;
   while(i<bars.length){
@@ -8426,10 +8457,10 @@ function wrHit(lay,x,y,barInfo){
   return out;
 }
 /* zoom steps for the −/+ buttons; pinch is free within the same limits */
-const WR_ZOOMS=[.75,1,1.25,1.5,2,2.5,3];
-const wrClampZoom=z=>Math.max(.75,Math.min(3,Math.round(z*100)/100));
+const WR_ZOOMS=[.75,1,1.25,1.5,2,2.5,3,4];
+const wrClampZoom=z=>Math.max(.75,Math.min(4,Math.round(z*100)/100));
 function wrZoomStep(z,dir){
-  if(dir>0){const n=WR_ZOOMS.find(v=>v>z+1e-6);return n==null?3:n}
+  if(dir>0){const n=WR_ZOOMS.find(v=>v>z+1e-6);return n==null?4:n}
   const p=WR_ZOOMS.filter(v=>v<z-1e-6);return p.length?p[p.length-1]:.75;
 }
 /* key signature (fifths) -> "1♭ — Fa major / Re minor" */
@@ -8817,10 +8848,11 @@ function renderWrite(){
 function wrDraw(){
   const box=$('wrStaff'),VF=window.Vex&&Vex.Flow,s=wr.score;
   if(!VF||!s||!box)return null;
-  const z=wr.zoom||1,cw=box.clientWidth||wrW;
+  const cw=box.clientWidth||wrW;
   if(!cw)return null;
   wrW=cw;
-  const W=Math.max(120,Math.floor(cw/z)-2),col=wrColors(),SP=10;
+  // a page, not the screen: every line is WR_PAGE wide with a set number of bars, the page is scaled to fit, zoom on top
+  const W=WR_PAGE,z=Math.min(1,(cw-2)/(W+2))*(wr.zoom||1),col=wrColors(),SP=10;
   // 1. measure every bar: fixed (modifiers + barlines) and minimum note width, at a line start and mid-line
   const built=[],meas=s.bars.map((bar,i)=>{
     let b,nw=36;
@@ -8834,7 +8866,7 @@ function wrDraw(){
     const f0=fx(true),f1=fx(false);
     return {start:f0+nw,mid:f1+nw,f0,f1};
   });
-  const lines=wrPackLines(meas,W);
+  const lines=wrPackFixed(meas,s);
   // 2. vertical room per line
   const extent=(from,to)=>{
     let hi=-1e9,lo=1e9,text=false,volta=false,below=false,above=false;
@@ -8859,7 +8891,7 @@ function wrDraw(){
     y=o.top+4*SP+e.dn;o.y1=y;
     const idx=[];for(let i=ln.from;i<ln.to;i++)idx.push(i);
     const mins=idx.map((i,k)=>k?meas[i].mid:meas[i].start),fixed=idx.map((i,k)=>k?meas[i].f1:meas[i].f0);
-    o.w=wrStretch(mins,fixed,W,li===lines.length-1);
+    o.w=wrStretch(mins,fixed,W*idx.length/ln.n,false); // a short last line keeps the same bar length
     return o;
   });
   // two empty staves under the last line, drawn only (not bars of the song), so writing never sits on the bottom edge
@@ -9020,7 +9052,7 @@ function wrSyncPal(){
   pr(pal.querySelector('[data-act="rest"]'),t.rest);pr(pal.querySelector('[data-act="chord"]'),t.chord);
   $('wrUndo').disabled=!wr.undo.length;$('wrRedo').disabled=!wr.redo.length;
   const z=wr.zoom||1;$('wrZoomLbl').textContent=Math.round(z*100)+'%';
-  $('wrZoomOut').disabled=z<=.75+1e-6;$('wrZoomIn').disabled=z>=3-1e-6;
+  $('wrZoomOut').disabled=z<=.75+1e-6;$('wrZoomIn').disabled=z>=4-1e-6;
   wrSyncSyms();wrSyncSelBar();if(!$('wrPick').hidden)wrSyncPick();
 }
 /* an edit of an existing event: keeps the cursor and the selection */
@@ -9785,10 +9817,10 @@ function wrAsk(q,body,btns){
 }
 function wrAskClose(){$('wrAsk').hidden=true;$('wrAskBody').innerHTML='';$('wrAskBtns').innerHTML=''}
 /* put a score on the sheet as a fresh start (no undo history) */
-function wrLoad(score,o){
+function wrLoad(score,o){wrFull(true);
   wrAskClose();wrOpenPick(false);wrOpenSyms(false);wrSay('');
   wr.score=score;wr.cur={bar:0,ev:0};wr.sel=null;wrNoRange();wr.undo=[];wr.redo=[];
-  wr.songId=o.songId||null;wr.dirty=!!o.dirty;$('wrTitle').value=o.title||'';
+  wr.songId=o.songId||null;wr.dirty=!!o.dirty;$('wrTitle').value=o.title||'';$('wrBarTtl').textContent=o.title||'Untitled song';
   wrSaveDraft();wrInfo();renderWrite(); // renderWrite draws nothing until VexFlow is there; openWrite draws it then
 }
 /* rebuild a sheet from notes; on lengths it cannot write it says so and the current sheet stays */
@@ -9861,7 +9893,21 @@ document.querySelectorAll('.tune-seg [data-go]').forEach(b=>b.onclick=()=>{locat
 $('wrImport').onclick=()=>$('wrImportFile').click();
 $('crImport').onclick=()=>$('wrImportFile').click();
 $('crHum').onclick=()=>{if(typeof humOpen==='function')humOpen({})};
-$('crWrite').onclick=()=>{const v=$('v-write');if(v)v.scrollIntoView({behavior:RM.matches?'auto':'smooth',block:'start'})};
+/* Create: your songs (the ones with a sheet) as books; a song or New song opens the sheet in its own full-screen window */
+function wrFull(on){const sc=document.querySelector('[data-screen="write"]');if(!sc||sc.classList.contains('wr-on')===on)return;
+  sc.classList.toggle('wr-on',on);document.body.classList.toggle('wr-full',on);
+  if(on){$('wrBarTtl').textContent=$('wrTitle').value.trim()||'Untitled song';scrollTo(0,0);openWrite()}else crRender()}
+function crRender(){const el=$('crSongs');if(!el)return;const list=myAll().filter(s=>s&&s.score&&s.score.bars).sort((a,b)=>(b.updated||0)-(a.updated||0));
+  el.innerHTML='';$('crEmpty').hidden=!!list.length;
+  list.forEach((sg,i)=>{const it=myItem(sg),bt=document.createElement('button');bt.type='button';bt.className='cov';
+    bt.innerHTML=`<span class="bk"><svg viewBox="0 0 120 170" aria-hidden="true">${coverArt(it,'cr'+i+'_')}</svg></span><span class="ct"></span><span class="cb"></span>`;
+    bt.querySelector('.ct').textContent=sg.title||'Untitled';bt.querySelector('.cb').textContent=plural(sg.score.bars.length,'bar');
+    bt.onclick=()=>{wrFull(true);openInWrite(it)};el.appendChild(bt)})}
+$('crNew').onclick=()=>{if(wr.dirty&&wr.score){const pend=lsGet('komuz-write-pending')||[];pend.unshift({score:wr.score,title:$('wrTitle').value,songId:wr.songId,dirty:true});lsSet('komuz-write-pending',pend.slice(0,5))}
+  wrLoad(KScore.newScore(),{})};
+$('wrClose').onclick=()=>wrFull(false);
+$('wrDone').onclick=()=>{if(!$('wrTitle').value.trim()){saveWrite();return}saveWrite();setTimeout(()=>{if(!wr.dirty)wrFull(false)},600)};
+$('wrTitle').addEventListener('input',()=>{$('wrBarTtl').textContent=$('wrTitle').value.trim()||'Untitled song'});
 $('wrImportFile').addEventListener('change',async e=>{
   const files=[...(e.target.files||[])];e.target.value='';if(!files.length)return;
   if(files.some(f=>/^image\//.test(f.type)||/pdf$/i.test(f.type)||/\.(pdf|heic|heif|jpe?g|png|webp)$/i.test(f.name))){setView('analyze');$('im-sheet').click();importSheetFiles(files);return}
@@ -10106,7 +10152,7 @@ function showScreen(r,mode,init){
     put('songCtx','ctx');put('neckPanel','neck');
     document.querySelectorAll('[data-slot]').forEach(s=>{s.hidden=!s.children.length});
     document.querySelectorAll('#tabBar a[data-route]').forEach(a=>{const on=a.dataset.route===r||(r==='chords'&&a.dataset.route==='tune');if(on)a.setAttribute('aria-current','page');else a.removeAttribute('aria-current');a.querySelector('use').setAttribute('href','#i-'+a.dataset.ic+(on?'-fill':''))});
-    tbMode(r);
+    tbMode(r);if(r!=='write'&&typeof wrFull==='function')wrFull(false);
     document.querySelectorAll('#navMenu a[data-route]').forEach(a=>{if(a.dataset.route===r)a.setAttribute('aria-current','page');else a.removeAttribute('aria-current')});
     navMenu(false,false);lockScroll();
     // tell keyboard and screen reader users the page changed: focus the new screen's heading (not on the first load)
@@ -10114,7 +10160,7 @@ function showScreen(r,mode,init){
     document.title=(SCREEN_TITLE[r]&&r!=='songs'?SCREEN_TITLE[r]+' · ':'')+'KomuzLab';
     scrollTo(0,0);
   }
-  showView(routeToView(r));ctxUpdate();if(r==='home')hmStart();
+  showView(routeToView(r));ctxUpdate();if(r==='home')hmStart();if(r==='write'&&typeof crRender==='function')crRender();
   if(changed){menuClose();const tog=$('ctxSaveTog');tog.hidden=r==='write';if(r==='write'){$('ctxSave').hidden=true;tog.setAttribute('aria-expanded','false')}}
   if(mode)openPlayMode();else closePlayMode();
 }
