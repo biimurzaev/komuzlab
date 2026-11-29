@@ -511,9 +511,9 @@ $('homePractice').onclick=()=>homeOpen('practice');
    with the song waiting for you; Hum a tune opens Create with the hum recorder */
 /* the camera: the whole komuz upright (nut at the top), centred, turning slowly from side to side */
 function hmCam(W,H,t){const c=KNeck.camFor({view:KNeck.VIEWS.side,zoom:0,focusX:50,W:H,H:W,t:0,amp:0});
-  c.W=W;c.H=H;c.roll-=Math.PI/2;const cx=c.cx;c.cx=c.cy;c.cy=1-cx;c.yaw+=.45*Math.sin(t*.35);c.f*=.40;
-  const a=KNeck.project(c,0,.35,0),b=KNeck.project(c,30,.35,0);c.roll+=Math.atan2(b.x-a.x,b.y-a.y);
-  const m=KNeck.project(c,c.tx,.35,0);c.cx+=(W/2-m.x)/W;c.cy+=(H*.25-m.y)/H;return c}
+  c.W=W;c.H=H;c.roll-=Math.PI/2;const cx=c.cx;c.cx=c.cy;c.cy=1-cx;c.yaw+=.45*Math.sin(t*.35);c.f*=.38;
+  const a=KNeck.project(c,0,.35,0),b=KNeck.project(c,30,.35,0);c.roll+=Math.atan2(b.x-a.x,b.y-a.y)+.72; // leaning: body low left, neck up right, as if held
+  const h=KNeck.project(c,-KNeck.HEAD,.35,0),e=KNeck.project(c,KNeck.END,.35,0),mx=(h.x+e.x)/2,my=(h.y+e.y)/2;c.cx+=(W*.5-mx)/W;c.cy+=(H*.28-my)/H;return c}
 let hmRAF=0,hmBg=null,hmKey='',hmLast=0;
 function hmStart(){cancelAnimationFrame(hmRAF);hmLast=0;hmRAF=requestAnimationFrame(hmPaint)}
 function hmPaint(tm){hmRAF=0;const cv=$('hmCv');if(!cv||curScreen!=='home'||pOpen)return;

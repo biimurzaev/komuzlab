@@ -889,16 +889,16 @@ body.on-launch .topbar,body.on-launch .skip{display:none}
   padding:0 var(--space-200) var(--space-300);background:#17120F;color:#EFE4CE}
 #hmCv{position:absolute;inset:0;width:100%;height:100%;display:block}
 .home-stage>:not(canvas){position:relative}
-.hm-komuz{flex:1;width:100%;min-height:50svh;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;background:none;border:0;padding:0 0 var(--space-100);color:#C9B496;font:500 13px/18px var(--font);cursor:pointer}
+.hm-komuz{flex:1;width:100%;min-height:46svh;background:none;border:0;padding:0;cursor:pointer}
 .hm-komuz:focus-visible{outline:2px solid #C9B496;outline-offset:6px;border-radius:12px}
-.hm-cont{width:100%;max-width:420px;display:flex;align-items:center;justify-content:space-between;gap:var(--space-200);padding:var(--space-150) var(--space-200);
+.hm-cont{width:100%;max-width:420px;display:flex;align-items:center;justify-content:space-between;gap:16px;padding:20px;
   border:1px solid rgba(201,180,150,.28);border-radius:6px;background:rgba(15,12,10,.62)}
 .hm-cont[hidden]{display:none}
-.hm-cont .lbl{color:#C9B496}.hm-cont h2{margin:0;color:#EFE4CE;font:600 19px/24px Georgia,serif}.hm-cont .sub{margin:0;color:rgba(239,228,206,.6)}
-.hm-feats{width:100%;max-width:420px;display:grid;grid-template-columns:1fr 1fr;gap:var(--space-100)}
-.hm-feats>*{display:flex;align-items:center;gap:var(--space-100);min-height:52px;padding:0 var(--space-150);border:1px solid rgba(201,180,150,.22);border-radius:6px;
-  background:rgba(15,12,10,.55);color:#EFE4CE;font:500 14px/20px var(--font);text-decoration:none;cursor:pointer;text-align:left}
-.hm-feats .ic{width:20px;height:20px;color:#C9B496;flex:none}
+.hm-cont .lbl{color:#C9B496}.hm-cont>div{display:grid;gap:4px;min-width:0}.hm-cont h2{margin:0;color:#EFE4CE;font:600 24px/30px Georgia,serif;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.hm-cont .btn{min-height:48px;padding:0 20px}.hm-cont .sub{margin:0;color:rgba(239,228,206,.6)}
+.hm-feats{width:100%;max-width:420px;display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.hm-feats>*{display:flex;align-items:center;gap:12px;min-height:72px;padding:0 16px;border:1px solid rgba(201,180,150,.22);border-radius:6px;
+  background:rgba(15,12,10,.55);color:#EFE4CE;font:500 15px/20px var(--font);text-decoration:none;cursor:pointer;text-align:left}
+.hm-feats .ic{width:22px;height:22px;color:#C9B496;flex:none}
 .hm-feats>*:active{background:rgba(239,228,206,.1)}
 @media (max-width:768px){body:has([data-screen="home"]:not([hidden])){background:#17120F}}
 /* the song page: Learn the tab and Play in 3D up front, the rest behind ⋯ */
@@ -986,7 +986,6 @@ body.on-launch .topbar,body.on-launch .skip{display:none}
   <canvas id="hmCv" aria-hidden="true"></canvas>
   <h1 class="sr-only">KomuzLab</h1>
   <button type="button" class="hm-komuz" id="hmKomuz" aria-label="Play in 3D">
-    <span class="hm-tap">Tap to play in 3D</span>
   </button>
   <section class="hm-cont" id="hmCont" aria-labelledby="hmTtl" hidden>
     <div><span class="lbl">Continue</span><h2 id="hmTtl"></h2><p class="sub" id="hmMeta"></p></div>
@@ -7348,7 +7347,7 @@ function nvDraw(tm){
   // semitone numbers past the far edge, upright
   const win=nvNow?nvNow.win:null;
   g.textAlign='center';g.textBaseline='middle';
-  for(let o=1;o<=K.MAXO;o++){const p=P(noteX(o),1.2,-bh(noteX(o))-2.6),inW=win!=null&&o>=win&&o<=win+3;
+  if(!O)for(let o=1;o<=K.MAXO;o++){const p=P(noteX(o),1.2,-bh(noteX(o))-2.6),inW=win!=null&&o>=win&&o<=win+3;
     g.font=`${inW?600:400} ${Math.max(9,Math.min(15,p.k*2.4))}px ${nvFont}`;
     g.fillStyle=inW?'#F3C9B4':NV_DOTS.includes(o)?'rgba(241,231,216,.75)':'rgba(169,154,136,.6)';g.fillText(o,p.x,p.y)}
   if(nvNow&&nvBand.on>.01&&!nums){const p=P((nvBand.a+nvBand.b)/2,1.2,-half(20)-6.5);g.font=`500 13px ${nvFont}`;g.fillStyle=`rgba(232,135,95,${nvBand.on})`;g.fillText('Position '+posTag(nvNow.win),p.x,p.y)}
@@ -8188,9 +8187,9 @@ $('homePractice').onclick=()=>homeOpen('practice');
    with the song waiting for you; Hum a tune opens Create with the hum recorder */
 /* the camera: the whole komuz upright (nut at the top), centred, turning slowly from side to side */
 function hmCam(W,H,t){const c=KNeck.camFor({view:KNeck.VIEWS.side,zoom:0,focusX:50,W:H,H:W,t:0,amp:0});
-  c.W=W;c.H=H;c.roll-=Math.PI/2;const cx=c.cx;c.cx=c.cy;c.cy=1-cx;c.yaw+=.45*Math.sin(t*.35);c.f*=.40;
-  const a=KNeck.project(c,0,.35,0),b=KNeck.project(c,30,.35,0);c.roll+=Math.atan2(b.x-a.x,b.y-a.y);
-  const m=KNeck.project(c,c.tx,.35,0);c.cx+=(W/2-m.x)/W;c.cy+=(H*.25-m.y)/H;return c}
+  c.W=W;c.H=H;c.roll-=Math.PI/2;const cx=c.cx;c.cx=c.cy;c.cy=1-cx;c.yaw+=.45*Math.sin(t*.35);c.f*=.38;
+  const a=KNeck.project(c,0,.35,0),b=KNeck.project(c,30,.35,0);c.roll+=Math.atan2(b.x-a.x,b.y-a.y)+.72; // leaning: body low left, neck up right, as if held
+  const h=KNeck.project(c,-KNeck.HEAD,.35,0),e=KNeck.project(c,KNeck.END,.35,0),mx=(h.x+e.x)/2,my=(h.y+e.y)/2;c.cx+=(W*.5-mx)/W;c.cy+=(H*.28-my)/H;return c}
 let hmRAF=0,hmBg=null,hmKey='',hmLast=0;
 function hmStart(){cancelAnimationFrame(hmRAF);hmLast=0;hmRAF=requestAnimationFrame(hmPaint)}
 function hmPaint(tm){hmRAF=0;const cv=$('hmCv');if(!cv||curScreen!=='home'||pOpen)return;

@@ -878,16 +878,16 @@ body.on-launch .topbar,body.on-launch .skip{display:none}
   padding:0 var(--space-200) var(--space-300);background:#17120F;color:#EFE4CE}
 #hmCv{position:absolute;inset:0;width:100%;height:100%;display:block}
 .home-stage>:not(canvas){position:relative}
-.hm-komuz{flex:1;width:100%;min-height:50svh;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;background:none;border:0;padding:0 0 var(--space-100);color:#C9B496;font:500 13px/18px var(--font);cursor:pointer}
+.hm-komuz{flex:1;width:100%;min-height:46svh;background:none;border:0;padding:0;cursor:pointer}
 .hm-komuz:focus-visible{outline:2px solid #C9B496;outline-offset:6px;border-radius:12px}
-.hm-cont{width:100%;max-width:420px;display:flex;align-items:center;justify-content:space-between;gap:var(--space-200);padding:var(--space-150) var(--space-200);
+.hm-cont{width:100%;max-width:420px;display:flex;align-items:center;justify-content:space-between;gap:16px;padding:20px;
   border:1px solid rgba(201,180,150,.28);border-radius:6px;background:rgba(15,12,10,.62)}
 .hm-cont[hidden]{display:none}
-.hm-cont .lbl{color:#C9B496}.hm-cont h2{margin:0;color:#EFE4CE;font:600 19px/24px Georgia,serif}.hm-cont .sub{margin:0;color:rgba(239,228,206,.6)}
-.hm-feats{width:100%;max-width:420px;display:grid;grid-template-columns:1fr 1fr;gap:var(--space-100)}
-.hm-feats>*{display:flex;align-items:center;gap:var(--space-100);min-height:52px;padding:0 var(--space-150);border:1px solid rgba(201,180,150,.22);border-radius:6px;
-  background:rgba(15,12,10,.55);color:#EFE4CE;font:500 14px/20px var(--font);text-decoration:none;cursor:pointer;text-align:left}
-.hm-feats .ic{width:20px;height:20px;color:#C9B496;flex:none}
+.hm-cont .lbl{color:#C9B496}.hm-cont>div{display:grid;gap:4px;min-width:0}.hm-cont h2{margin:0;color:#EFE4CE;font:600 24px/30px Georgia,serif;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.hm-cont .btn{min-height:48px;padding:0 20px}.hm-cont .sub{margin:0;color:rgba(239,228,206,.6)}
+.hm-feats{width:100%;max-width:420px;display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.hm-feats>*{display:flex;align-items:center;gap:12px;min-height:72px;padding:0 16px;border:1px solid rgba(201,180,150,.22);border-radius:6px;
+  background:rgba(15,12,10,.55);color:#EFE4CE;font:500 15px/20px var(--font);text-decoration:none;cursor:pointer;text-align:left}
+.hm-feats .ic{width:22px;height:22px;color:#C9B496;flex:none}
 .hm-feats>*:active{background:rgba(239,228,206,.1)}
 @media (max-width:768px){body:has([data-screen="home"]:not([hidden])){background:#17120F}}
 /* the song page: Learn the tab and Play in 3D up front, the rest behind ⋯ */
