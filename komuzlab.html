@@ -899,6 +899,10 @@ body.on-launch .topbar,body.on-launch .skip{display:none}
 .pwa-note svg{flex:none;color:var(--ok)}
 .pwa-note .btn{border-radius:var(--radius-lg)}
 @media (prefers-reduced-motion:reduce){.pwa-note{transform:translate(-50%,0)}}
+
+/* light mode (weak phones): nothing animates, nothing blurs what is behind it */
+.lite *,.lite *::before,.lite *::after{animation:none!important;transition:none!important;-webkit-backdrop-filter:none!important;backdrop-filter:none!important}
+.lite .knav-list{background:var(--paper)}
 </style>
 </head><body>
 <!-- icons: Phosphor Icons, regular weight (MIT licence, phosphoricons.com) -->
@@ -4881,7 +4885,7 @@ function mount(root,opts={}){
   const stage=q('.kl-stage'), bg=q('.kl-bg'), fx=q('.kl-fx'), glc=q('.kl-gl'), still=q('.kl-still');
   const abort=new AbortController(), sig={signal:abort.signal};
   const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
-  const DPR=()=>Math.min(window.devicePixelRatio||1,2);
+  const LITE=document.documentElement.classList.contains('lite'),DPR=()=>LITE?1:Math.min(window.devicePixelRatio||1,2);
   const I={alive:true,abort,raf:0,timers:[],dispose:[],ac:null};
   inst=I;I.root=root;
   let lang='en', cur=clamp(opts.model|0,0,MODELS.length-1);
@@ -5200,7 +5204,7 @@ function mount(root,opts={}){
     try{THREE=await import('https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js')}catch(e){return false}
     if(!I.alive)return false;
     let renderer;
-    try{renderer=new THREE.WebGLRenderer({canvas:glc,alpha:true,antialias:true,powerPreference:'high-performance'})}catch(e){return false}
+    try{renderer=new THREE.WebGLRenderer({canvas:glc,alpha:true,antialias:!LITE,powerPreference:'high-performance'})}catch(e){return false}
     if(!renderer.getContext()){try{renderer.dispose()}catch(e){}return false}
     /* a throw while building the scene must not leave a live WebGL context behind */
     try{return build3D(THREE,renderer)}catch(e){console.warn('KomuzLab launch: 3D scene failed',e);try{renderer.dispose();renderer.forceContextLoss()}catch(_){}return false}
@@ -5497,6 +5501,9 @@ window.KLLaunch={mount,unmount,onOpen,backdrop,get mounted(){return !!inst},_set
 <script>
 (function(){
 const $=id=>document.getElementById(id);
+const LITE=(()=>{try{const q=new URLSearchParams(location.search).get('lite');if(q!=null){localStorage.setItem('komuz-lite',q==='0'?'0':'1');return q!=='0'}
+  const v=localStorage.getItem('komuz-lite');if(v!=null)return v==='1';const n=navigator;return !!((n.deviceMemory&&n.deviceMemory<=2)||(n.hardwareConcurrency&&n.hardwareConcurrency<=4))}catch(e){return false}})();
+if(LITE)document.documentElement.classList.add('lite'); // weak phones: no animations or blur, Play mode drawn at 1x, no intro on opening
 /* Phosphor icon from the sprite at the top of the body; icoText puts an icon and a label in a button */
 const ICO=n=>`<svg class="ic" aria-hidden="true"><use href="#i-${n}"/></svg>`;
 function icoText(el,n,t){el.innerHTML=ICO(n)+(t?`<span>${t}</span>`:'')}
@@ -7219,7 +7226,7 @@ function nvKick(){if(!pOpen||nvRAF)return;nvRAF=requestAnimationFrame(nvFrame)}
 function nvStep(dt){
   if(nvSong){const a=KNeck.at(nvSong.tl,nvBeat()); // the neck follows the song's clock
     if(a.i!==nvAtI){if(nvPlaying)nvGlow=1;nvAtI=a.i}nvNow=a}
-  const rm=RM.matches,ampTo=nvPlaying&&!nvWt&&!rm?1:0;
+  const rm=RM.matches,ampTo=nvPlaying&&!nvWt&&!rm&&!LITE?1:0;
   NVC.blend=rm?1:Math.min(1,NVC.blend+dt/0.8);
   NVC.amp=rm?0:nvEase(NVC.amp,ampTo,Math.min(1,dt*1.2));
   let easing=false;
@@ -7400,7 +7407,7 @@ function nvDrawStrip(){const wrap=$('nvStripWrap');if(!nvSong||wrap.hidden)retur
   g.fillStyle='rgba(241,231,216,.9)';g.fillRect(o.ph-1,4,2,H-8);
 }
 /* both canvases follow the stage at the device pixel ratio (at most 2) */
-function nvSize(){if(!pOpen)return;nvDPR=Math.min(2,window.devicePixelRatio||1);
+function nvSize(){if(!pOpen)return;nvDPR=LITE?1:Math.min(2,window.devicePixelRatio||1);
   const st=$('nvStage'),sw=$('nvStripWrap'),c=$('nvNeck'),s=$('nvStrip');
   nvW=st.clientWidth;nvH=st.clientHeight;c.width=Math.round(nvW*nvDPR);c.height=Math.round(nvH*nvDPR);
   s.width=Math.round(sw.clientWidth*nvDPR);s.height=Math.round(sw.clientHeight*nvDPR);
@@ -10020,7 +10027,7 @@ function replaceRoute(h,kl){routeSeen=h;try{history.replaceState({kl},'',h)}catc
 function onRoute(init){
   const h=location.hash;if(!init&&h===routeSeen)return;
   let p=parseRoute(h);const kl=init?0:1;
-  if(!p||(p.screen==='launch'&&!shouldShowLaunch(h,skipIntro(),init))){p={screen:'songs'};replaceRoute('#/songs',kl)}
+  if(!p||(p.screen==='launch'&&!shouldShowLaunch(h,skipIntro()||LITE,init))){p={screen:'songs'};replaceRoute('#/songs',kl)}
   else if(p.screen==='launch'){routeSeen=h;if(init||history.state==null)try{history.replaceState({kl},'',h||location.pathname+location.search)}catch(e){}}
   else if(p.legacy)replaceRoute('#/play-mode',kl);
   else{routeSeen=h;if(init||history.state==null)try{history.replaceState({kl},'',h)}catch(e){}}

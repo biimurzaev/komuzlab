@@ -67,7 +67,7 @@ function nvKick(){if(!pOpen||nvRAF)return;nvRAF=requestAnimationFrame(nvFrame)}
 function nvStep(dt){
   if(nvSong){const a=KNeck.at(nvSong.tl,nvBeat()); // the neck follows the song's clock
     if(a.i!==nvAtI){if(nvPlaying)nvGlow=1;nvAtI=a.i}nvNow=a}
-  const rm=RM.matches,ampTo=nvPlaying&&!nvWt&&!rm?1:0;
+  const rm=RM.matches,ampTo=nvPlaying&&!nvWt&&!rm&&!LITE?1:0;
   NVC.blend=rm?1:Math.min(1,NVC.blend+dt/0.8);
   NVC.amp=rm?0:nvEase(NVC.amp,ampTo,Math.min(1,dt*1.2));
   let easing=false;
@@ -248,7 +248,7 @@ function nvDrawStrip(){const wrap=$('nvStripWrap');if(!nvSong||wrap.hidden)retur
   g.fillStyle='rgba(241,231,216,.9)';g.fillRect(o.ph-1,4,2,H-8);
 }
 /* both canvases follow the stage at the device pixel ratio (at most 2) */
-function nvSize(){if(!pOpen)return;nvDPR=Math.min(2,window.devicePixelRatio||1);
+function nvSize(){if(!pOpen)return;nvDPR=LITE?1:Math.min(2,window.devicePixelRatio||1);
   const st=$('nvStage'),sw=$('nvStripWrap'),c=$('nvNeck'),s=$('nvStrip');
   nvW=st.clientWidth;nvH=st.clientHeight;c.width=Math.round(nvW*nvDPR);c.height=Math.round(nvH*nvDPR);
   s.width=Math.round(sw.clientWidth*nvDPR);s.height=Math.round(sw.clientHeight*nvDPR);

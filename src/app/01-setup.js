@@ -1,5 +1,8 @@
 (function(){
 const $=id=>document.getElementById(id);
+const LITE=(()=>{try{const q=new URLSearchParams(location.search).get('lite');if(q!=null){localStorage.setItem('komuz-lite',q==='0'?'0':'1');return q!=='0'}
+  const v=localStorage.getItem('komuz-lite');if(v!=null)return v==='1';const n=navigator;return !!((n.deviceMemory&&n.deviceMemory<=2)||(n.hardwareConcurrency&&n.hardwareConcurrency<=4))}catch(e){return false}})();
+if(LITE)document.documentElement.classList.add('lite'); // weak phones: no animations or blur, Play mode drawn at 1x, no intro on opening
 /* Phosphor icon from the sprite at the top of the body; icoText puts an icon and a label in a button */
 const ICO=n=>`<svg class="ic" aria-hidden="true"><use href="#i-${n}"/></svg>`;
 function icoText(el,n,t){el.innerHTML=ICO(n)+(t?`<span>${t}</span>`:'')}

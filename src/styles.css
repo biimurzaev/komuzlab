@@ -888,3 +888,7 @@ body.on-launch .topbar,body.on-launch .skip{display:none}
 .pwa-note svg{flex:none;color:var(--ok)}
 .pwa-note .btn{border-radius:var(--radius-lg)}
 @media (prefers-reduced-motion:reduce){.pwa-note{transform:translate(-50%,0)}}
+
+/* light mode (weak phones): nothing animates, nothing blurs what is behind it */
+.lite *,.lite *::before,.lite *::after{animation:none!important;transition:none!important;-webkit-backdrop-filter:none!important;backdrop-filter:none!important}
+.lite .knav-list{background:var(--paper)}

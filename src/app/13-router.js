@@ -89,7 +89,7 @@ function replaceRoute(h,kl){routeSeen=h;try{history.replaceState({kl},'',h)}catc
 function onRoute(init){
   const h=location.hash;if(!init&&h===routeSeen)return;
   let p=parseRoute(h);const kl=init?0:1;
-  if(!p||(p.screen==='launch'&&!shouldShowLaunch(h,skipIntro(),init))){p={screen:'songs'};replaceRoute('#/songs',kl)}
+  if(!p||(p.screen==='launch'&&!shouldShowLaunch(h,skipIntro()||LITE,init))){p={screen:'songs'};replaceRoute('#/songs',kl)}
   else if(p.screen==='launch'){routeSeen=h;if(init||history.state==null)try{history.replaceState({kl},'',h||location.pathname+location.search)}catch(e){}}
   else if(p.legacy)replaceRoute('#/play-mode',kl);
   else{routeSeen=h;if(init||history.state==null)try{history.replaceState({kl},'',h)}catch(e){}}

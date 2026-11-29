@@ -204,7 +204,7 @@ function mount(root,opts={}){
   const stage=q('.kl-stage'), bg=q('.kl-bg'), fx=q('.kl-fx'), glc=q('.kl-gl'), still=q('.kl-still');
   const abort=new AbortController(), sig={signal:abort.signal};
   const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
-  const DPR=()=>Math.min(window.devicePixelRatio||1,2);
+  const LITE=document.documentElement.classList.contains('lite'),DPR=()=>LITE?1:Math.min(window.devicePixelRatio||1,2);
   const I={alive:true,abort,raf:0,timers:[],dispose:[],ac:null};
   inst=I;I.root=root;
   let lang='en', cur=clamp(opts.model|0,0,MODELS.length-1);
@@ -523,7 +523,7 @@ function mount(root,opts={}){
     try{THREE=await import('https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js')}catch(e){return false}
     if(!I.alive)return false;
     let renderer;
-    try{renderer=new THREE.WebGLRenderer({canvas:glc,alpha:true,antialias:true,powerPreference:'high-performance'})}catch(e){return false}
+    try{renderer=new THREE.WebGLRenderer({canvas:glc,alpha:true,antialias:!LITE,powerPreference:'high-performance'})}catch(e){return false}
     if(!renderer.getContext()){try{renderer.dispose()}catch(e){}return false}
     /* a throw while building the scene must not leave a live WebGL context behind */
     try{return build3D(THREE,renderer)}catch(e){console.warn('KomuzLab launch: 3D scene failed',e);try{renderer.dispose();renderer.forceContextLoss()}catch(_){}return false}
