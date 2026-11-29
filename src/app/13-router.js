@@ -16,8 +16,8 @@ function setView(v){const r=viewToRoute(v),h='#/'+r;
 
 /* ---------- screens: hash router (#/songs #/play #/write #/chords #/tune #/import; #/ = launch, for now songs) ---------- */
 /* route-pure:start */
-function routeToView(r){return({songs:'songs',play:'tabs',write:'write',chords:'chords',tune:'tuner',import:'analyze'})[r]||null}
-function viewToRoute(v){return({songs:'songs',tabs:'play',write:'write',chords:'chords',tuner:'tune',analyze:'import'})[v]||'songs'}
+function routeToView(r){return({home:'home',songs:'songs',play:'tabs',write:'write',chords:'chords',tune:'tuner',import:'analyze'})[r]||null}
+function viewToRoute(v){return({home:'home',songs:'songs',tabs:'play',write:'write',chords:'chords',tuner:'tune',analyze:'import'})[v]||'songs'}
 /* '#/chords' → {screen:'chords'}; '#/play-mode' → the Play screen with Play mode open over it; '#play' (the old Play mode
    link) → the same, legacy; '', '#' and '#/' → the launch screen; anything else → null (the caller goes to songs) */
 function parseRoute(h){
@@ -54,10 +54,12 @@ function launchPlay(i,strum){if(curScreen!=='launch')return;if(!Transport.is('la
   if(++launchPos.i>=tune.ev.length){launchPos.i=0;launchPos.t=(launchPos.t+1)%LAUNCH_TUNES.length}}
 function launchUnmount(){const L=window.KLLaunch;if(L&&L.mounted)L.unmount()}
 /* Open the lab: the strum is let go (end, not stop) so it rings out under the songs; any other way off the launch cuts it */
-if(window.KLLaunch)KLLaunch.onOpen(()=>{if(curScreen!=='launch')return;if(Transport.is('launch'))Transport.end();setView('songs')});
-const SCREEN_TITLE={songs:'Songs',play:'Tab',write:'Create',chords:'Chord finder',tune:'Tune',import:'Import'};
+if(window.KLLaunch)KLLaunch.onOpen(()=>{if(curScreen!=='launch')return;if(Transport.is('launch'))Transport.end();setView(startScreen())});
+const SCREEN_TITLE={home:'Home',songs:'Books',play:'Tab',write:'Create',chords:'Chord finder',tune:'Tune',import:'Import'};
 /* the page stops scrolling while any overlay is open: phone menu, song detail sheet, Play mode, the Hum window */
 function lockScroll(){const n=$('knav');document.documentElement.style.overflow=(curScreen==='launch'||pOpen||!$('detail').hidden||!$('humWin').hidden||(n&&n.classList.contains('open')))?'hidden':''}
+/* where the app starts: Home on phones, Songs on a laptop */
+function startScreen(){return matchMedia('(max-width:768px)').matches?'home':'songs'}
 function showScreen(r,mode,init){
   const changed=r!==curScreen;
   if(changed){
@@ -89,7 +91,7 @@ function replaceRoute(h,kl){routeSeen=h;try{history.replaceState({kl},'',h)}catc
 function onRoute(init){
   const h=location.hash;if(!init&&h===routeSeen)return;
   let p=parseRoute(h);const kl=init?0:1;
-  if(!p||(p.screen==='launch'&&!shouldShowLaunch(h,skipIntro()||LITE,init))){p={screen:'songs'};replaceRoute('#/songs',kl)}
+  if(!p||(p.screen==='launch'&&!shouldShowLaunch(h,skipIntro()||LITE,init))){p={screen:startScreen()};replaceRoute('#/'+p.screen,kl)}
   else if(p.screen==='launch'){routeSeen=h;if(init||history.state==null)try{history.replaceState({kl},'',h||location.pathname+location.search)}catch(e){}}
   else if(p.legacy)replaceRoute('#/play-mode',kl);
   else{routeSeen=h;if(init||history.state==null)try{history.replaceState({kl},'',h)}catch(e){}}
