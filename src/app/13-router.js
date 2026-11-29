@@ -99,7 +99,12 @@ function onRoute(init){
 }
 function leavePlayMode(){if(history.state&&history.state.kl===1&&location.hash==='#/play-mode')history.back();else{replaceRoute('#/play',history.state?history.state.kl:0);showScreen('play',false)}}
 /* the song bar on Play, Write and Chords */
-function ctxUpdate(){const t=$('ctxTitle');if(!t)return;t.textContent=$('songTitle').value.trim()||'Untitled song';$('ctxTune').textContent=tuningName(tuning)}
+function ctxUpdate(){const t=$('ctxTitle');if(!t)return;const ti=$('songTitle').value.trim();t.textContent=ti||'Untitled song';$('ctxTune').textContent=tuningName(tuning);
+  // on Learn the tuning is one chip; a heart shows whether the song is in your Books
+  $('ctxChange').textContent=curScreen==='play'?'Tuning: '+tuningName(tuning)+' ▾':'Change tuning';
+  const L=lsGet('komuz-last'),by=L&&L.title===ti&&L.by&&!/^Saved · /.test(L.by)?L.by:null,n=(staffNotes||[]).filter(x=>!x.miss).length;
+  $('ctxMeta').textContent=[by,n?plural(n,'note'):null].filter(Boolean).join(' · ');
+  const kept=!!ti&&myAll().some(s=>(s.title||'').trim()===ti),h=$('ctxHeart');h.setAttribute('aria-pressed',kept);h.setAttribute('aria-label',kept?'In your Books':'Keep in Books');h.querySelector('use').setAttribute('href',kept?'#i-heart-fill':'#i-heart')}
 /* phone menu: a full height panel; links rise in one after another (CSS) */
 function navMenu(open,focus=true){const n=$('knav'),t=$('navTog');if(!n)return;const was=n.classList.contains('open');if(open==null)open=!was;if(open===was)return;
   n.classList.toggle('open',open);t.setAttribute('aria-expanded',open);t.setAttribute('aria-label',open?'Close menu':'Open menu');

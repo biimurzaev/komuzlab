@@ -200,6 +200,8 @@ $('tuneDlg').addEventListener('close',()=>{$('tunePanelHome').after($('tunePanel
 $('tuneDlgDone').onclick=()=>$('tuneDlg').close();
 $('tuneDlgTuner').onclick=()=>$('tuneDlg').close();
 $('ctxChange').onclick=openTuneDlg;
+/* the heart: keeps the song in your Books (asks for a name first when it has none) */
+$('ctxHeart').onclick=()=>{if($('songTitle').value.trim()){$('saveSong').click();setTimeout(ctxUpdate,800)}else $('ctxSaveTog').click()};
 $('nvTune').onclick=openTuneDlg;
 $('privDlg').addEventListener('click',e=>{if(e.target===$('privDlg'))$('privDlg').close()});
 $('privDel').onclick=()=>{privState(true);$('privNo').focus()};$('privNo').onclick=()=>privState(false);

@@ -159,7 +159,8 @@
     </div>
   </section>
   <div data-slot="ctx"><div class="song-ctx" id="songCtx">
-    <div class="sc-it"><span class="lbl">Song</span><b id="ctxTitle">Untitled song</b></div>
+    <div class="sc-it"><span class="lbl">Song</span><b id="ctxTitle">Untitled song</b><span class="sc-meta" id="ctxMeta"></span></div>
+    <button type="button" class="sc-heart" id="ctxHeart" aria-label="Keep in Books" aria-pressed="false"><svg class="ic" aria-hidden="true"><use href="#i-heart"/></svg></button>
     <div class="sc-it"><span class="lbl">Tuning</span><b id="ctxTune"></b></div>
     <button type="button" class="btn ghost small" id="ctxSaveTog" aria-expanded="false" aria-controls="ctxSave">Save song</button>
     <button type="button" class="btn ghost small" id="ctxChange" aria-haspopup="dialog">Change tuning</button>
@@ -173,9 +174,9 @@
     </div>
   </div></div>
   <section class="tab-map" id="tabMap" hidden aria-label="The song on the neck">
+    <span class="tm-ttl">Where your fingers go</span>
     <svg id="tabMapSvg" viewBox="0 0 320 66" role="img" aria-label="Where the song's notes sit on the neck, open string to 14. Opens Play mode"></svg>
-    <button type="button" class="tm-go" id="tabMapGo"><svg class="ic" aria-hidden="true"><use href="#i-play"/></svg>Play in 3D</button>
-    <p class="tm-sub">Fingers light up on a 3D komuz as the song plays</p>
+    <div class="tm-row"><p class="tm-sub" id="tmSub"></p><button type="button" class="tm-go" id="tabMapGo">Play in 3D</button></div>
   </section>
   <!-- TABS (first, right under the song bar; the neck follows, folded on phones) -->
   <section class="panel" id="v-tabs" hidden>

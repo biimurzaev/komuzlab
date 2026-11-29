@@ -911,6 +911,26 @@ body.on-launch .topbar,body.on-launch .skip{display:none}
   .shelf-x{display:block}
   .detail .dt-cred,.detail .dt-syn{display:none}
 }
+
+/* Learn: the song header (title, one line, heart, tuning chip) and the still neck map */
+.sc-heart{display:none}
+[data-screen="play"] .scr-head{display:none}
+[data-screen="play"] .song-ctx{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px 12px;align-items:start;border:0;background:none;padding:8px 0 4px}
+[data-screen="play"] .song-ctx .sc-it:first-child .lbl,[data-screen="play"] .song-ctx .sc-it:nth-of-type(2),[data-screen="play"] #ctxSaveTog{display:none}
+[data-screen="play"] #ctxTitle{font:600 26px/32px Georgia,serif}
+.sc-meta{font-size:13px;line-height:18px;color:var(--muted)}.sc-meta:empty{display:none}
+[data-screen="play"] .sc-heart{display:grid;place-items:center;width:44px;height:44px;border-radius:50%;border:1px solid var(--line);background:var(--surface);color:var(--accent);cursor:pointer}
+.sc-heart .ic{width:22px;height:22px}
+[data-screen="play"] #ctxChange{grid-column:1/-1;justify-self:start;margin:0;border-radius:16px;min-height:32px;font-size:14px}
+[data-screen="play"] #ctxSave{grid-column:1/-1}
+.tab-map .tm-ttl{font-size:12px;line-height:16px;color:#C9B496}
+.tab-map .tm-row{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.tab-map .tm-sub{text-align:left}
+.tab-map .tm-go{min-height:32px;padding:0 14px;border-radius:16px;border:1px solid rgba(201,180,150,.4);background:none;color:#EFE4CE;font:500 13px/18px var(--font)}
+[data-screen="play"] .sc-it:first-child{padding-right:52px}
+[data-screen="play"] .sc-heart{grid-row:2;grid-column:2;width:36px;height:36px}
+[data-screen="play"] #ctxChange{grid-row:2;grid-column:1}
+@media (max-width:768px){#playTab,#fitFold{display:none!important}}
 </style>
 </head><body>
 <!-- icons: Phosphor Icons, regular weight (MIT licence, phosphoricons.com) -->
@@ -1072,7 +1092,8 @@ body.on-launch .topbar,body.on-launch .skip{display:none}
     </div>
   </section>
   <div data-slot="ctx"><div class="song-ctx" id="songCtx">
-    <div class="sc-it"><span class="lbl">Song</span><b id="ctxTitle">Untitled song</b></div>
+    <div class="sc-it"><span class="lbl">Song</span><b id="ctxTitle">Untitled song</b><span class="sc-meta" id="ctxMeta"></span></div>
+    <button type="button" class="sc-heart" id="ctxHeart" aria-label="Keep in Books" aria-pressed="false"><svg class="ic" aria-hidden="true"><use href="#i-heart"/></svg></button>
     <div class="sc-it"><span class="lbl">Tuning</span><b id="ctxTune"></b></div>
     <button type="button" class="btn ghost small" id="ctxSaveTog" aria-expanded="false" aria-controls="ctxSave">Save song</button>
     <button type="button" class="btn ghost small" id="ctxChange" aria-haspopup="dialog">Change tuning</button>
@@ -1086,9 +1107,9 @@ body.on-launch .topbar,body.on-launch .skip{display:none}
     </div>
   </div></div>
   <section class="tab-map" id="tabMap" hidden aria-label="The song on the neck">
+    <span class="tm-ttl">Where your fingers go</span>
     <svg id="tabMapSvg" viewBox="0 0 320 66" role="img" aria-label="Where the song's notes sit on the neck, open string to 14. Opens Play mode"></svg>
-    <button type="button" class="tm-go" id="tabMapGo"><svg class="ic" aria-hidden="true"><use href="#i-play"/></svg>Play in 3D</button>
-    <p class="tm-sub">Fingers light up on a 3D komuz as the song plays</p>
+    <div class="tm-row"><p class="tm-sub" id="tmSub"></p><button type="button" class="tm-go" id="tabMapGo">Play in 3D</button></div>
   </section>
   <!-- TABS (first, right under the song bar; the neck follows, folded on phones) -->
   <section class="panel" id="v-tabs" hidden>
@@ -6143,7 +6164,9 @@ function tabMapPaint(){const box=$('tabMap'),svg=$('tabMapSvg');if(!box||!svg)re
     MK.forEach(o=>{h+='<circle cx="'+X(o)+'" cy="44" r="1.6" fill="#F3ECE0" opacity=".8"/>'});
     h+='<rect x="23" y="4" width="2.4" height="44" fill="#CFCFCB"/>';
     for(let k=1;k<=3;k++)h+='<rect x="0" y="'+(Y(k)-.6)+'" width="320" height="1.2" fill="rgba(236,224,204,.85)"/>';
-    cnt.forEach((c,key)=>{const [k,o]=key.split(',').map(Number),r=2.6+3.2*Math.sqrt(c/mx);h+='<circle cx="'+X(o)+'" cy="'+Y(k)+'" r="'+r.toFixed(1)+'" fill="rgba(255,227,207,'+(.35+.5*c/mx).toFixed(2)+')"/>'});
+    cnt.forEach((c,key)=>{const [k,o]=key.split(',').map(Number),r=2.6+3.6*Math.sqrt(c/mx);h+='<circle cx="'+X(o)+'" cy="'+Y(k)+'" r="'+r.toFixed(1)+'" fill="rgba(232,135,95,'+(.25+.75*c/mx).toFixed(2)+')"/>'});
+    const fr=ns.map(n=>n.off|0).filter(o=>o>0).sort((a,b)=>a-b),lo=fr[Math.floor(fr.length*.1)],hi=fr[Math.floor(fr.length*.9)];
+    $('tmSub').textContent='Brighter is played more'+(fr.length?' · hand at '+(lo===hi?'fret '+lo:lo+'–'+hi):'');ctxUpdate();
     for(let o=0;o<=14;o++)h+='<text x="'+X(o)+'" y="62" text-anchor="middle" font-size="8.5" fill="'+(MK.includes(o)?'#F1E7D8':'#A99A88')+'" font-family="var(--font)">'+o+'</text>';
     svg.innerHTML=h+'<g id="tmCur"></g>'}
   const cur=tabMapCur>=0&&staffNotes[tabMapCur]&&!staffNotes[tabMapCur].miss?staffNotes[tabMapCur]:null;let o='';
@@ -6237,7 +6260,7 @@ function renderStaff(){queueMicrotask(tabMapPaint);
 const player={on:false,timers:[],row:null,line:0,mode:'whole',reps:2,count:0,swing:false};
 const swT=b=>{b=Math.round(b*1e6)/1e6;const w=Math.floor(b),f=b-w;return w+(f<0.5?f*4/3:2/3+(f-0.5)*2/3)};
 function setSwing(on){player.swing=!!on;const b=$('swingBtn');if(b)b.setAttribute('aria-pressed',player.swing)}
-function markNow(i){tabMapCur=i;tabMapPaint();
+function markNow(i){
   $('staff').querySelectorAll('.nt.now').forEach(g=>g.classList.remove('now'));
   const g=$('staff').querySelector('.nt[data-i="'+i+'"]');if(g)g.classList.add('now');
   staffRows.forEach(r=>r.el.classList.toggle('active',i>=r.from&&i<=r.to));
@@ -6664,6 +6687,8 @@ $('tuneDlg').addEventListener('close',()=>{$('tunePanelHome').after($('tunePanel
 $('tuneDlgDone').onclick=()=>$('tuneDlg').close();
 $('tuneDlgTuner').onclick=()=>$('tuneDlg').close();
 $('ctxChange').onclick=openTuneDlg;
+/* the heart: keeps the song in your Books (asks for a name first when it has none) */
+$('ctxHeart').onclick=()=>{if($('songTitle').value.trim()){$('saveSong').click();setTimeout(ctxUpdate,800)}else $('ctxSaveTog').click()};
 $('nvTune').onclick=openTuneDlg;
 $('privDlg').addEventListener('click',e=>{if(e.target===$('privDlg'))$('privDlg').close()});
 $('privDel').onclick=()=>{privState(true);$('privNo').focus()};$('privNo').onclick=()=>privState(false);
@@ -10105,7 +10130,12 @@ function onRoute(init){
 }
 function leavePlayMode(){if(history.state&&history.state.kl===1&&location.hash==='#/play-mode')history.back();else{replaceRoute('#/play',history.state?history.state.kl:0);showScreen('play',false)}}
 /* the song bar on Play, Write and Chords */
-function ctxUpdate(){const t=$('ctxTitle');if(!t)return;t.textContent=$('songTitle').value.trim()||'Untitled song';$('ctxTune').textContent=tuningName(tuning)}
+function ctxUpdate(){const t=$('ctxTitle');if(!t)return;const ti=$('songTitle').value.trim();t.textContent=ti||'Untitled song';$('ctxTune').textContent=tuningName(tuning);
+  // on Learn the tuning is one chip; a heart shows whether the song is in your Books
+  $('ctxChange').textContent=curScreen==='play'?'Tuning: '+tuningName(tuning)+' ▾':'Change tuning';
+  const L=lsGet('komuz-last'),by=L&&L.title===ti&&L.by&&!/^Saved · /.test(L.by)?L.by:null,n=(staffNotes||[]).filter(x=>!x.miss).length;
+  $('ctxMeta').textContent=[by,n?plural(n,'note'):null].filter(Boolean).join(' · ');
+  const kept=!!ti&&myAll().some(s=>(s.title||'').trim()===ti),h=$('ctxHeart');h.setAttribute('aria-pressed',kept);h.setAttribute('aria-label',kept?'In your Books':'Keep in Books');h.querySelector('use').setAttribute('href',kept?'#i-heart-fill':'#i-heart')}
 /* phone menu: a full height panel; links rise in one after another (CSS) */
 function navMenu(open,focus=true){const n=$('knav'),t=$('navTog');if(!n)return;const was=n.classList.contains('open');if(open==null)open=!was;if(open===was)return;
   n.classList.toggle('open',open);t.setAttribute('aria-expanded',open);t.setAttribute('aria-label',open?'Close menu':'Open menu');
