@@ -1,0 +1,134 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Note editing demo</title>
+<style>
+:root{--paper:#F4EDE3;--surface:#FBF7F1;--ink:#2A211C;--muted:#756559;--line:#E3D8CB;--accent:#8A3B2E;--danger:#B3261E}
+*{box-sizing:border-box;margin:0}
+body{background:var(--paper);color:var(--ink);font:16px/24px system-ui,-apple-system,"Segoe UI",sans-serif;padding:24px 16px}
+main{max-width:860px;margin:0 auto;display:flex;flex-direction:column;gap:16px}
+h1{font-size:24px;line-height:32px;font-weight:500}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:20px;padding:20px}
+.how{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px}
+.how div{font-size:14px;line-height:20px;color:var(--muted)}.how b{display:block;color:var(--ink);font-weight:500;margin-bottom:2px}
+svg{display:block;width:100%;height:auto;touch-action:none;user-select:none;-webkit-user-select:none}
+.status{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center;font-size:14px;color:var(--muted);margin-top:8px;min-height:28px}
+.status b{color:var(--ink);font-weight:500}
+.opts{display:flex;flex-wrap:wrap;gap:12px;align-items:center;font-size:14px;color:var(--muted)}
+.opts label{display:flex;gap:6px;align-items:center}
+button{font:inherit;font-size:14px;border:1px solid var(--line);background:var(--surface);border-radius:10px;padding:6px 12px;color:var(--ink);cursor:pointer}
+#ring{position:fixed;width:40px;height:40px;margin:-20px 0 0 -20px;border-radius:50%;pointer-events:none;background:conic-gradient(var(--accent) var(--p,0%),transparent 0);-webkit-mask:radial-gradient(circle,transparent 14px,#000 15px);mask:radial-gradient(circle,transparent 14px,#000 15px)}
+@property --p{syntax:"<percentage>";inherits:false;initial-value:0%}
+@keyframes fill{to{--p:100%}}
+.menu{position:fixed;z-index:9;display:flex;gap:2px;padding:4px;border-radius:14px;background:var(--ink);box-shadow:0 10px 28px rgba(0,0,0,.3)}
+.menu[hidden]{display:none}
+.menu button{border:0;background:none;color:var(--surface);min-width:40px;height:40px;padding:0 8px;border-radius:10px;font-size:15px}
+.menu button:hover{background:rgba(255,255,255,.14)}.menu .del{color:#F2A08F}
+</style></head><body><main>
+<h1>Editing notes: quick drag vs. hold</h1>
+<div class="card how">
+  <div><b>Quick drag ↕</b>Press a note and move up or down right away: the pitch changes, one step per line or space.</div>
+  <div><b>Quick drag ↔</b>Press and move sideways right away: the length changes, one step per <span id="stepTxt">32</span> px. The ruler shows where each step starts.</div>
+  <div><b>Hold</b>Press and keep still until the ring fills: the note lifts. Slide sideways to move it, or let go to get the menu.</div>
+  <div><b>Select (batch edit)</b>Turn on Select and tap notes to pick several. Any drag, hold or menu on a picked note then acts on all of them.</div>
+  <div><b>Far up or down</b>Drag a note well off the staff: it turns red. Let go to delete it.</div>
+</div>
+<div class="card">
+  <svg id="sv" viewBox="0 0 820 230"></svg>
+  <div class="status" id="st">Try the notes above. Long and short notes are mixed on purpose.</div>
+</div>
+<div class="card opts">
+  <label>Length step <input type="range" id="step" min="16" max="64" step="4" value="32"> <span id="stepV">32 px</span></label>
+  <label>Hold time <input type="range" id="hold" min="200" max="800" step="50" value="400"> <span id="holdV">400 ms</span></label>
+  <label>Direction decides after <input type="range" id="dead" min="4" max="24" step="2" value="10"> <span id="deadV">10 px</span></label>
+  <button id="selBtn" aria-pressed="false">Select</button><button id="selAll">Select all</button><button id="selNone">Clear selection</button><button id="reset">Reset</button>
+</div>
+</main>
+<div id="ring" hidden></div>
+<div class="menu" id="menu" hidden><button data-m="sharp">♯</button><button data-m="flat">♭</button><button data-m="dot">·</button><button data-m="rest">rest</button><button data-m="del" class="del">✕</button></div>
+<script>
+const LENS=['16','8','q','h','w'],LNAME={'16':'Sixteenth','8':'Eighth',q:'Quarter',h:'Half',w:'Whole'},BEATS={'16':.25,'8':.5,q:1,h:2,w:4};
+const NAMES=['Do','Re','Mi','Fa','Sol','La','Si'];
+const START=[[4,'h'],[2,'8'],[3,'8'],[4,'q'],[7,'w'],[6,'16'],[5,'16'],[4,'8'],[2,'q'],[0,'h']];
+const NS='http://www.w3.org/2000/svg',TOP=70,GAP=12,X0=90;
+let sel=new Set(),selMode=false,notes,P={step:32,hold:400,dead:10},G=null;
+const $=id=>document.getElementById(id),el=(t,a,p)=>{const e=document.createElementNS(NS,t);for(const k in a)e.setAttribute(k,a[k]);if(p)p.appendChild(e);return e};
+const yOf=st=>TOP+4*GAP+GAP-st*GAP/2,name=st=>NAMES[((st%7)+7)%7]+(4+Math.floor(st/7));
+function reset(){sel.clear();notes=START.map(([st,len])=>({st,len,rest:false,dot:false,acc:0}));draw()}
+function xs(){const out=[];let x=X0;for(const n of notes){out.push(x);x+=34+BEATS[n.len]*(n.dot?1.5:1)*26}return out}
+function play(st){try{const c=play.c||(play.c=new AudioContext()),o=c.createOscillator(),g=c.createGain(),semi=[0,2,4,5,7,9,11][((st%7)+7)%7]+12*Math.floor(st/7);
+  o.type='triangle';o.frequency.value=261.63*Math.pow(2,semi/12);g.gain.setValueAtTime(.18,c.currentTime);g.gain.exponentialRampToValueAtTime(.001,c.currentTime+.4);o.connect(g);g.connect(c.destination);o.start();o.stop(c.currentTime+.4)}catch(e){}}
+function drawNote(g,n,x,col){const y=yOf(n.st);col=col||'#2A211C';
+  if(n.rest){const t=el('text',{x:x-8,y:TOP+3*GAP+6,'font-size':30,fill:col},g);t.textContent={'16':'𝄿','8':'𝄾',q:'𝄽',h:'▬',w:'▬'}[n.len];el('rect',{x:x-16,y:TOP-8,width:32,height:4*GAP+20,fill:'transparent'},g);return}
+  for(let s=0;s>=n.st;s-=2)el('line',{x1:x-13,x2:x+13,y1:yOf(s),y2:yOf(s),stroke:col},g);
+  for(let s=12;s<=n.st;s+=2)el('line',{x1:x-13,x2:x+13,y1:yOf(s),y2:yOf(s),stroke:col},g);
+  if(n.acc)el('text',{x:x-22,y:y+5,'font-size':16,fill:col},g).textContent=n.acc>0?'♯':'♭';
+  const hollow=n.len==='h'||n.len==='w';
+  el('ellipse',{cx:x,cy:y,rx:n.len==='w'?9:8,ry:6,transform:`rotate(-20 ${x} ${y})`,fill:hollow?'#FBF7F1':col,stroke:col,'stroke-width':2},g);
+  if(n.dot)el('circle',{cx:x+14,cy:y-3,r:2.2,fill:col},g);
+  if(n.len!=='w'){const up=n.st<6,sx=up?x+7:x-7,sy=up?y-36:y+36;el('line',{x1:sx,x2:sx,y1:y,y2:sy,stroke:col,'stroke-width':1.5},g);
+    const flags=n.len==='8'?1:n.len==='16'?2:0;for(let k=0;k<flags;k++){const fy=sy+(up?k*8:-k*8);el('path',{d:up?`M${sx} ${fy} q12 8 6 22`:`M${sx} ${fy} q12 -8 6 -22`,fill:'none',stroke:col,'stroke-width':2},g)}}
+  el('rect',{x:x-18,y:y-44,width:36,height:88,fill:'transparent'},g)}
+function draw(extra){const sv=$('sv');sv.innerHTML='';
+  for(let i=0;i<5;i++)el('line',{x1:20,x2:800,y1:TOP+i*GAP,y2:TOP+i*GAP,stroke:'#2A211C'},sv);
+  el('text',{x:24,y:TOP+4*GAP+6,'font-size':58,fill:'#2A211C'},sv).textContent='𝄞';
+  const X=xs();
+  if(extra&&extra.slot!=null){const sx=extra.slot<notes.length?X[extra.slot]-20:X[notes.length-1]+40;el('rect',{x:sx-2,y:TOP-18,width:4,height:4*GAP+36,rx:2,fill:'#8A3B2E',opacity:.5},sv)}
+  notes.forEach((n,i)=>{const g=el('g',{'data-i':i,style:'cursor:pointer'},sv);let x=X[i],col;
+    if(G&&G.i===i){if(G.mode==='move')x=G.mx;if(G.del)col='#B3261E';else if(G.mode)col='#8A3B2E';if(G.mode==='move')g.setAttribute('style','filter:drop-shadow(0 6px 6px rgba(42,33,28,.35))')}
+    if(sel.has(i)){el('rect',{x:x-16,y:TOP-26,width:32,height:4*GAP+52,rx:8,fill:'#8A3B2E',opacity:.12},g);if(!col)col='#8A3B2E'}
+    if(G&&G.T&&G.T.includes(i)&&G.mode&&!col)col='#8A3B2E';if(G&&G.T&&G.T.includes(i)&&G.del)col='#B3261E';
+    drawNote(g,n,x,col);g.addEventListener('pointerdown',e=>down(e,i))});
+  if(extra&&extra.ruler)ruler(sv,extra.ruler)}
+/* the length ruler: one tick per step, the current length lit */
+const SHORT={'16':'1/16','8':'1/8',q:'1/4',h:'1/2',w:'1'};
+function ruler(sv,r){const y=TOP+4*GAP+64,i0=LENS.indexOf(r.base),U=P.step/scale();
+  el('line',{x1:r.x-U*4.5,x2:r.x+U*4.5,y1:y,y2:y,stroke:'#E3D8CB','stroke-width':2},sv);
+  for(let k=-4;k<=4;k++){const idx=i0+k;if(idx<0||idx>=LENS.length)continue;const cx=r.x+k*U,on=idx===r.cur;
+    el('line',{x1:cx-U/2,x2:cx-U/2,y1:y-8,y2:y+8,stroke:'#C9BBA9'},sv);
+    el('circle',{cx,cy:y,r:on?6:3.5,fill:on?'#8A3B2E':'#B8A896'},sv);
+    const t=el('text',{x:cx,y:y+24,'font-size':12,'text-anchor':'middle',fill:on?'#8A3B2E':'#756559','font-weight':on?600:400},sv);t.textContent=SHORT[LENS[idx]]}
+  el('line',{x1:r.px,x2:r.px,y1:y-14,y2:y+14,stroke:'#2A211C','stroke-width':2},sv)}
+function svX(cx){const r=$('sv').getBoundingClientRect();return (cx-r.left)*820/r.width}
+const scale=()=>$('sv').getBoundingClientRect().width/820;
+function say(h){$('st').innerHTML=h}
+function ring(x,y){const r=$('ring');r.style.left=x+'px';r.style.top=y+'px';r.style.animation='none';void r.offsetWidth;r.style.animation='fill '+P.hold+'ms linear forwards';r.hidden=false}
+const ringOff=()=>{$('ring').hidden=true};
+function down(e,i){e.preventDefault();closeMenu();try{$('sv').setPointerCapture(e.pointerId)}catch(_){}
+  const n=notes[i],T=sel.has(i)?[...sel].sort((a,b)=>a-b):[i];G={i,T,b:T.map(k=>({st:notes[k].st,len:notes[k].len})),id:e.pointerId,x0:e.clientX,y0:e.clientY,st0:n.st,len0:n.len,mode:null,mouse:e.pointerType==='mouse'};
+  const tol=G.mouse?18:8;G.tol=tol;ring(e.clientX,e.clientY);
+  G.t=setTimeout(()=>{if(!G||G.mode)return;G.mode='lift';ringOff();play(n.st);try{navigator.vibrate&&navigator.vibrate(15)}catch(_){}say('<b>Lifted.</b> Slide sideways to move it, or let go for the menu.');G.mx=xs()[i];draw()},P.hold);
+  say('Holding… move now for a quick drag, or keep still to lift.')}
+$('sv').addEventListener('pointermove',e=>{if(!G||e.pointerId!==G.id)return;const dx=e.clientX-G.x0,dy=e.clientY-G.y0,dist=Math.hypot(dx,dy),n=notes[G.i];
+  if(!G.mode){ // still deciding
+    const dead=G.mouse?Math.max(P.dead,0):P.dead;if(dist<dead)return;
+    clearTimeout(G.t);ringOff();G.mode=Math.abs(dx)>Math.abs(dy)?'len':'pitch';}
+  if(G.mode==='lift'){if(Math.abs(dx)>6){G.mode='move'}else return}
+  const off=Math.abs(dy)>110;
+  if((G.mode==='pitch'||G.mode==='len')&&off!==!!G.del){G.del=off;G.T.forEach((k,j)=>{notes[k].st=G.b[j].st;notes[k].len=G.b[j].len})}
+  if(G.del){say('<b style="color:#B3261E">Let go to delete'+(G.T.length>1?' '+G.T.length+' notes':'')+'</b>');draw();return}
+  if(G.mode==='pitch'){const st=G.st0+Math.round(-dy/(G.mouse?6:9)/scale()*scale());const d=Math.max(-3,Math.min(14,st))-G.st0;if(G.st0+d!==n.st){G.T.forEach((k,j)=>{notes[k].st=Math.max(-3,Math.min(14,G.b[j].st+d))});play(n.st)}
+    say('<b>Pitch</b> '+(G.T.length>1?G.T.length+' notes · ':'')+name(n.st)+' · '+(n.st-G.st0>0?'+':'')+(n.st-G.st0)+' steps');draw();return}
+  if(G.mode==='len'){const i0=LENS.indexOf(G.len0),px=dx,steps=Math.round(px/P.step),cur=Math.max(0,Math.min(4,i0+steps));G.T.forEach((k,j)=>{notes[k].len=LENS[Math.max(0,Math.min(4,LENS.indexOf(G.b[j].len)+steps))]});
+        say('<b>Length</b> '+(G.T.length>1?G.T.length+' notes, each '+(steps>0?'+':'')+steps+' step'+(Math.abs(steps)===1?'':'s')+' · this one ':'')+LNAME[n.len]+' · '+Math.round(Math.abs(px))+' px moved · next step at ±'+Math.round(P.step/2)+' px from each mark');
+    draw({ruler:{x:xs()[G.i],px:xs()[G.i]+px/scale(),base:G.len0,cur}});return}
+  if(G.mode==='move'){G.mx=svX(e.clientX);const X=xs();let slot=notes.length;for(let k=0;k<notes.length;k++){if(G.mx<X[k]){slot=k;break}}G.slot=slot;
+    say('<b>Moving</b> '+(G.T.length>1?G.T.length+' notes':name(n.st))+' · drop before note '+(slot+1>notes.length?'(end)':slot+1));draw({slot})}});
+function up(e){if(!G||e.pointerId!==G.id)return;clearTimeout(G.t);ringOff();const g=G;G=null;const n=notes[g.i];
+  if(g.del){const ks=new Set(g.T);notes=notes.filter((_,k)=>!ks.has(k));sel.clear();say('<b>Deleted '+g.T.length+(g.T.length>1?' notes.</b>':' note.</b>'));draw();return}
+  if(g.mode==='lift'){draw();menuT=g.T;openMenu(g.i,e.clientX,e.clientY);say('<b>Menu</b> (let go without moving after a hold)');return}
+  if(g.mode==='move'&&g.slot!=null){const ks=new Set(g.T),block=g.T.map(k=>notes[k]),rest=notes.filter((_,k)=>!ks.has(k));let to=g.slot-g.T.filter(k=>k<g.slot).length;rest.splice(to,0,...block);notes=rest;sel=new Set(block.map((_,j)=>to+j));if(g.T.length===1)sel.clear();say('<b>Moved</b> '+(g.T.length>1?g.T.length+' notes ':'')+'to place '+(to+1));play(n.st);draw();return}
+  if(!g.mode){play(n.st);if(selMode||e.shiftKey){sel.has(g.i)?sel.delete(g.i):sel.add(g.i);say('<b>'+sel.size+' selected.</b> Drag or hold one of them to edit all.')}else say('<b>Tap</b>: plays the note. Turn on Select (or Shift+click) to pick several.')}
+  draw()}
+$('sv').addEventListener('pointerup',up);$('sv').addEventListener('pointercancel',up);
+let menuI=null,menuT=[];
+function openMenu(i,x,y){menuI=i;const m=$('menu');m.hidden=false;const r=m.getBoundingClientRect();m.style.left=Math.max(8,Math.min(innerWidth-r.width-8,x-r.width/2))+'px';m.style.top=Math.max(8,y-r.height-30)+'px'}
+function closeMenu(){$('menu').hidden=true;menuI=null}
+$('menu').addEventListener('click',e=>{const b=e.target.closest('[data-m]');if(!b||menuI==null)return;const k=b.dataset.m,n0=notes[menuI];
+  if(k==='del'){const ks=new Set(menuT);notes=notes.filter((_,j)=>!ks.has(j));sel.clear()}else menuT.forEach(j=>{const n=notes[j];if(k==='sharp')n.acc=n0.acc>0?0:1;else if(k==='flat')n.acc=n0.acc<0?0:-1;else if(k==='dot')n.dot=!n0.dot;else if(k==='rest')n.rest=!n0.rest});closeMenu();draw()});
+document.addEventListener('pointerdown',e=>{if(!$('menu').hidden&&!$('menu').contains(e.target)&&!e.target.closest('#sv g'))closeMenu()});
+for(const [id,k,u] of [['step','step',' px'],['hold','hold',' ms'],['dead','dead',' px']])$(id).oninput=()=>{P[k]=+$(id).value;$(id+'V').textContent=$(id).value+u;if(k==='step')$('stepTxt').textContent=$(id).value};
+$('reset').onclick=reset;
+$('selBtn').onclick=()=>{selMode=!selMode;$('selBtn').setAttribute('aria-pressed',selMode);$('selBtn').style.background=selMode?'#8A3B2E':'';$('selBtn').style.color=selMode?'#FBF7F1':''};
+$('selAll').onclick=()=>{sel=new Set(notes.map((_,k)=>k));draw();say('<b>All '+sel.size+' selected.</b>')};
+$('selNone').onclick=()=>{sel.clear();draw();say('Selection cleared.')};reset();
+</script></body></html>

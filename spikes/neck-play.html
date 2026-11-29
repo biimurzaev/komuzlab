@@ -1,0 +1,251 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Neck play-along (spike)</title>
+<style>
+:root{--bg:#14110F;--panel:#1C1815;--line:rgba(244,232,214,.10);--fg:#F1E7D8;--muted:#A99A88;--glow:#E8875F;--mono:ui-monospace,Menlo,Consolas,monospace}
+*{box-sizing:border-box}html,body{margin:0;height:100%;background:var(--bg);color:var(--fg);font:14px/1.4 system-ui,-apple-system,Segoe UI,sans-serif}
+body{display:flex;flex-direction:column;height:100dvh}
+#stage{flex:1;min-height:0;position:relative}#stage canvas{position:absolute;inset:0;width:100%;height:100%}
+.bar{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center;padding:8px 16px;border-top:1px solid var(--line);background:var(--panel)}
+.bar label{display:flex;align-items:center;gap:8px;color:var(--muted)}
+.bar select,.bar button{font:inherit;color:var(--fg);background:#26201C;border:1px solid var(--line);border-radius:8px;height:32px;padding:0 12px}
+.bar button.play{background:var(--fg);color:#14110F;border:0;min-width:76px;font-weight:500}
+.bar input[type=range]{width:110px;accent-color:var(--glow)}
+.val{font-family:var(--mono);color:var(--fg);min-width:52px;font-variant-numeric:tabular-nums}
+#strip{height:132px;flex:none;position:relative;background:var(--panel);border-top:1px solid var(--line)}#strip canvas{position:absolute;inset:0;width:100%;height:100%}
+.tag{position:absolute;top:12px;left:16px;color:var(--muted);font-size:12px;pointer-events:none}
+</style></head><body>
+<div id="stage"><canvas id="cv"></canvas><div class="tag" id="info"></div></div>
+<div class="bar">
+  <button class="play" id="play">Play</button>
+  <label>Song <select id="song"></select></label>
+  <label>Tempo <input type="range" id="tempo" min="40" max="130" value="100"><span class="val" id="tempoV"></span></label>
+  <label>Zoom <input type="range" id="zoom" min="0" max="100" value="35"></label>
+  <label>Camera <select id="view"><option value="side">Across</option><option value="rise">Up the neck</option></select></label>
+  <label>Show <select id="mode"><option value="tab">Tab</option><option value="sheet">Sheet</option></select></label>
+</div>
+<div id="strip"><canvas id="tab"></canvas></div>
+<script src="../core/melody.js"></script>
+<script>
+'use strict';
+/* THROWAWAY SPIKE: a komuz neck drawn in perspective, play-along. Not wired into the app. */
+const K=self.KCore,$=id=>document.getElementById(id);
+const BPM=96,DOTS=K.NECK_DOTS,MAXO=16;
+let LIB=[];
+// ---------- geometry (world units: scale length 100, x along the neck from the nut, y up off the fingerboard, z toward the player) ----------
+const P=o=>100*(1-Math.pow(2,-o/12));          // where semitone o is pressed
+const half=x=>3+0.012*x;                         // fingerboard half width
+const sz=(s,x)=>(s-2)*(1.9+0.009*x);             // string 1 far (top of screen), 3 near
+const noteX=o=>o===0?-1.6:P(o)-0.9;              // a finger sits just behind the pitch point
+// ---------- camera ----------
+const cam={tx:22,dist:80,yaw:.62,pitch:.95,roll:-.14,f:1,cx:.5,cy:.44};
+/* two cameras. Across: the neck lies across the screen, nut at the top left. Up the neck: the body sits in the
+   bottom right corner, close, and the neck rises to the top left. far/near = distance zoomed out/in; whole = where
+   the camera looks when zoomed out. */
+const VIEWS={
+  side:{yaw:.78,pitch:.95,roll:-.14,cx:.5,cy:.44,far:104,near:36,whole:34,lens:1.05},
+  rise:{yaw:1.0,pitch:.8,roll:-.05,cx:.46,cy:.48,far:100,near:40,whole:40,lens:1.1}};
+const view={...VIEWS.side};
+let W=0,H=0,DPR=1;
+function proj(x,y,z){
+  const cy=Math.cos(cam.yaw),sy=Math.sin(cam.yaw),cp=Math.cos(cam.pitch),sp=Math.sin(cam.pitch);
+  const C=[cam.tx+cam.dist*cp*sy,cam.dist*sp,cam.dist*cp*cy];
+  const F=[-cp*sy,-sp,-cp*cy];                    // forward (unit)
+  let R=[-F[2],0,F[0]];const rl=Math.hypot(R[0],R[2]);R=[R[0]/rl,0,R[2]/rl]; // right = forward x up
+  const U=[R[1]*F[2]-R[2]*F[1],R[2]*F[0]-R[0]*F[2],R[0]*F[1]-R[1]*F[0]];
+  const d=[x-C[0],y-C[1],z-C[2]];
+  const xc=d[0]*R[0]+d[1]*R[1]+d[2]*R[2],yc=d[0]*U[0]+d[1]*U[1]+d[2]*U[2],zc=d[0]*F[0]+d[1]*F[1]+d[2]*F[2];
+  const k=cam.f/Math.max(zc,.5);let sx=xc*k,sy2=-yc*k;
+  const cr=Math.cos(cam.roll),sr=Math.sin(cam.roll);
+  return {x:W*cam.cx+sx*cr-sy2*sr,y:H*cam.cy+sx*sr+sy2*cr,k,zc};
+}
+// ---------- song ----------
+let song=null; // {title,t,events:[{b,d,s,off,f,w,m,sec}],len}
+function load(i){
+  const mel=LIB[i].mel;
+  const rec=K.recommendTunings(mel,{limit:1,closest:true})[0];
+  const t=rec?rec.t:{1:50,2:57,3:50};
+  const fit=K.fitMelody(mel,t,{oct:rec?rec.oct:undefined,partial:true});
+  const ev=[];let b=0,sec=null;
+  for(const k of fit.toks||[]){
+    if(k.sec!=null){sec=k.sec;continue}
+    if(k.miss){b+=k.d;continue}
+    if(k.f==null)continue;
+    const off=k.f===0?0:k.w+k.f-1;
+    ev.push({b,d:k.d,s:k.s,off,f:k.f,w:k.w,m:t[k.s]+off,sec});sec=null;b+=k.d;
+  }
+  song={title:LIB[i].title,t,events:ev,len:b};
+  beat=-1;idx=-1;
+  const nm=m=>['Do','Do♯','Re','Mi♭','Mi','Fa','Fa♯','Sol','La♭','La','Si♭','Si'][m%12];
+  $('info').textContent=`${song.title} · ${nm(t[1])} · ${nm(t[2])} · ${nm(t[3])}`;
+}
+// ---------- playback ----------
+let playing=false,beat=-1,idx=-1,ac=null,amb=0,last=0,tAmb=0;
+const tempo=()=>Number($('tempo').value)/100;
+function pluck(m,dur){
+  if(!ac)return;const t0=ac.currentTime,f=440*Math.pow(2,(m-69)/12);
+  const o=ac.createOscillator(),o2=ac.createOscillator(),g=ac.createGain(),lp=ac.createBiquadFilter();
+  o.type='triangle';o2.type='sawtooth';o.frequency.value=f;o2.frequency.value=f*1.003;
+  lp.type='lowpass';lp.frequency.setValueAtTime(f*8,t0);lp.frequency.exponentialRampToValueAtTime(f*1.5,t0+.4);
+  const g2=ac.createGain();g2.gain.value=.25;o2.connect(g2).connect(lp);o.connect(lp);lp.connect(g).connect(ac.destination);
+  const len=Math.min(2.2,Math.max(.35,dur));g.gain.setValueAtTime(0,t0);g.gain.linearRampToValueAtTime(.22,t0+.006);g.gain.exponentialRampToValueAtTime(.001,t0+len);
+  o.start(t0);o2.start(t0);o.stop(t0+len+.05);o2.stop(t0+len+.05);
+}
+function curIdx(b){const e=song.events;let i=-1;for(let k=0;k<e.length;k++){if(e[k].b<=b+1e-6)i=k;else break}return i}
+// ---------- drawing helpers ----------
+const ctx=$('cv').getContext('2d'),tctx=$('tab').getContext('2d');
+function line(a,b,w,c){ctx.beginPath();ctx.moveTo(a.x,a.y);ctx.lineTo(b.x,b.y);ctx.lineWidth=w;ctx.strokeStyle=c;ctx.stroke()}
+function poly(ps,fill){ctx.beginPath();ps.forEach((p,i)=>i?ctx.lineTo(p.x,p.y):ctx.moveTo(p.x,p.y));ctx.closePath();ctx.fillStyle=fill;ctx.fill()}
+const grain=Array.from({length:46},(_,i)=>({z:(Math.sin(i*12.9898)*43758.5453%1+1)%1*2-1,x0:-12+((i*37)%30),x1:62+((i*53)%40),a:.05+((i*7)%5)*.02}));
+let band={a:0,b:0,on:0},focus=22,glowT=0;
+function frame(now){
+  const dt=Math.min(.05,(now-(last||now))/1000);last=now;
+  if(playing){
+    const nb=beat+dt*BPM/60*tempo();
+    const ni=curIdx(nb);
+    if(ni!==idx&&ni>=0){for(let k=Math.max(idx+1,0);k<=ni;k++){const e=song.events[k];pluck(e.m,e.d*60/BPM/tempo())}idx=ni;glowT=1}
+    beat=nb;if(beat>song.len+1){playing=false;$('play').textContent='Play';beat=-1;idx=-1}
+  }
+  amb+=((playing?1:0)-amb)*Math.min(1,dt*1.2);tAmb+=dt;
+  draw(dt);drawTab();requestAnimationFrame(frame);
+}
+function draw(dt){
+  const e=song.events,cur=idx>=0?e[idx]:e[0],nxt=e.slice(Math.max(idx,0)+(idx>=0?1:0),Math.max(idx,0)+(idx>=0?4:3));
+  // camera: zoom picks distance; the camera eases toward the window in use; when playing it drifts a little
+  const z=Number($('zoom').value)/100;
+  const winC=cur?(P(Math.max(cur.w,1)-.5)+P(cur.w+3.5))/2:22;
+  const V=VIEWS[$('view').value]||VIEWS.side,ve=Math.min(1,dt*2.5);
+  for(const k in V)view[k]+=(V[k]-view[k])*ve; // switching cameras glides
+  focus+=(((1-z)*view.whole+z*winC)-focus)*Math.min(1,dt*2.2);
+  cam.tx=focus;cam.dist=view.far-z*(view.far-view.near);cam.cx=view.cx;cam.cy=view.cy;
+  cam.yaw=view.yaw+amb*(.05*Math.sin(tAmb*.21)+.025*Math.sin(tAmb*.53));
+  cam.pitch=view.pitch+amb*.035*Math.sin(tAmb*.17+1);
+  cam.roll=view.roll+amb*.018*Math.sin(tAmb*.13+2);
+  cam.dist*=1+amb*.025*Math.sin(tAmb*.11);
+  // a phone is tall and narrow: size the lens on the height too, so the neck does not shrink to a strip
+  cam.f=Math.max(Math.min(W,H*1.6),H*.95)*view.lens;
+  ctx.setTransform(DPR,0,0,DPR,0,0);ctx.clearRect(0,0,W,H);
+  // studio backdrop: charcoal, lit from above
+  const vg=ctx.createRadialGradient(W*.55,H*.15,0,W*.5,H*.4,Math.max(W,H)*.9);vg.addColorStop(0,'#4B4A48');vg.addColorStop(.5,'#272625');vg.addColorStop(1,'#0F0F0E');ctx.fillStyle=vg;ctx.fillRect(0,0,W,H);
+  const X0=-17,J=P(13)+1.5,X1=115,BR=100,TAIL=111;
+  const path=ps=>{ctx.beginPath();ps.forEach((p,i)=>i?ctx.lineTo(p.x,p.y):ctx.moveTo(p.x,p.y));ctx.closePath()};
+  const flat=(pts,y)=>pts.map(([x,z])=>proj(x,y||0,z));
+  const circ=(cx,cz,r,n)=>Array.from({length:n||28},(_,i)=>{const a=i/(n||28)*Math.PI*2;return [cx+Math.cos(a)*r,cz+Math.sin(a)*r]});
+  // body: the neck flares into dark wood, then the light spruce top with the ram's-horn inlay
+  const bh=x=>x<J?half(x):x<=92?half(J)+(17-half(J))*Math.sin((x-J)/(92-J)*Math.PI/2):17*Math.sqrt(Math.max(0,1-((x-92)/(X1-92))**2));
+  const xsA=[];for(let x=J-2;x<X1;x+=1.5)xsA.push(x);xsA.push(X1);
+  const outline=[...xsA.map(x=>[x,-bh(x)]),...xsA.slice().reverse().map(x=>[x,bh(x)])];
+  poly([...xsA.map(x=>proj(x,0,bh(x))),...xsA.slice().reverse().map(x=>proj(x,-5,bh(x)))],'#2E140A');
+  {const a=proj(J,0,0),b=proj(J+16,0,0),g=ctx.createLinearGradient(a.x,a.y,b.x,b.y);g.addColorStop(0,'#6A2F1C');g.addColorStop(1,'#7E3A22');path(flat(outline));ctx.fillStyle=g;ctx.fill()}
+  ctx.save();path(flat(outline));ctx.clip();
+  for(const g of grain){const zz=g.z*12;line(proj(J,0,zz),proj(J+16,0,zz*1.05),1,`rgba(30,10,4,${g.a})`)}
+  const xs=J+15;
+  {const a=proj(xs,0,0),b=proj(xs+40,0,0),g=ctx.createLinearGradient(a.x,a.y,b.x,b.y);g.addColorStop(0,'#D59A55');g.addColorStop(1,'#C2833F');
+   path(flat([[xs,-20],[X1,-20],[X1,20],[xs,20]]));ctx.fillStyle=g;ctx.fill()}
+  for(let i=0;i<26;i++){const zz=-16+i*1.3+((i*7)%3)*.2;line(proj(xs,0,zz),proj(X1,0,zz+.3),1,`rgba(140,80,30,${.08+(i%4)*.03})`)}
+  // ram's horns: a stem with a ring at the centre, a curl to each side
+  const dark='#6E311D',spruce='#D39852';
+  path(flat([[xs-1,-.7],[xs+2.2,-.5],[xs+2.2,.5],[xs-1,.7]]));ctx.fillStyle=dark;ctx.fill();
+  path(flat(circ(xs+3,0,1.25)));ctx.fill();path(flat(circ(xs+3,0,.6)));ctx.fillStyle=spruce;ctx.fill();
+  for(const sg of [-1,1]){
+    path(flat(circ(xs+1.2,sg*4.4,2.6)));ctx.fillStyle=dark;ctx.fill();
+    path(flat(circ(xs+1.9,sg*3.7,1.35)));ctx.fillStyle=spruce;ctx.fill();
+    path(flat(circ(xs+.4,sg*8,1.7)));ctx.fillStyle=dark;ctx.fill();
+    path(flat(circ(xs+1.1,sg*8.6,.8)));ctx.fillStyle=spruce;ctx.fill()}
+  path(flat([[TAIL-2,-3.2],[X1,-4.5],[X1,4.5],[TAIL-2,3.2]]));ctx.fillStyle=dark;ctx.fill();
+  ctx.restore();
+  poly([proj(BR-.8,1.6,-3.6),proj(BR+.8,1.6,-3.6),proj(BR+.8,1.6,3.6),proj(BR-.8,1.6,3.6)],'#B07A45');poly([proj(BR-.8,0,3.6),proj(BR+.8,0,3.6),proj(BR+.8,1.6,3.6),proj(BR-.8,1.6,3.6)],'#5E3418');
+  // head with wooden pegs, then the neck's near side and top
+  const hh=half(0)-.2;
+  poly([proj(X0,0,-hh+.3),proj(0,0,-hh),proj(0,0,hh),proj(X0,0,hh-.3)],'#6C321E');
+  poly([proj(X0,0,hh-.3),proj(0,0,hh),proj(0,-3.4,hh),proj(X0,-3.4,hh-.3)],'#3E1B0F');
+  for(const px of [-4.5,-9,-13.5]){const a=proj(px,-1.2,-hh),b=proj(px,-1.2,-hh-4.2);line(a,b,Math.max(3,a.k*1.5),'#8D4D2C');ctx.fillStyle='#A0603A';ctx.beginPath();ctx.arc(b.x,b.y,Math.max(2.5,b.k*1.1),0,7);ctx.fill()}
+  poly([proj(0,0,half(0)),proj(J,0,half(J)),proj(J,-3.4,half(J)),proj(0,-3.4,half(0))],'#3E1B0F');
+  const nb=[proj(0,0,-half(0)),proj(J,0,-half(J)),proj(J,0,half(J)),proj(0,0,half(0))];
+  {const a=proj(0,0,0),b=proj(J,0,0),g=ctx.createLinearGradient(a.x,a.y,b.x,b.y);g.addColorStop(0,'#86452A');g.addColorStop(1,'#7A3B22');poly(nb,g)}
+  ctx.save();path(nb);ctx.clip();
+  for(const g of grain){const zz=g.z*half(30);line(proj(g.x0,0,zz),proj(g.x1,0,zz+g.z*.4),1,`rgba(30,10,4,${g.a})`)}
+  {const m=J*.45,a=proj(m,0,-half(m)),b=proj(m,0,half(m)),g=ctx.createLinearGradient(a.x,a.y,b.x,b.y);g.addColorStop(0,'rgba(255,214,170,0)');g.addColorStop(.3,'rgba(255,214,170,.13)');g.addColorStop(.55,'rgba(255,214,170,0)');poly(nb,g)}
+  // the komuz's small white dots, between strings 2 and 3
+  for(const o of DOTS){const x=noteX(o);path(flat(circ(x,(sz(2,x)+sz(3,x))/2,.42,16),.02));ctx.fillStyle='#F3ECE0';ctx.fill()}
+  // position band: eases to the window in use
+  if(cur){const ta=noteX(Math.max(cur.w,1))-1.1,tb=noteX(cur.w+3)+1.1;band.a+=(ta-band.a)*Math.min(1,dt*6);band.b+=(tb-band.b)*Math.min(1,dt*6);band.on+=(1-band.on)*Math.min(1,dt*4)}
+  if(band.on>.01){const q=[proj(band.a,.05,-half(band.a)),proj(band.b,.05,-half(band.b)),proj(band.b,.05,half(band.b)),proj(band.a,.05,half(band.a))];
+    poly(q,`rgba(255,196,150,${.20*band.on})`);ctx.beginPath();q.forEach((p,i)=>i?ctx.lineTo(p.x,p.y):ctx.moveTo(p.x,p.y));ctx.closePath();ctx.strokeStyle=`rgba(255,196,150,${.7*band.on})`;ctx.lineWidth=1.5;ctx.stroke()}
+  ctx.restore();
+  // nut
+  line(proj(0,.3,-half(0)),proj(0,.3,half(0)),Math.max(3,proj(0,0,0).k*1.6),'#CFCFCB');line(proj(.15,.5,-half(0)),proj(.15,.5,half(0)),1,'rgba(255,255,255,.8)');line(proj(J-1.5,.1,-half(J)),proj(J-1.5,.1,half(J)),Math.max(2,proj(J,0,0).k*.7),'#EDE3D0');
+  // offset numbers floating past the far edge
+  ctx.textAlign='center';ctx.textBaseline='middle';
+  for(let o=1;o<=MAXO;o++){const p=proj(noteX(o),1.2,-bh(noteX(o))-2.6);const inW=cur&&o>=cur.w&&o<=cur.w+3;
+    ctx.font=`${inW?600:400} ${Math.max(9,Math.min(15,p.k*2.4))}px ${getComputedStyle(document.body).fontFamily}`;
+    ctx.fillStyle=inW?'#F3C9B4':DOTS.includes(o)?'rgba(241,231,216,.75)':'rgba(169,154,136,.6)';ctx.fillText(o,p.x,p.y)}
+  if(cur){const p=proj((band.a+band.b)/2,1.2,-half(20)-6.5);ctx.font=`500 13px system-ui`;ctx.fillStyle='#E8875F';ctx.fillText('Position '+K.posTag(Math.max(cur.w,1)),p.x,p.y)}
+  // strings
+  for(let s=1;s<=3;s++){const p0=proj(0,.35,sz(s,0)),p1=proj(BR,1.7,sz(s,BR)),p2=proj(TAIL,.3,sz(s,BR)*.6);line(p1,p2,1.2,'rgba(236,224,204,.7)');line(p0,p1,s===2?2:1.6,'rgba(236,224,204,.85)');line(p0,p1,.6,'rgba(255,255,255,.5)')}
+  // coming notes: faint rings, and an arc from the note in hand to the next
+  const at=n=>proj(noteX(n.off),.4,sz(n.s,noteX(n.off)));
+  nxt.slice(1).reverse().forEach((n,i)=>{const p=at(n);ctx.beginPath();ctx.arc(p.x,p.y,Math.max(5,p.k*1.1),0,7);ctx.strokeStyle=`rgba(241,231,216,${.25+i*.15})`;ctx.lineWidth=1.5;ctx.stroke()});
+  if(cur&&nxt[0]){const p=at(cur),q=at(nxt[idx>=0?0:1]||nxt[0]);if(Math.hypot(p.x-q.x,p.y-q.y)>4){
+    const mx=(p.x+q.x)/2,my=Math.min(p.y,q.y)-30-Math.hypot(p.x-q.x,p.y-q.y)*.25;
+    ctx.save();ctx.setLineDash([4,5]);ctx.lineDashOffset=-tAmb*20;ctx.beginPath();ctx.moveTo(p.x,p.y-8);ctx.quadraticCurveTo(mx,my,q.x,q.y-8);ctx.strokeStyle='rgba(241,231,216,.55)';ctx.lineWidth=1.5;ctx.stroke();ctx.restore();
+    ctx.beginPath();ctx.arc(q.x,q.y,Math.max(6,q.k*1.2),0,7);ctx.strokeStyle='rgba(232,135,95,.8)';ctx.lineWidth=2;ctx.stroke()}}
+  // the note in hand: glow, then the floating finger number
+  if(cur){glowT=Math.max(0,glowT-dt*2.5);const p=at(cur),r=Math.max(8,p.k*1.6)*(1+glowT*.5);
+    const g=ctx.createRadialGradient(p.x,p.y,0,p.x,p.y,r*2.6);g.addColorStop(0,'rgba(255,190,140,.95)');g.addColorStop(.35,'rgba(232,135,95,.55)');g.addColorStop(1,'rgba(232,135,95,0)');
+    ctx.fillStyle=g;ctx.beginPath();ctx.arc(p.x,p.y,r*2.6,0,7);ctx.fill();
+    ctx.fillStyle='#FFE3CF';ctx.beginPath();ctx.arc(p.x,p.y,r*.55,0,7);ctx.fill();
+    const by=Math.max(18,p.y-44-glowT*6);line({x:p.x,y:p.y-r*.6},{x:p.x,y:by+13},1,'rgba(241,231,216,.45)');
+    ctx.fillStyle='#F1E7D8';ctx.beginPath();ctx.arc(p.x,by,13,0,7);ctx.fill();
+    ctx.fillStyle='#14110F';ctx.font='600 14px system-ui';ctx.fillText(cur.f===0?'0':cur.f,p.x,by+.5)}
+}
+// ---------- bottom strip: our tab (or the notes on a staff) scrolling past a playhead ----------
+function drawTab(){if($('mode').value==='sheet')return drawSheet();
+  const c=$('tab'),w=c.clientWidth,h=c.clientHeight;tctx.setTransform(DPR,0,0,DPR,0,0);tctx.clearRect(0,0,w,h);
+  const px=Math.max(56,w/9),ph=Math.min(w*.3,160),b=Math.max(beat,0),ly=s=>34+(s-1)*30;
+  tctx.font='12px system-ui';tctx.textAlign='left';tctx.textBaseline='middle';
+  for(let s=1;s<=3;s++){tctx.fillStyle='#A99A88';tctx.fillText(s+'',16,ly(s));tctx.fillStyle='rgba(241,231,216,.16)';tctx.fillRect(32,ly(s),w-48,1)}
+  tctx.textAlign='center';let lastW=null;
+  song.events.forEach((e,i)=>{const x=ph+(e.b-b)*px;
+    if(e.f&&e.w!==lastW){lastW=e.w;if(x>20&&x<w)tctx.fillStyle='#E8875F',tctx.font='500 11px system-ui',tctx.fillText('['+K.posTag(e.w)+']',x,12)}
+    if(e.sec&&x>-60&&x<w){tctx.fillStyle='#A99A88';tctx.font='11px system-ui';tctx.textAlign='left';tctx.fillText(e.sec,x,h-14);tctx.textAlign='center'}
+    if(x<20||x>w-8)return;const on=i===idx;
+    tctx.fillStyle='#1C1815';tctx.fillRect(x-9,ly(e.s)-9,18,18);
+    tctx.font=`${on?600:500} ${on?16:14}px ${getComputedStyle(document.body).fontFamily}`;tctx.fillStyle=on?'#F3C9B4':i<idx?'rgba(241,231,216,.4)':'#F1E7D8';tctx.fillText(e.f,x,ly(e.s)+1)});
+  tctx.fillStyle='rgba(241,231,216,.9)';tctx.fillRect(ph-1,4,2,h-8);
+}
+/* sheet: one staff, notes spaced by time (no beams or bar lines in the spike). Treble clef, or bass when the tune sits low. */
+const DEG=[0,0,1,1,2,3,3,4,4,5,5,6],SHARP=[0,1,0,1,0,0,1,0,1,0,1,0];
+const dia=m=>(Math.floor(m/12)-1)*7+DEG[m%12];
+function drawSheet(){
+  const c=$('tab'),w=c.clientWidth,h=c.clientHeight;tctx.setTransform(DPR,0,0,DPR,0,0);tctx.clearRect(0,0,w,h);
+  const px=Math.max(56,w/9),ph=Math.min(w*.3,160),b=Math.max(beat,0),g=9,bot=h/2+2*g;
+  const ms=song.events.map(e=>e.m).sort((a,b)=>a-b),med=ms[ms.length>>1],bass=med<50,low=!bass&&med<62;
+  const ref=bass?dia(43):low?dia(52):dia(64); // bottom line: Sol2 (bass), Mi3 (treble sounding an octave lower, like guitar music) or Mi4
+  const yOf=m=>bot-(dia(m)-ref)*g/2;
+  tctx.strokeStyle='rgba(241,231,216,.35)';tctx.lineWidth=1;
+  for(let i=0;i<5;i++){tctx.beginPath();tctx.moveTo(16,bot-i*g);tctx.lineTo(w-16,bot-i*g);tctx.stroke()}
+  tctx.fillStyle='#A99A88';tctx.font=(bass?34:44)+'px "Segoe UI Symbol","Noto Music",serif';tctx.textAlign='left';tctx.textBaseline='alphabetic';
+  tctx.fillText(bass?'𝄢':'𝄞',18,bass?bot-g*1.2:bot+g*.6);if(low){tctx.font='10px system-ui';tctx.fillText('8',27,bot+g*2)}
+  song.events.forEach((e,i)=>{const x=ph+(e.b-b)*px;if(x<56||x>w-8)return;const y=yOf(e.m),on=i===idx,col=on?'#F3C9B4':i<idx?'rgba(241,231,216,.4)':'#F1E7D8';
+    tctx.strokeStyle='rgba(241,231,216,.35)';
+    for(let s=dia(e.m);s<ref;s++)if((s-ref)%2===0){const ly=bot-(s-ref)*g/2;tctx.beginPath();tctx.moveTo(x-9,ly);tctx.lineTo(x+9,ly);tctx.stroke()}
+    for(let s=dia(e.m);s>ref+8;s--)if((s-ref)%2===0){const ly=bot-(s-ref)*g/2;tctx.beginPath();tctx.moveTo(x-9,ly);tctx.lineTo(x+9,ly);tctx.stroke()}
+    tctx.save();tctx.translate(x,y);tctx.rotate(-.35);tctx.beginPath();tctx.ellipse(0,0,5.6,4,0,0,7);
+    if(e.d>=2){tctx.strokeStyle=col;tctx.lineWidth=1.6;tctx.stroke()}else{tctx.fillStyle=col;tctx.fill()}tctx.restore();
+    if(e.d<4){const up=dia(e.m)<ref+4;tctx.strokeStyle=col;tctx.lineWidth=1.2;tctx.beginPath();tctx.moveTo(up?x+5:x-5,y);tctx.lineTo(up?x+5:x-5,up?y-28:y+28);tctx.stroke()}
+    if(SHARP[e.m%12]){tctx.fillStyle=col;tctx.font='14px serif';tctx.textAlign='center';tctx.fillText('♯',x-13,y+5)}
+    if(on){tctx.fillStyle=col;tctx.font='600 11px system-ui';tctx.textAlign='center';tctx.fillText(e.f+(['','¹','²','³'][e.s]),x,h-8)}});
+  tctx.fillStyle='rgba(241,231,216,.9)';tctx.fillRect(ph-1,4,2,h-8);
+}
+// ---------- wiring ----------
+function size(){DPR=Math.min(2,devicePixelRatio||1);for(const c of [$('cv'),$('tab')]){c.width=c.clientWidth*DPR;c.height=c.clientHeight*DPR}W=$('cv').clientWidth;H=$('cv').clientHeight}
+addEventListener('resize',size);
+$('play').onclick=()=>{if(!ac)ac=new (self.AudioContext||self.webkitAudioContext)();ac.resume();playing=!playing;$('play').textContent=playing?'Pause':'Play';if(playing&&beat<0){beat=-0.5;idx=-1}};
+$('song').onchange=()=>{playing=false;$('play').textContent='Play';load(Number($('song').value))};
+const tv=()=>$('tempoV').textContent=Math.round(BPM*tempo())+' bpm';$('tempo').oninput=tv;tv();
+addEventListener('keydown',e=>{if(e.code==='Space'&&e.target.tagName!=='SELECT'){e.preventDefault();$('play').click()}});
+fetch('../core/test/fixtures/lib.json').then(r=>r.json()).then(l=>{LIB=Array.isArray(l)?l:Object.values(l);
+  LIB.forEach((s,i)=>{const o=document.createElement('option');o.value=i;o.textContent=s.title;$('song').append(o)});
+  const fe=LIB.findIndex(s=>/Elise/.test(s.title));$('song').value=fe<0?0:fe;size();load(Number($('song').value));requestAnimationFrame(frame)});
+</script></body></html>

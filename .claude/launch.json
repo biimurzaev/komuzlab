@@ -1,0 +1,1 @@
+{"version":"0.0.1","configurations":[{"name":"komuzlab","runtimeExecutable":"node","runtimeArgs":["omr/tools/serve.js"],"env":{"BOOK":"C:\Users\biimu\Downloads\-_compress.pdf"},"port":5173},{"name":"komuzlab-site","runtimeExecutable":"node","runtimeArgs":["omr/tools/serve.js"],"env":{"ROOT":"site","PORT":"5174","BOOK":""},"port":5174}]}

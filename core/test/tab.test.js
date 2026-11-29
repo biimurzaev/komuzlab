@@ -1,0 +1,11 @@
+const test=require('node:test'),assert=require('node:assert');const K=require('../melody');
+test('chord token parses with one duration',()=>{const {toks,errs}=K.parseTab('[1] 1¹+0², 3²');assert.deepEqual(errs,[]);const n=toks.filter(K.isNote);
+  assert.equal(n.length,2);assert.equal(n[0].d,0.5);assert.equal(n[0].extra.length,1);assert.deepEqual(n[0].extra[0],{f:0,s:2});assert.equal(n[1].extra,undefined)});
+test('chord token text round-trips',()=>{const {toks}=K.parseTab('[1] 1¹+0², 3²');assert.equal(toks.map(K.tokText).join(' '),'[1] 1¹+0², 3²')});
+test('positions 4 and 5',()=>{assert.equal(K.parseTab('[4] 1¹').toks[0].pos,7);assert.equal(K.parseTab('[5] 1¹').toks[0].pos,9);assert.equal(K.posTag(7),'4');assert.equal(K.posTag(9),'5')});
+test('older finger/string form 1/2 still parses',()=>{const {toks,errs}=K.parseTab('[1] 1/2, 0/3');assert.deepEqual(errs,[]);const n=toks.filter(K.isNote);assert.equal(n.length,2);assert.deepEqual([n[0].f,n[0].s,n[0].d],[1,2,0.5]);assert.deepEqual([n[1].f,n[1].s],[0,3])});
+test('triplet eighths round-trip',()=>{const s='[1] 1¹,t 2¹,t 3¹,t';const {toks,errs}=K.parseTab(s);assert.deepEqual(errs,[]);
+  const n=toks.filter(K.isNote);assert.ok(Math.abs(n[0].d-1/3)<1e-9);assert.equal(toks.map(K.tokText).join(' '),s)});
+test('triplet quarter and sixteenth',()=>{assert.equal(K.durSuf(2/3),'t');assert.equal(K.durSuf(1/6),',,t');assert.ok(Math.abs(K.sufDur('t')-2/3)<1e-9)});
+test('plain durations unchanged',()=>{for(const d of [0.25,0.375,0.5,0.75,1,1.5,2,3,4])assert.equal(K.sufDur(K.durSuf(d)),d)});
+test('neck dots',()=>{assert.deepEqual(K.NECK_DOTS,[2,4,5,7,9,13]);for(const o of [2,4,5,7,9,13])assert.equal(K.onDot(o),true);for(const o of [0,3,12])assert.equal(K.onDot(o),false)});

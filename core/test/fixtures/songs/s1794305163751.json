@@ -1,0 +1,1196 @@
+{
+  "by": "From a scanned page",
+  "chordMode": "melody",
+  "chords": "",
+  "desc": "Read in KomuzLab from the komuz songbook scan (book page 11): 144 notes, every note as written (no octave folding), 20 double stops kept. Check it by ear. Tuned Si♭ · Si♭ · Mi♭ (B♭2 · B♭3 · E♭3).",
+  "mel": [
+    {
+      "b": 1,
+      "p": [
+        63
+      ],
+      "sec": "Part A",
+      "sl": false
+    },
+    {
+      "b": 1,
+      "p": [
+        70
+      ],
+      "sec": null,
+      "sl": false
+    },
+    {
+      "b": 1,
+      "p": [
+        63
+      ],
+      "sec": null,
+      "sl": false
+    },
+    {
+      "b": 1,
+      "p": [
+        70
+      ],
+      "sec": null,
+      "sl": false
+    },
+    {
+      "b": 1,
+      "p": [
+        63
+      ],
+      "sec": null,
+      "sl": false
+    },
+    {
+      "b": 1,
+      "p": [
+        65
+      ],
+      "sec": null,
+      "sl": false
+    },
+    {
+      "b": 1,
+      "p": [
+        67
+      ],
+      "sec": null,
+      "sl": false
+    },
+    {
+      "b": 1,
+      "p": [
+        70
+      ],
+      "sec": null,
+      "sl": false
+    },
+    {
+      "b": 1,
+      "p": [
+        68
+      ],
+      "sec": null,
+      "sl": false
+    },
+    {
+      "b": 1,
+      "p": [
+        72
+      ],
+      "sec": null,
+      "sl": false
+    },
+    {
+      "b": 1,
+      "p": [
+        70
+      ],
+      "sec": null,
+      "sl": false
+    },
+    {
+      "b": 1,
+      "p": [
+        68
+      ],
+      "sec": null,
+      "sl": false
+    },
+    {
+      "b": 1,
+      "p": [
+        65
+      ],
+      "sec": null,
+      "sl": false
+    },
+    {
+      "b": 2,
+      "p": [
+        67
+      ],
+      "sec": null,
+      "sl": false
+    },
+    {
+      "b": 1,
+      "p": [
+        58
+      ],
+      "sec": null,
+      "sl": false
+    },
+    {
+      "b": 1.5,
+      "p": [
+        58
+      ],
+      "sec": null,
+      "sl": false
+    },
+    {
+      "b": 2,
+      "p": [
+        67
+      ],
+      "sec": null,
+      "sl": false
+    },
+    {
+      "b": 1,
+      "p": [
+        63
+      ],
+      "sec": null,
+      "sl": false
+    },
+    {
+      "b": 1,
+      "p": [
+        65
+      ],
+      "sec": null,
+      "sl": false
+    },
+    {
+      "b": 1,
+      "p": [
+        68
+      ],
+      "sec": "Part B",
+      "sl": false
+    },
+    {
+      "b": 0.5,
+      "p": [
+        67
+      ],
+      "sec": null,
+      "sl": false
+    },
+    {
+      "b": 0.5,
+      "p": [
+        65
+      ],
+      "sec": null,
+      "sl": false
+    },
+    {
+      "b": 1,
+      "p": [
+        63
+      ],
+      "sec": null,
+      "sl": false
+    },
+    {
+      "b": 1,
+      "p": [
+        67
+      ],
+      "sec": null,
+      "sl": false
+    },
+    {
+      "b": 1,
+      "p": [
+        65
+      ],
+      "sec": null,
+      "sl": false
+    },
+    {
+      "b": 2,
+      "p": [
+        67
+      ],
+      "sec": null,
+      "sl": false
+    },
+    {
+      "b": 1,
+      "p": [
+        58
+      ],
+      "sec": null,
+      "sl": false
+    },
+    {
+      "b": 2,
+      "p": [
+        58
+      ],
+      "sec": null,
+      "sl": false
+    },
+    {
+      "b": 1,
+      "p": [
+        63
+      ],
+      "sec": null,
+      "sl": false
+    },
+    {
+      "b": 1,
+      "p": [
+        65
+      ],
+      "sec": null,
+      "sl": false
+    },
+    {
+      "b": 1,
+      "p": [
+        68
+      ],
+      "sec": null,
+      "sl": false
+    },
+    {
+      "b": 1,
+      "p": [
+        67
+      ],
+      "sec": null,
+      "sl": false
+    },
+    {
+      "b": 1,
+      "p": [
+        65
+      ],
+      "sec": null,
+      "sl": false
+    },
+    {
+      "b": 1,
+      "p": [
+        63
+      ],
+      "sec": null,
+      "sl": false
+    },
+    {
+      "b": 1,
+      "p": [
+        67
+      ],
+      "sec": null,
+      "sl": false
+    },
+    {
+      "b": 1,
+      "p": [
+        65
+      ],
+      "sec": null,
+      "sl": false
+    },
+    {
+      "b": 1,
+      "p": [
+        63
+      ],
+      "sec": null,
+      "sl": false
+    },
+    {
+      "b": 2,
+      "p": [
+        63
+      ],
+      "sec": null,
+      "sl": false
+    },
+    {
+      "b": 2,
+      "p": [
+        63
+      ],
+      "sec": null,
+      "sl": false
+    },
+    {
+      "b": 1,
+      "p": [
+        63
+      ],
+      "sec": null,
+      "sl": false
+    },
+    {
+      "b": 2,
+      "p": [
+        72,
+        65
+      ],
+      "sec": null,
+      "sl": false
+    },
+    {
+      "b": 2,
+      "p": [
+        72,
+        65
+      ],
+      "sec": null,
+      "sl": false
+    },
+    {
+      "b": 2,
+      "p": [
+        72,
+        65
+      ],
+      "sec": null,
+      "sl": false
+    },
+    {
+      "b": 1,
+      "p": [
+        71,
+        65
+      ],
+      "sec": "Part C",
+      "sl": false
+    },
+    {
+      "b": 1,
+      "p": [
+        75,
+        68
+      ],
+      "sec": null,
+      "sl": false
+    },
+    {
+      "b": 1,
+      "p": [
+        72,
+        65
+      ],
+      "sec": null,
+      "sl": false
+    },
+    {
+      "b": 1,
+      "p": [
+        70,
+        63
+      ],
+      "sec": null,
+      "sl": false
+    },
+    {
+      "b": 1.5,
+      "p": [
+        74,
+        67
+      ],
+      "sec": null,
+      "sl": false
+    },
+    {
+      "b": 1,
+      "p": [
+        70,
+        63
+      ],
+      "sec": null,
+      "sl": false
+    },
+    {
+      "b": 0.25,
+      "p": [
+        75,
+        72,
+        67
+      ],
+      "sec": null,
+      "sl": false
+    },
+    {
+      "b": 2,
+      "p": [
+        72,
+        65
+      ],
+      "sec": null,
+      "sl": false
+    },
+    {
+      "b": 1,
+      "p": [
+        72,
+        65
+      ],
+      "sec": null,
+      "sl": false
+    },
+    {
+      "b": 1,
+      "p": [
+        74,
+        67
+      ],
+      "sec": null,
+      "sl": false
+    },
+    {
+      "b": 1,
+      "p": [
+        72,
+        65
+      ],
+      "sec": null,
+      "sl": false
+    },
+    {
+      "b": 0.5,
+      "p": [
+        72,
+        65
+      ],
+      "sec": null,
+      "sl": false
+    },
+    {
+      "b": 0.5,
+      "p": [
+        70,
+        63
+      ],
+      "sec": null,
+      "sl": false
+    },
+    {
+      "b": 2,
+      "p": [
+        72,
+        65
+      ],
+      "sec": null,
+      "sl": false
+    },
+    {
+      "b": 1,
+      "p": [
+        63
+      ],
+      "sec": "Part D",
+      "sl": false
+    },
+    {
+      "b": 1,
+      "p": [
+        65
+      ],
+      "sec": null,
+      "sl": false
+    },
+    {
+      "b": 1.5,
+      "p": [
+        67
+      ],
+      "sec": null,
+      "sl": false
+    },
+    {
+      "b": 1,
+      "p": [
+        70
+      ],
+      "sec": null,
+      "sl": false
+    },
+    {
+      "b": 1,
+      "p": [
+        68
+      ],
+      "sec": null,
+      "sl": false
+    },
+    {
+      "b": 1,
+      "p": [
+        72
+      ],
+      "sec": null,
+      "sl": false
+    },
+    {
+      "b": 1,
+      "p": [
+        70
+      ],
+      "sec": null,
+      "sl": false
+    },
+    {
+      "b": 1,
+      "p": [
+        58
+      ],
+      "sec": null,
+      "sl": false
+    },
+    {
+      "b": 1.5,
+      "p": [
+        68
+      ],
+      "sec": null,
+      "sl": false
+    },
+    {
+      "b": 0.5,
+      "p": [
+        67
+      ],
+      "sec": null,
+      "sl": false
+    },
+    {
+      "b": 1,
+      "p": [
+        68
+      ],
+      "sec": null,
+      "sl": false
+    },
+    {
+      "b": 1,
+      "p": [
+        65,
+        58
+      ],
+      "sec": null,
+      "sl": false
+    },
+    {
+      "b": 1,
+      "p": [
+        67
+      ],
+      "sec": null,
+      "sl": false
+    },
+    {
+      "b": 1,
+      "p": [
+        63,
+        58
+      ],
+      "sec": null,
+      "sl": false
+    },
+    {
+      "b": 1,
+      "p": [
+        65
+      ],
+      "sec": null,
+      "sl": false
+    },
+    {
+      "b": 1,
+      "p": [
+        58
+      ],
+      "sec": null,
+      "sl": false
+    },
+    {
+      "b": 0.5,
+      "p": [
+        68
+      ],
+      "sec": null,
+      "sl": false
+    },
+    {
+      "b": 0.5,
+      "p": [
+        67
+      ],
+      "sec": null,
+      "sl": false
+    },
+    {
+      "b": 0.5,
+      "p": [
+        68,
+        58
+      ],
+      "sec": null,
+      "sl": false
+    },
+    {
+      "b": 0.5,
+      "p": [
+        68
+      ],
+      "sec": null,
+      "sl": false
+    },
+    {
+      "b": 1,
+      "p": [
+        68
+      ],
+      "sec": null,
+      "sl": false
+    },
+    {
+      "b": 1,
+      "p": [
+        65
+      ],
+      "sec": null,
+      "sl": false
+    },
+    {
+      "b": 1,
+      "p": [
+        67
+      ],
+      "sec": null,
+      "sl": false
+    },
+    {
+      "b": 1,
+      "p": [
+        63
+      ],
+      "sec": null,
+      "sl": false
+    },
+    {
+      "b": 2,
+      "p": [
+        65
+      ],
+      "sec": null,
+      "sl": false
+    },
+    {
+      "b": 1,
+      "p": [
+        63
+      ],
+      "sec": "Part E",
+      "sl": false
+    },
+    {
+      "b": 1,
+      "p": [
+        67
+      ],
+      "sec": null,
+      "sl": false
+    },
+    {
+      "b": 1,
+      "p": [
+        63
+      ],
+      "sec": null,
+      "sl": false
+    },
+    {
+      "b": 1,
+      "p": [
+        68
+      ],
+      "sec": null,
+      "sl": false
+    },
+    {
+      "b": 1,
+      "p": [
+        63
+      ],
+      "sec": null,
+      "sl": false
+    },
+    {
+      "b": 1,
+      "p": [
+        68
+      ],
+      "sec": null,
+      "sl": false
+    },
+    {
+      "b": 1,
+      "p": [
+        65
+      ],
+      "sec": null,
+      "sl": false
+    },
+    {
+      "b": 1,
+      "p": [
+        58
+      ],
+      "sec": null,
+      "sl": false
+    },
+    {
+      "b": 1,
+      "p": [
+        63
+      ],
+      "sec": null,
+      "sl": false
+    },
+    {
+      "b": 1,
+      "p": [
+        67
+      ],
+      "sec": null,
+      "sl": false
+    },
+    {
+      "b": 1,
+      "p": [
+        70
+      ],
+      "sec": null,
+      "sl": false
+    },
+    {
+      "b": 1,
+      "p": [
+        67
+      ],
+      "sec": null,
+      "sl": false
+    },
+    {
+      "b": 1,
+      "p": [
+        70
+      ],
+      "sec": null,
+      "sl": false
+    },
+    {
+      "b": 1,
+      "p": [
+        68
+      ],
+      "sec": null,
+      "sl": false
+    },
+    {
+      "b": 1,
+      "p": [
+        65
+      ],
+      "sec": null,
+      "sl": false
+    },
+    {
+      "b": 1,
+      "p": [
+        58
+      ],
+      "sec": null,
+      "sl": false
+    },
+    {
+      "b": 1,
+      "p": [
+        65
+      ],
+      "sec": null,
+      "sl": false
+    },
+    {
+      "b": 1,
+      "p": [
+        58
+      ],
+      "sec": null,
+      "sl": false
+    },
+    {
+      "b": 1,
+      "p": [
+        63
+      ],
+      "sec": null,
+      "sl": false
+    },
+    {
+      "b": 1,
+      "p": [
+        58
+      ],
+      "sec": null,
+      "sl": false
+    },
+    {
+      "b": 1,
+      "p": [
+        63
+      ],
+      "sec": null,
+      "sl": false
+    },
+    {
+      "b": 1,
+      "p": [
+        58
+      ],
+      "sec": null,
+      "sl": false
+    },
+    {
+      "b": 1,
+      "p": [
+        63
+      ],
+      "sec": null,
+      "sl": false
+    },
+    {
+      "b": 1,
+      "p": [
+        58
+      ],
+      "sec": null,
+      "sl": false
+    },
+    {
+      "b": 1,
+      "p": [
+        63
+      ],
+      "sec": null,
+      "sl": false
+    },
+    {
+      "b": 1,
+      "p": [
+        58
+      ],
+      "sec": null,
+      "sl": false
+    },
+    {
+      "b": 1,
+      "p": [
+        63
+      ],
+      "sec": null,
+      "sl": false
+    },
+    {
+      "b": 1,
+      "p": [
+        58
+      ],
+      "sec": null,
+      "sl": false
+    },
+    {
+      "b": 1,
+      "p": [
+        63
+      ],
+      "sec": null,
+      "sl": false
+    },
+    {
+      "b": 1,
+      "p": [
+        58
+      ],
+      "sec": null,
+      "sl": false
+    },
+    {
+      "b": 2,
+      "p": [
+        63
+      ],
+      "sec": null,
+      "sl": false
+    },
+    {
+      "b": 2,
+      "p": [
+        63
+      ],
+      "sec": null,
+      "sl": false
+    },
+    {
+      "b": 1,
+      "p": [
+        63
+      ],
+      "sec": null,
+      "sl": false
+    },
+    {
+      "b": 0.25,
+      "p": [
+        63
+      ],
+      "sec": null,
+      "sl": false
+    },
+    {
+      "b": 2,
+      "p": [
+        63
+      ],
+      "sec": null,
+      "sl": false
+    },
+    {
+      "b": 1,
+      "p": [
+        61
+      ],
+      "sec": null,
+      "sl": false
+    },
+    {
+      "b": 0.5,
+      "p": [
+        60
+      ],
+      "sec": null,
+      "sl": false
+    },
+    {
+      "b": 0.5,
+      "p": [
+        60
+      ],
+      "sec": null,
+      "sl": false
+    },
+    {
+      "b": 2,
+      "p": [
+        58
+      ],
+      "sec": null,
+      "sl": false
+    },
+    {
+      "b": 1,
+      "p": [
+        63
+      ],
+      "sec": null,
+      "sl": false
+    },
+    {
+      "b": 1,
+      "p": [
+        65
+      ],
+      "sec": null,
+      "sl": false
+    },
+    {
+      "b": 1,
+      "p": [
+        67
+      ],
+      "sec": null,
+      "sl": false
+    },
+    {
+      "b": 1,
+      "p": [
+        70
+      ],
+      "sec": null,
+      "sl": false
+    },
+    {
+      "b": 1,
+      "p": [
+        68
+      ],
+      "sec": null,
+      "sl": false
+    },
+    {
+      "b": 0.5,
+      "p": [
+        72
+      ],
+      "sec": null,
+      "sl": false
+    },
+    {
+      "b": 1,
+      "p": [
+        68
+      ],
+      "sec": null,
+      "sl": false
+    },
+    {
+      "b": 0.5,
+      "p": [
+        72
+      ],
+      "sec": null,
+      "sl": false
+    },
+    {
+      "b": 1,
+      "p": [
+        68
+      ],
+      "sec": null,
+      "sl": false
+    },
+    {
+      "b": 0.5,
+      "p": [
+        72
+      ],
+      "sec": null,
+      "sl": false
+    },
+    {
+      "b": 0.5,
+      "p": [
+        75
+      ],
+      "sec": null,
+      "sl": false
+    },
+    {
+      "b": 0.5,
+      "p": [
+        74
+      ],
+      "sec": null,
+      "sl": false
+    },
+    {
+      "b": 0.5,
+      "p": [
+        72
+      ],
+      "sec": null,
+      "sl": false
+    },
+    {
+      "b": 0.5,
+      "p": [
+        70
+      ],
+      "sec": null,
+      "sl": false
+    },
+    {
+      "b": 1,
+      "p": [
+        70
+      ],
+      "sec": null,
+      "sl": false
+    },
+    {
+      "b": 2,
+      "p": [
+        65
+      ],
+      "sec": null,
+      "sl": false
+    },
+    {
+      "b": 1,
+      "p": [
+        67
+      ],
+      "sec": null,
+      "sl": false
+    },
+    {
+      "b": 1,
+      "p": [
+        58
+      ],
+      "sec": null,
+      "sl": false
+    },
+    {
+      "b": 1,
+      "p": [
+        63
+      ],
+      "sec": null,
+      "sl": false
+    },
+    {
+      "b": 1,
+      "p": [
+        67
+      ],
+      "sec": null,
+      "sl": false
+    },
+    {
+      "b": 1,
+      "p": [
+        67
+      ],
+      "sec": null,
+      "sl": false
+    },
+    {
+      "b": 1,
+      "p": [
+        67
+      ],
+      "sec": null,
+      "sl": false
+    },
+    {
+      "b": 1,
+      "p": [
+        68
+      ],
+      "sec": null,
+      "sl": false
+    }
+  ],
+  "oct": null,
+  "tab": "{Part A} 0¹ 0² 0¹ 0² 0¹ [1] 1¹ 3¹ 0² 4¹ 1² 0² 4¹ 1¹ 3¹- 0³ 0³. 3¹- 0¹ 1¹ {Part B} 4¹ 3¹, 1¹, 0¹ 3¹ 1¹ 3¹- 0³ 0³- 0¹ 1¹ 4¹ 3¹ 1¹ 0¹ 3¹ [0.5] 2¹ 0¹ 0¹- 0¹- 0¹ 2²- 2²- 2²- {Part C} 1² [1] 4² 1² 0² 3². 0² 4²,, 1²- 1² 3² 1² 1², 0², 1²- {Part D} 0¹ 1¹ 3¹. 0² 4¹ 1² 0² 0³ 4¹. 3¹, 4¹ 1¹ 3¹ 0¹ 1¹ 0³ 4¹, 3¹, 4¹, 4¹, 4¹ 1¹ 3¹ 0¹ 1¹- {Part E} 0¹ 3¹ 0¹ 4¹ 0¹ 4¹ 1¹ 0³ 0¹ 3¹ 0² 3¹ 0² 4¹ 1¹ 0³ 1¹ 0³ 0¹ 0³ 0¹ 0³ 0¹ 0³ 0¹ 0³ 0¹ 0³ 0¹ 0³ 0¹- 0¹- 0¹ 0¹,, 0¹- 2³ 1³, 1³, 0³- 0¹ 1¹ 3¹ 0² 4¹ 1², 4¹ 1², 4¹ 1², 4², 3², 1², 0², 0² 1¹- 3¹ 0³ 0¹ 3¹ 3¹ 3¹ 4¹",
+  "tabTuning": {
+    "1": 51,
+    "2": 58,
+    "3": 46
+  },
+  "tempo": null,
+  "title": "Ооган камбаркан",
+  "tuning": {
+    "1": 51,
+    "2": 58,
+    "3": 46
+  },
+  "updated": 1794462882480
+}

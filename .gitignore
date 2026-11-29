@@ -1,0 +1,15 @@
+node_modules/
+.superpowers/
+*.jpg
+*.png
+!core/**
+
+# launch screen reference renders (large); launch/launch.html is the tracked source
+launch/*.png
+
+# PWA icons are part of the site; site/ is the built GitHub Pages folder (node tools/build-site.js)
+!icons/*.png
+site/
+
+# your Supabase URL and anon key (copy site-config.example.json): kept out of git, copied into site/ by the build
+site-config.json
