@@ -250,26 +250,12 @@ const wrPlayToggle=()=>{if(wr.playing)wrPlayStop();else wrPlay()};
 /* the centre of the bottom bar on Tab and Write: play / pause what the page shows. Pause keeps the place: Write puts
    the cursor on the note that was sounding, Tab (the whole song) goes on from the note it stopped at */
 var tbResume=null;
-function tbMode(r){const bar=$('tabBar'),b=$('tbPlay');if(!bar||!b)return;
-  const items=[...bar.querySelectorAll(':scope>a,:scope>button')],before=new Map(items.map(el=>[el,el.getBoundingClientRect()]));
-  const m=r==='play'||r==='write'?r:'';if(m)bar.dataset.mode=m;else delete bar.dataset.mode;
-  b.hidden=!m;$('tbPlayL').textContent=r==='write'?'Create':'Tab';if(r!=='play')tbResume=null;tbSync();
-  tbGlow(true);
-  if(RM.matches||!bar.offsetParent&&getComputedStyle(bar).position!=='fixed')return;
-  for(const el of items){const o=before.get(el),n=el.getBoundingClientRect();if(!o.width||!n.width)continue;const dx=o.left-n.left;
-    if(Math.abs(dx)>1&&el.animate)el.animate([{transform:'translateX('+dx+'px)'},{transform:'none'}],{duration:420,easing:'cubic-bezier(.3,1.25,.5,1)'})}}
-/* the glow under the open page (wider at the centre, so it shows either side of the button); none on other pages */
-function tbGlow(pluck){const bar=$('tabBar'),g=$('tbGlow');if(!bar||!g)return;
-  const act=bar.dataset.mode?$('tbPlay'):bar.querySelector(':scope>a[aria-current="page"]');
-  const r=act&&act.getBoundingClientRect();if(!r||!r.width){g.classList.remove('on');return}
-  const B=bar.getBoundingClientRect(),w=bar.dataset.mode||act.classList.contains('tb-main')?84:36;
-  g.style.width=w+'px';g.style.setProperty('--gx',(r.left+r.width/2-B.left-w/2)+'px');g.classList.add('on');
-  if(pluck){g.classList.remove('pl');void g.offsetWidth;g.classList.add('pl')}}
-addEventListener('resize',()=>tbGlow(false));
-function tbSync(){const bar=$('tabBar'),b=$('tbPlay');if(!bar||!b||b.hidden)return;
+function tbMode(r){const b=$('tbPlay');if(!b)return;const m=r==='play'||r==='write'?r:'';b.dataset.mode=m;b.hidden=!m;
+  $('tbPlayL').textContent=r==='write'?'Create':'Learn';if(r!=='play')tbResume=null;tbSync()}
+function tbSync(){const b=$('tbPlay'),bar=b;if(!b||b.hidden)return;
   let on=false;try{on=bar.dataset.mode==='write'?!!wr.playing:!!player.on}catch(e){}
   b.querySelector('use').setAttribute('href',on?'#i-pause':'#i-play');b.setAttribute('aria-label',(on?'Pause ':'Play ')+(bar.dataset.mode==='write'?'the sheet':'the tab'))}
-$('tbPlay').onclick=()=>{const m=$('tabBar').dataset.mode;
+$('tbPlay').onclick=()=>{const m=$('tbPlay').dataset.mode;
   if(m==='write'){const p=wr.playing;
     if(p){wrPlayStop();if(p.cur){wr.cur={bar:p.cur.bar,ev:p.cur.ev};renderWrite()}}else wrPlay()}
   else if(m==='play'){

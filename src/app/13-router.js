@@ -6,7 +6,7 @@ function secOctOf(o){const out={};if(o&&typeof o==='object')for(const k of Objec
 /* the Play screen stays empty (Choose a song) until a song is open, a tab is typed, or "Type my own tab" is chosen */
 function playEmptySync(){const sc=document.querySelector('[data-screen="play"]');if(!sc)return;
   const empty=!$('tabInput').value.trim()&&!(songMel&&songMel.length)&&!songScore;
-  sc.classList.toggle('is-empty',empty);$('playEmpty').hidden=!empty;
+  sc.classList.toggle('is-empty',empty);$('playEmpty').hidden=!empty;const fp=$('tbPlay');if(fp&&fp.dataset.mode==='play')fp.hidden=empty;
   const L=lsGet('komuz-last'),c=$('playEmptyCont');c.hidden=!(L&&L.src);if(!c.hidden)c.textContent='Continue: '+(L.title||'Untitled song')}
 function showView(v){if(v==='tabs')playEmptySync();if(Transport.owner!=null&&Transport.owner!==v)Transport.stop();if(v!==view){const el=$('v-'+v);if(el){el.classList.remove('reveal');void el.offsetWidth;el.classList.add('reveal')}}view=v;['chords','tabs','write','analyze','tuner','songs'].forEach(k=>{$('v-'+k).hidden=k!==v});if(v!=='tuner'){stopTone();if(typeof stopMic==='function')stopMic()}if(v!=='tabs')stopPlay();if(v!=='write')wrPlayStop();wrPtrReset();if(v!=='analyze'&&typeof stopAn==='function'){stopAn();icoText($('anPlayClip'),'play','Hear this part')}refreshView()}
 /* old call sites keep working: setView('tabs') goes to #/play, 'analyze' to #/import, 'tuner' to #/tune */
@@ -72,7 +72,7 @@ function showScreen(r,mode,init){
     const put=(id,slot)=>{const el=$(id),to=scr&&scr.querySelector(`[data-slot="${slot}"]`);if(el&&to&&el.parentNode!==to)to.appendChild(el)};
     put('songCtx','ctx');put('neckPanel','neck');
     document.querySelectorAll('[data-slot]').forEach(s=>{s.hidden=!s.children.length});
-    document.querySelectorAll('#tabBar a[data-route]').forEach(a=>{if(a.dataset.route===r||(r==='chords'&&a.dataset.route==='tune'))a.setAttribute('aria-current','page');else a.removeAttribute('aria-current')});
+    document.querySelectorAll('#tabBar a[data-route]').forEach(a=>{const on=a.dataset.route===r||(r==='chords'&&a.dataset.route==='tune');if(on)a.setAttribute('aria-current','page');else a.removeAttribute('aria-current');a.querySelector('use').setAttribute('href','#i-'+a.dataset.ic+(on?'-fill':''))});
     tbMode(r);
     document.querySelectorAll('#navMenu a[data-route]').forEach(a=>{if(a.dataset.route===r)a.setAttribute('aria-current','page');else a.removeAttribute('aria-current')});
     navMenu(false,false);lockScroll();
@@ -81,7 +81,7 @@ function showScreen(r,mode,init){
     document.title=(SCREEN_TITLE[r]&&r!=='songs'?SCREEN_TITLE[r]+' · ':'')+'KomuzLab';
     scrollTo(0,0);
   }
-  showView(routeToView(r));ctxUpdate();
+  showView(routeToView(r));ctxUpdate();if(r==='home')hmStart();
   if(changed){menuClose();const tog=$('ctxSaveTog');tog.hidden=r==='write';if(r==='write'){$('ctxSave').hidden=true;tog.setAttribute('aria-expanded','false')}}
   if(mode)openPlayMode();else closePlayMode();
 }
