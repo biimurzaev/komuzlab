@@ -947,3 +947,4 @@ body.wr-full #navTog,body.wr-full .topbar{display:none!important}
 ::view-transition-old(root),::view-transition-new(root){animation:none;mix-blend-mode:normal}
 .tabbar{view-transition-name:tabbar}.fab-play{view-transition-name:fabplay}
 ::view-transition-group(tabbar),::view-transition-group(fabplay){animation:none}
+body:not(.wr-full) .fab-play[data-mode="write"]{display:none!important}

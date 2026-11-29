@@ -108,7 +108,12 @@ function wrFull(on){const sc=document.querySelector('[data-screen="write"]');if(
   sc.classList.toggle('wr-on',on);document.body.classList.toggle('wr-full',on);
   if(on){$('wrBarTtl').textContent=$('wrTitle').value.trim()||'Untitled song';scrollTo(0,0);openWrite()}else crRender()}
 function crRender(){const el=$('crSongs');if(!el)return;const list=myAll().filter(s=>s&&s.score&&s.score.bars).sort((a,b)=>(b.updated||0)-(a.updated||0));
-  el.innerHTML='';$('crEmpty').hidden=!!list.length;
+  el.innerHTML='';const pend=lsGet('komuz-write-pending')||[];$('crEmpty').hidden=!!(list.length||pend.length);
+  // sheets left unsaved: first, marked Unsaved; tapping one opens it (and takes it off the unsaved list)
+  pend.forEach((d,i)=>{if(!d||!d.score||!d.score.bars)return;const bt=document.createElement('button');bt.type='button';bt.className='cov';const t=d.title||'Unsaved sheet';
+    bt.innerHTML=`<span class="bk"><svg viewBox="0 0 120 170" aria-hidden="true">${coverArt({title:t,by:'Unsaved'},'cu'+i+'_')}</svg></span><span class="ct"></span><span class="cb"></span>`;
+    bt.querySelector('.ct').textContent=t;bt.querySelector('.cb').textContent='Unsaved · '+plural(d.score.bars.length,'bar');
+    bt.onclick=()=>{const p=lsGet('komuz-write-pending')||[];p.splice(i,1);lsSet('komuz-write-pending',p);wrLoad(d.score,{songId:d.songId,dirty:true,title:d.title})};el.appendChild(bt)});
   list.forEach((sg,i)=>{const it=myItem(sg),bt=document.createElement('button');bt.type='button';bt.className='cov';
     bt.innerHTML=`<span class="bk"><svg viewBox="0 0 120 170" aria-hidden="true">${coverArt(it,'cr'+i+'_')}</svg></span><span class="ct"></span><span class="cb"></span>`;
     bt.querySelector('.ct').textContent=sg.title||'Untitled';bt.querySelector('.cb').textContent=plural(sg.score.bars.length,'bar');

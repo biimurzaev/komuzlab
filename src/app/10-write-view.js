@@ -439,7 +439,7 @@ function openWrite(){
     const has=d&&d.score&&d.score.bars&&d.score.bars.some(b=>b.ev&&b.ev.length);
     // an unsaved sheet from last time is kept aside (komuz-write-pending, newest first) so the new sheet cannot overwrite it
     if(has&&d.dirty){const pend=(lsGet('komuz-write-pending')||[]).filter(x=>JSON.stringify(x.score)!==JSON.stringify(d.score));pend.unshift(d);lsSet('komuz-write-pending',pend.slice(0,5));lsSet('komuz-write-draft',null)}
-    setTimeout(wrPendingAsk,0);
+    if(view==='write')setTimeout(()=>{if(typeof crRender==='function')crRender()},0); // shown as Unsaved books in Your songs, no popup
   }
   wrInfo();
   if(window.Vex&&Vex.Flow){renderWrite();return}
