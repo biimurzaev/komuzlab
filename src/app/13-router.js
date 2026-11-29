@@ -95,8 +95,29 @@ function onRoute(init){
   else if(p.screen==='launch'){routeSeen=h;if(init||history.state==null)try{history.replaceState({kl},'',h||location.pathname+location.search)}catch(e){}}
   else if(p.legacy)replaceRoute('#/play-mode',kl);
   else{routeSeen=h;if(init||history.state==null)try{history.replaceState({kl},'',h)}catch(e){}}
-  showScreen(p.screen,!!p.mode,init);
+  const from=curScreen,to=p.screen,mode=!!p.mode;
+  if(init||!tabAnimOk(from,to,mode)){showScreen(to,mode,init);return}
+  tabAnim(from,to,()=>showScreen(to,mode,init));
 }
+/* changing tab: Home opens as a dark circle growing from where you pressed; other tabs slide in from the side of
+   their tab and fade. View transitions where the browser has them; never on weak phones or with reduced motion */
+let tapAt=null;
+addEventListener('pointerdown',e=>{tapAt={x:e.clientX,y:e.clientY,t:performance.now()}},{capture:true,passive:true});
+const TAB_ORDER=['songs','play','home','write','tune'];
+function tabAnimOk(from,to,mode){return !!document.startViewTransition&&!LITE&&!RM.matches&&!mode&&from&&from!==to&&from!=='launch'&&to!=='launch'&&!pOpen}
+function tabAnim(from,to,swap){
+  const tap=tapAt&&performance.now()-tapAt.t<1200?tapAt:null,W=innerWidth,H=innerHeight;
+  const x=tap?tap.x:W/2,y=tap?tap.y:H-40,far=Math.hypot(Math.max(x,W-x),Math.max(y,H-y));
+  const a=TAB_ORDER.indexOf(from==='chords'?'tune':from),b=TAB_ORDER.indexOf(to==='chords'?'tune':to),dir=a<0||b<0?0:Math.sign(b-a);
+  let vt;try{vt=document.startViewTransition(swap)}catch(e){swap();return}
+  vt.ready.then(()=>{const de=document.documentElement,E='cubic-bezier(.22,1,.36,1)';
+    if(to==='home'){
+      de.animate({clipPath:[`circle(0px at ${x}px ${y}px)`,`circle(${far}px at ${x}px ${y}px)`],filter:['brightness(1.6)','brightness(1)']},{duration:650,easing:E,pseudoElement:'::view-transition-new(root)'});
+      de.animate({opacity:[1,.6]},{duration:650,easing:'linear',pseudoElement:'::view-transition-old(root)'});
+    }else{
+      de.animate({transform:[`translateX(${dir*28}px)`,'none'],opacity:[0,1]},{duration:380,easing:E,pseudoElement:'::view-transition-new(root)'});
+      de.animate({transform:['none',`translateX(${-dir*20}px)`],opacity:[1,0]},{duration:220,easing:'ease-in',pseudoElement:'::view-transition-old(root)'});
+    }}).catch(()=>{})}
 function leavePlayMode(){if(history.state&&history.state.kl===1&&location.hash==='#/play-mode')history.back();else{replaceRoute('#/play',history.state?history.state.kl:0);showScreen('play',false)}}
 /* the song bar on Play, Write and Chords */
 function ctxUpdate(){const t=$('ctxTitle');if(!t)return;const ti=$('songTitle').value.trim();t.textContent=ti||'Untitled song';$('ctxTune').textContent=tuningName(tuning);

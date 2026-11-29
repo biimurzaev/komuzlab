@@ -942,3 +942,8 @@ body.wr-full .fab-play{bottom:calc(16px + env(safe-area-inset-bottom,0px))}
 .wr-on #v-write{display:flex!important;flex-direction:column;width:100%;max-width:100vw}
 .wr-on #v-write>*{min-width:0;max-width:100%}
 body.wr-full #navTog,body.wr-full .topbar{display:none!important}
+
+/* tab changes (view transitions): the page animates, the bottom bar and the play button stay put */
+::view-transition-old(root),::view-transition-new(root){animation:none;mix-blend-mode:normal}
+.tabbar{view-transition-name:tabbar}.fab-play{view-transition-name:fabplay}
+::view-transition-group(tabbar),::view-transition-group(fabplay){animation:none}
