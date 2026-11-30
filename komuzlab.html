@@ -959,6 +959,9 @@ body.wr-full #navTog,body.wr-full .topbar{display:none!important}
 .tabbar{view-transition-name:tabbar}.fab-play{view-transition-name:fabplay}
 ::view-transition-group(tabbar),::view-transition-group(fabplay){animation:none}
 body:not(.wr-full) .fab-play[data-mode="write"]{display:none!important}
+
+/* the whole songbook, opened from All N: books wrap into a grid */
+.covs.covs-all{flex-wrap:wrap;overflow:visible;row-gap:16px}
 </style>
 </head><body>
 <!-- icons: Phosphor Icons, regular weight (MIT licence, phosphoricons.com) -->
@@ -1654,13 +1657,15 @@ body:not(.wr-full) .fab-play[data-mode="write"]{display:none!important}
   <h2 id="pubTtl">Share to the library</h2>
   <p>Anyone will be able to find <b id="pubSong"></b>, open it and save a copy, with your name next to it.</p>
   <label class="fld" for="pubArtist">Artist or composer (optional)<input type="text" id="pubArtist" maxlength="200" autocomplete="off"></label>
+  <label class="fld" for="pubRights">Whose song is it?<select id="pubRights" required><option value="">Choose one</option><option value="traditional">Traditional, or its composer died long ago</option><option value="own">I wrote it</option><option value="allowed">Its author let me share it</option><option value="other">Someone else's song</option></select></label>
+  <p class="msg" id="pubRightsMsg" role="status"></p>
   <p>Only the song data is shared: the notes, tab and tuning. Scans and photos are never uploaded.</p>
   <div class="pdlg-act"><button type="button" class="btn ghost small" id="pubNo">Cancel</button><button type="submit" class="btn small" id="pubYes">Share</button></div>
 </form></dialog>
 <dialog class="pdlg" id="repDlg" aria-labelledby="repTtl"><form class="pdlg-in" method="dialog" id="repForm">
   <h2 id="repTtl">Report a song</h2>
   <p>Tell the admin what is wrong with <b id="repSong"></b>.</p>
-  <label class="fld" for="repWhy">Reason<select id="repWhy"><option>Wrong notes</option><option>Not a komuz tune</option><option>Offensive</option><option>Spam</option><option>Other</option></select></label>
+  <label class="fld" for="repWhy">Reason<select id="repWhy"><option>Wrong notes</option><option>Copyright: I own this song</option><option>Not a komuz tune</option><option>Offensive</option><option>Spam</option><option>Other</option></select></label>
   <label class="fld" for="repText">Anything to add (optional)<textarea id="repText" maxlength="300" rows="3"></textarea></label>
   <p class="msg err" id="repMsg" role="alert"></p>
   <div class="pdlg-act"><button type="button" class="btn ghost small" id="repNo">Cancel</button><button type="submit" class="btn small" id="repSend">Send report</button></div>
@@ -4039,6 +4044,7 @@ function core(be, o) {
       case 'fav:del': return be.favDelete(e.id);
       case 'favupd:put': return be.favUpdate(e.id, p);
       case 'report:put': return be.report(p);
+      case 'play:put': return be.play(p);
       default: return Promise.resolve();
     }
   }
@@ -4052,7 +4058,7 @@ function core(be, o) {
       try { await send(e); } catch (err) {
         if (isNet(err)) break;
         // already there (the answer to an earlier send was lost): done
-        if (err && err.code === '23505' && (e.kind === 'fav' || e.kind === 'report')) { drop(e); res.sent++; continue; }
+        if (err && err.code === '23505' && (e.kind === 'fav' || e.kind === 'report' || e.kind === 'play')) { drop(e); res.sent++; continue; }
         drop(e); res.failed.push({ entry: e, error: err });
         if (refused.size > 50) refused.clear(); refused.set(e.seq, err);
         errSubs.forEach(f => { try { f(err, e); } catch (x) {} });
@@ -4240,6 +4246,8 @@ function core(be, o) {
       const r = String(reason == null ? '' : reason).trim().slice(0, 500) || 'Other';
       await write('report', songId, 'put', { song_id: songId, reason: r });
     },
+    /* someone opened a shared song: counted once per person per song per day; never throws */
+    async played(songId) { if (!user || !isUuid(songId)) return; try { await write('play', songId, 'put', { song_id: songId }); } catch (e) {} },
     /* is the signed-in account the admin (profiles.is_admin)? false for guests and when it cannot be asked */
     async isAdmin() {
       const u = user; if (!u) return false;
@@ -4438,6 +4446,7 @@ function supabaseBackend(o) {
     search: p => q(c => c.rpc('search_songs', p)),
     recommended: lim => q(c => c.rpc('recommended', { lim })),
     report: row => q(c => c.from('reports').insert(row)),
+    play: row => q(c => c.from('plays').insert(row)),
     review: (song, action) => q(c => c.rpc('review_song', { song, action })),
     pin: (id, on) => q(c => c.from('songs').update({ pinned: on }).eq('id', id).select('id,pinned')),
     deleteAccount: () => q(c => c.rpc('delete_my_account')),
@@ -4469,7 +4478,7 @@ function fake(o) {
   o = o || {};
   const st = mkStorage(o.storage);
   const DEF_USER = { id: '00000000-0000-4000-8000-000000000001', name: 'Test Player', firstName: 'Test', avatar: null, email: 'test@example.com' };
-  const fresh = () => ({ profiles: {}, songs: [], shelves: [], favourites: [], reports: [], session: null, clock: 0 });
+  const fresh = () => ({ profiles: {}, songs: [], shelves: [], favourites: [], reports: [], plays: [], session: null, clock: 0 });
   const db = (o.persist && st.get(FAKE_KEY)) || fresh();
   const save = () => { if (o.persist) st.set(FAKE_KEY, db); };
   let offline = !!o.offline, down = false; // down: online, but the server answers with an error
@@ -4591,6 +4600,13 @@ function fake(o) {
       return visible().filter(r => r.pinned || r.created_at < old)
         .sort((a, b) => (b.pinned - a.pinned) || (a.ease == null) - (b.ease == null) || (a.ease || 0) - (b.ease || 0) || b.updated_at.localeCompare(a.updated_at))
         .slice(0, lim).map(sharedRow);
+    },
+    async play(row) {
+      chk(); const uid = me(), s = db.songs.find(r => r.id === row.song_id), day = new Date(ts()).toISOString().slice(0, 10);
+      if (!s || s.visibility !== 'shared') throw appErr('42501', 'cannot count this song');
+      db.plays = db.plays || [];
+      if (db.plays.some(r => r.song_id === row.song_id && r.player === uid && r.day === day)) throw appErr('23505', 'already counted');
+      db.plays.push({ song_id: row.song_id, player: uid, day }); save();
     },
     async report(row) {
       chk(); const uid = me(), s = db.songs.find(r => r.id === row.song_id);
@@ -7997,6 +8013,8 @@ function sharedMenu(h,btn){const own=!!acctUid&&h.owner===acctUid;menuOpen(btn,m
 function builtinRow(x){
   return libRow({title:x.src.title,meta:[x.src.by,x.e.tuning?tuningName(x.e.tuning):null].filter(Boolean).join(' · '),
     level:KLib.levelOf(x.e.score),strip:x.e.tuning?stripOf(x.sg,x.e.tuning):null,song:x.sg,tun:x.e.tuning,open:()=>openBuiltin(x),menu:b=>libMenu(x,b)})}
+function sbRow(s){const it=sbItem(s),t=KLib.normTuning(s.tuning);
+  return libRow({title:s.title,meta:['Songbook p. '+s.bookPage,t?tuningName(t):null].filter(Boolean).join(' · '),strip:t?stripOf(s,t):null,song:s,tun:t,open:()=>openDetail(it),menu:b=>menuOpen(b,m=>{menuItem(m,'Open',()=>{menuClose();openItem(it)})})})}
 /* a built-in opens in the tuning its row names (the one it was ranked in) */
 function openBuiltin(x){if(x.e.tuning&&tuningKey(x.e.tuning)!==tuningKey(tuning)){tuning={...x.e.tuning};renderTuning()}openItem(libItem(x))}
 function listInto(el,rows){el.innerHTML='';el.setAttribute('role','list');rows.forEach(r=>el.appendChild(r))}
@@ -8027,8 +8045,20 @@ function renderShelves(){
     if(LB.ren&&LB.ren.id===s.id)shelfRenameField(sec,s)});
   bookRow(el,'Recent',mine.slice().sort((a,b)=>(b.updated||0)-(a.updated||0)).slice(0,COV_MAX).map(sg=>({it:myItem(sg)})));
   bookRow(el,'Easy to start',firstPicks().map(x=>({it:Object.assign(libItem(x),{_x:x})})));
+  if(SB){bookRow(el,'Komuz songbook',sbAll?sbRows():sbRows().slice(0,COV_MAX));const row=el.lastElementChild&&el.lastElementChild.querySelector('.covs');
+    if(row&&!sbAll&&SB.length>COV_MAX){const b=document.createElement('button');b.type='button';b.className='cov more';b.innerHTML='<span class="bk"><span>All '+SB.length+'</span></span><span class="ct">See the list</span>';
+      b.onclick=()=>{sbAll=true;shelfSig='';renderShelves()};row.appendChild(b)}
+    if(row&&sbAll)row.classList.add('covs-all')}
+  else sbLoad();
   $('shelfNew').hidden=list.length>=KLib.MAX_SHELVES}
 /* a row of books that is not one of your shelves (phones only, in CSS): opens the song page */
+/* the komuz songbook (songbook.json next to the page): traditional küüs read from the scanned book, not yet checked by ear */
+let SB=null,sbBusy=false,sbAll=false;
+function sbLoad(){if(SB||sbBusy)return;sbBusy=true;fetch('songbook.json').then(r=>r.ok?r.json():null).then(d=>{SB=(d&&d.songs||[]).map(s=>({...s,rights:{kind:'traditional',source:'Komuz songbook, page '+s.bookPage}}))})
+  .catch(()=>{SB=[]}).finally(()=>{sbBusy=false;shelfSig='';if(SB.length){renderShelves();if(LB.tab==='shared')renderShared()}})}
+function sbItem(s){return {...savedItem(s),kind:'shared',key:'sb:'+s.id,by:'Komuz songbook · page '+s.bookPage,
+  desc:'A traditional küü from the komuz songbook (page '+s.bookPage+'). KomuzLab read it from the scan and nobody has checked it by ear yet, so some notes may be off.'}}
+function sbRows(){return (SB||[]).map(s=>({it:sbItem(s)}))}
 function bookRow(el,name,rows){if(!rows.length)return;const sec=document.createElement('section');sec.className='shelf shelf-x';sec.setAttribute('aria-label',name);
   sec.innerHTML='<div class="shelf-hd"><h2></h2></div>';sec.querySelector('h2').textContent=name;const row=document.createElement('div');row.className='covs';
   rows.forEach(({it},i)=>{const b=document.createElement('button');b.type='button';b.className='cov';b.title=it.title||'Untitled';
@@ -8064,9 +8094,9 @@ function builtinMatches(){const all=libSongs(),by=new Map(all.map(x=>[x.sg,x]));
 function renderShared(){const el=$('libList');if(!el)return;const on=cloudOn();
   $('shSoon').hidden=on;$('shFilt').hidden=!on;
   if(!on){$('shNote').hidden=true;$('shMore').hidden=true;$('shHint').hidden=true;
-    const res=builtinMatches();
-    if(!res.length){el.innerHTML='';el.removeAttribute('role');el.appendChild(emptyNote('No melodies match “'+LB.q+'”.'));return}
-    listInto(el,res.map(builtinRow));return}
+    const res=builtinMatches(),sb=SB?KLib.searchLocal(SB,{q:LB.q}):[];if(!SB)sbLoad();
+    if(!res.length&&!sb.length){el.innerHTML='';el.removeAttribute('role');el.appendChild(emptyNote('No melodies match “'+LB.q+'”.'));return}
+    listInto(el,res.map(builtinRow).concat(sb.slice(0,LIB_PAGE).map(sbRow)));return}
   if(SH.key!==sharedKey()){sharedLoad(false);return}
   sharedDraw()}
 const sharedKey=()=>JSON.stringify([LB.q,SH.tune,SH.level]);
@@ -8141,17 +8171,19 @@ function dlgOpen(d,from){d._from=from||null;if(!d.open)try{d.showModal()}catch(e
 ['pubDlg','repDlg','admDlg'].forEach(id=>{const d=$(id);d.addEventListener('click',e=>{if(e.target===d)d.close()});
   d.addEventListener('close',()=>{const b=d._from;d._from=null;if(b&&b.isConnected)try{b.focus({preventScroll:true})}catch(e){}})});
 let pubFor=null,repFor=null;
-function publishOpen(sg,from){pubFor=sg;$('pubSong').textContent='“'+(sg.title||'Untitled')+'”';$('pubArtist').value=sg.artist||'';dlgOpen($('pubDlg'),from);$('pubArtist').focus()}
+function publishOpen(sg,from){pubFor=sg;$('pubSong').textContent='“'+(sg.title||'Untitled')+'”';$('pubArtist').value=sg.artist||'';$('pubRights').value=sg.rights&&sg.rights.kind||'';$('pubRightsMsg').textContent='';dlgOpen($('pubDlg'),from);$('pubArtist').focus()}
 /* shared = the song's data only (KCloud sends the song doc; scans never leave the device), with its ease score */
-function publishSet(sg,on,artist){if(!acct||!songs.includes(sg))return;
+function publishSet(sg,on,artist,rights){if(!acct||!songs.includes(sg))return;
   if(on){const a=String(artist||'').trim().slice(0,200),why=KCloud.shareable(a?{...sg,artist:a}:sg);
     if(why){cloudToast(why==='image'?'This song holds a picture, so it cannot be shared.':'This song is too large to share.');return}
-    if(a)sg.artist=a;else delete sg.artist;sg.ease=easeCalc(sg);sg.visibility='shared'}
+    if(a)sg.artist=a;else delete sg.artist;if(rights)sg.rights={kind:rights,at:Date.now()};sg.ease=easeCalc(sg);sg.visibility='shared'}
   else sg.visibility='private';
   cloudPut(sg);shelfSig='';SH.key=null;SH.rec=null;renderSongs();
   cloudToast(!on?'No longer shared. Copies people saved stay with them.':cloud.online()?'Shared. Others can find it in the Shared library.':'It will be shared when you are back online.')}
 $('pubNo').onclick=()=>$('pubDlg').close();
-$('pubForm').addEventListener('submit',e=>{e.preventDefault();const sg=pubFor;pubFor=null;$('pubDlg').close();if(sg)publishSet(sg,true,$('pubArtist').value)});
+$('pubRights').addEventListener('change',()=>{$('pubRightsMsg').textContent=$('pubRights').value==='other'?'Songs by other people stay in your own library for now. KomuzLab can share them once it has the rights.':''});
+$('pubForm').addEventListener('submit',e=>{e.preventDefault();const r=$('pubRights').value;if(!r||r==='other'){$('pubRights').focus();return}
+  const sg=pubFor;pubFor=null;$('pubDlg').close();if(sg)publishSet(sg,true,$('pubArtist').value,r)});
 function reportOpen(h,from){repFor=h;$('repSong').textContent='“'+(h.title||'Untitled')+'”';$('repWhy').selectedIndex=0;$('repText').value='';$('repMsg').textContent='';dlgOpen($('repDlg'),from);$('repWhy').focus()}
 $('repNo').onclick=()=>$('repDlg').close();
 $('repForm').addEventListener('submit',async e=>{e.preventDefault();const h=repFor;if(!h||!acct)return;
@@ -8228,6 +8260,7 @@ function hearItem(it){if(!it||!it.n)return;const f=itemFit(it);const sh=f.ok?f.l
     T.timer(()=>T.end(),(0.05+(sw?swT(b):b)*spb)*1000+150)})}
 /* open a song on the Play screen (#/play); a saved song with only chords opens in Chords */
 function openItem(it){if(!it||!it.src)return;Transport.stop();menuClose();
+  if(it.kind==='shared'&&acct){const id=String(it.key||'').startsWith('sh:')?it.key.slice(3):it.src.fromId;if(id)acct.played(id)}
   // openSaved is told to stay, so this adds exactly one history entry (Songs → Play or Chords) and Back returns to Songs
   if(it.kind==='lib'){if(openLib(it.src)===false)return}else openSaved(it.src,{stay:true});
   homeRemember(it);setView(openView(it.kind,it.src))}
