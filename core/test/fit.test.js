@@ -98,3 +98,10 @@ test('the hand moves after a long note rather than inside a run of 16ths', () =>
   assert.ok(longBefore.cost < allShort.cost, 'a change after a quarter note is cheaper than one inside 16ths');
   [[.25, .5, 1, 2], [.5, .25, 1, .25]].forEach(ds => { const p = ps.slice(0, 4); assert.ok(Math.abs(K.finger(p.map((m, i) => ({ ps: [m], d: ds[i] })), EAE).cost - K.fingerCost(p, p.map(() => false), EAE, 0, ds)) < 1e-9) });
 });
+
+test('a short dip stays up the neck on string 1 instead of jumping down to position 3 and back', () => {
+  // Mi·Si·Sol, a passage at +10 with three notes that position 3 also reaches (the user's screenshot)
+  const t = { 1: 55, 2: 59, 3: 52 }, seq = [71, 72, 65, 67, 63, 72, 68, 71];
+  const r = K.finger(seq.map(m => ({ ps: [m], d: .5 })), t);
+  assert.equal(r.toks.filter(k => k.pos != null).length, 1, r.toks.map(K.tokText).join(' '));
+});
