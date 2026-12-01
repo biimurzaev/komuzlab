@@ -88,3 +88,15 @@ test('closest tunings when none plays every note: fewest out-of-reach notes firs
 });
 test('closest changes nothing when a tuning fits',()=>{const m=mel([57,59,62,64]);
   assert.deepEqual(K.recommendTunings(m,{closest:true}).map(x=>x.t),K.recommendTunings(m,{}).map(x=>x.t))});
+
+test('recommended tunings tune string 3 to ring with the song (tonic or fifth) and keep the melody off it', () => {
+  // a D-major tune that ends on D: Re Mi Fa# Sol La Sol Fa# Mi Re, twice
+  const line = [62, 64, 66, 67, 69, 67, 66, 64, 62], mel = line.concat(line).map(m => [[m], 1, null, false]);
+  const recs = K.recommendTunings(mel, { lo: 44, hi: 59, limit: 3 });
+  assert.ok(recs.length);
+  for (const r of recs.slice(0, 2)) {
+    assert.ok([2, 9].includes(r.t[3] % 12), 'string 3 on Re or La, got ' + r.t[3]);
+    const f = K.fitMelody(mel, r.t, { chordMode: 'melody' });
+    assert.ok(f.toks && !f.toks.some(q => K.isNote(q) && q.s === 3), 'melody stays on strings 1 and 2');
+  }
+});

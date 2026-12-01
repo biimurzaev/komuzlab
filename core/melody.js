@@ -159,11 +159,18 @@ function fitMelody(mel,t,opts){
    re-taken on the whole song. Returns [{t, oct, cost, score}] (opts.limit, 5); near-duplicates (1 half step apart)
    are skipped. */
 const outerHigh=t=>(Math.max(t[1],t[3])>58?8*(Math.max(t[1],t[3])-58):0);
+/* string 3 rings open through the song (strummed): what its pitch class costs, by how it sounds against the melody,
+   time-weighted (unison, fifth, fourth 0; thirds, sixths 0.3; seconds 0.7; semitone, tritone 1), less 1.5 for the last note's pitch class (the tonic) */
+const DISS=[0,1,0.7,0.3,0.3,0,1,0,0.3,0.3,0.7,1],DRONE_W=10,S3_FRET=12; // S3_FRET: fretting string 3 in a recommendation, so the melody stays on strings 1 and 2
+function droneCost(top,durs){const w=new Float64Array(12);let all=0;top.forEach((m,i)=>{const d=durs[i]||1;w[((m%12)+12)%12]+=d;all+=d});
+  const tonic=((top[top.length-1]%12)+12)%12;
+  return Array.from({length:12},(_,p)=>{let x=0;for(let q=0;q<12;q++)x+=w[q]*DISS[(q-p+12)%12];return DRONE_W*x/(all||1)-(p===tonic?1.5:0)})}
 const tdist=(a,b)=>a&&b?Math.abs(a[1]-b[1])+Math.abs(a[2]-b[2])+Math.abs(a[3]-b[3]):0;
 /* finger's cost alone (same steps, same ties), on plain arrays: melody tops, slide flags. For ranking many tunings. */
 const HIGHW=new Float64Array(MAXW+1),PENW=new Float64Array(MAXW+1);
 for(let w=1;w<=MAXW;w++){HIGHW[w]=(w>5?0.8:0)+(w>7?1.5:0)+(w>9?3:0)+(w>10?3:0);PENW[w]=POSNAME[w]?0:0.4}
-function fingerCost(top,sl,t,lim){
+function fingerCost(top,sl,t,lim,s3c){
+  s3c=s3c||S3_COST;
   const n=top.length,INF=1e9;if(!n)return 0;lim=lim||INF;
   let pc=new Float64Array(MAXW+1),ps=new Int8Array(MAXW+1),cc=new Float64Array(MAXW+1),cs=new Int8Array(MAXW+1);
   for(let w=1;w<=MAXW;w++)pc[w]=Math.abs(w-2)*0.15+PENW[w];
@@ -174,7 +181,7 @@ function fingerCost(top,sl,t,lim){
         for(let pw=1;pw<=MAXW;pw++){let c=pc[pw];if(c>=INF)continue;
           if(off===0){if(pw!==w)continue}else if(pw!==w)c+=2+Math.abs(pw-w)*0.6+PENW[w];
           if(i>0){const pop=ps[pw];if(pop&&pop!==s)c+=psl?2.5:0.25;if(psl&&off===0)c+=1.5}
-          if(s===3)c+=off===0?S3_COST*0.4:S3_COST;
+          if(s===3)c+=off===0?S3_COST*0.4:s3c;
           if(off>0){c+=HIGHW[w];if(off-w+1===4)c+=0.1}
           if(c<best){best=c;bs=s}}}
       cc[w]=best;cs[w]=bs;if(best<mn)mn=best}
@@ -188,7 +195,7 @@ const recCache=new Map(); // melody key -> Map('a,b,c|oct' -> cost on the slice)
 function recommendTunings(mel,opts){
   opts=opts||{};const lo=opts.lo!=null?opts.lo:44,hi=opts.hi!=null?opts.hi:59,limit=opts.limit||5,N=opts.slice||120,cur=opts.cur||null;
   const src=shiftSections(mel,opts.secOct);if(!src.length)return [];
-  const top=tops(src),mn=Math.min(...top),mx=Math.max(...top);
+  const top=tops(src),mn=Math.min(...top),mx=Math.max(...top),dr=droneCost(top,src.map(e=>e[1]));
   const sl=src.length>N?src.slice(0,N):src,stop=tops(sl),ssl=sl.map(x=>!!x[3]);
   const key=stop.join(',')+'|'+ssl.map(x=>x?1:0).join('');
   let memo=recCache.get(key);if(!memo){memo=new Map();recCache.set(key,memo);if(recCache.size>8)recCache.delete(recCache.keys().next().value)}
@@ -199,14 +206,14 @@ function recommendTunings(mel,opts){
     const L=mn+12*k,H=mx+12*k,cands=[];
     for(let a=lo;a<=hi;a++)for(let b=lo;b<=hi;b++)for(let c=lo;c<=hi;c++){
       if(L<Math.min(a,b,c)||H>Math.max(a,b,c)+REACH)continue; // range: lowest note on an open string or above, highest within reach
-      const t={1:a,2:b,3:c};cands.push({t,extra:outerHigh(t)+(cur?0.05*tdist(t,cur):0),mk:a+','+b+','+c+'|'+k})}
+      const t={1:a,2:b,3:c};cands.push({t,extra:outerHigh(t)+dr[c%12]+(cur?0.05*tdist(t,cur):0),mk:a+','+b+','+c+'|'+k})}
     if(!cands.length)continue;
     cands.sort((x,y)=>x.extra-y.extra); // cheap order first, so the bound prunes most of the rest
     const kt=stop.map(m=>m+12*k),keep=[],room=Math.max(limit*6,24);let bound=Infinity;
     for(const c of cands){
       if(c.extra>=bound)continue;
       let cost=memo.get(c.mk);
-      if(cost==null){cost=fingerCost(kt,ssl,c.t,bound<Infinity?bound-c.extra:0);
+      if(cost==null){cost=fingerCost(kt,ssl,c.t,bound<Infinity?bound-c.extra:0,S3_FRET);
         if(cost<0)continue; // pruned: not stored, a looser bound later may still need it
         if(cost>=1e9)cost=Infinity;memo.set(c.mk,cost)}
       if(cost===Infinity)continue;
@@ -222,7 +229,7 @@ function recommendTunings(mel,opts){
       const used=[1,2,3].filter(s=>r.toks.some(q=>q.s===s));
       if(out.some(p=>p.oct===k&&used.every(s=>p.t[s]===x.t[s])))continue; // same fingering: differs only on a string it never uses
       let cost=x.cost;
-      if(sl!==src){const full=fingerCost(top.map(m=>m+12*k),src.map(e=>!!e[3]),x.t);if(full>=1e9)continue;cost=full}
+      if(sl!==src){const full=fingerCost(top.map(m=>m+12*k),src.map(e=>!!e[3]),x.t,0,S3_FRET);if(full>=1e9)continue;cost=full}
       out.push({t:x.t,oct:k,cost,score:x.score})}
     if(out.length>=limit)break;
   }
@@ -256,7 +263,7 @@ function melFromTab(tab,t){
     out.push([ps,k.d,sec,!!k.sl]);sec=null}
   return out;
 }
-const KCore={POSNAME,NAMEPOS,MAXW,NECK_DOTS,onDot,S3_COST,posTag,isNote,durSuf,sufDur,parseTab,tokText,pitchOf,finger,fitMelody,melFromTab,
+const KCore={droneCost,POSNAME,NAMEPOS,MAXW,NECK_DOTS,onDot,S3_COST,posTag,isNote,durSuf,sufDur,parseTab,tokText,pitchOf,finger,fitMelody,melFromTab,
   secsOf,shiftSections,recommendTunings,fingerCost,outerHigh};
 if(typeof module!=='undefined'&&module.exports)module.exports=KCore;else root.KCore=KCore;
 })(typeof self!=='undefined'?self:this);
