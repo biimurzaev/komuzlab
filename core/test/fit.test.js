@@ -130,3 +130,12 @@ test('the whole song fits in as few positions as it can', () => {
   const ws = new Set(r.toks.filter(k => K.isNote(k) && k.f > 0).map(k => k.w));
   assert.ok(ws.size <= 3, [...ws].map(K.posTag).join(' '));
 });
+
+test('Attack on Titan: the second theme goes home to position 1', () => {
+  const d = require('./fixtures/songs/s1794560000000.json');
+  const mel = d.mel.map(x => Array.isArray(x) ? x : [x.p, x.b, x.sec || null, !!x.sl]);
+  const r = K.fitMelody(mel, { 1: 55, 2: 59, 3: 52 }, { chordMode: 'melody' });
+  let on = false; const ws = new Set();
+  for (const k of r.toks) { if (k.sec != null) on = k.sec === 'Second theme'; else if (on && K.isNote(k) && k.f > 0) ws.add(K.posTag(k.w)) }
+  assert.deepEqual([...ws], ['1']);
+});

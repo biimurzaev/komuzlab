@@ -2162,6 +2162,8 @@ const S3_COST=2,S3_THUMB=0.5; // the thumb reaches string 3 where fingers 1 and 
 // a position change inside a run of 16ths costs half again more
 // a high position is hard to reach, not to stay in: its full cost on arrival, a little per note while the hand stays
 const STAY=0.5;
+// position 1 is home: the hand is easiest near the nut, so every fretted note pays a little for each step away from it
+const HOME=0.1;
 // every jump costs about the same, whatever its size: one big jump beats several small ones
 const JUMP=10,JUMP_STEP=0.1;
 const brk=d=>d!=null&&d<0.5?1.5:1;
@@ -2206,7 +2208,7 @@ const pitchOf=(t,n,w)=>t[n.s]+(n.f===0?0:w+n.f-1);
 /* ===== Toom: KomuzLab's fingering planner (тоом = a hand position on the komuz neck). Its rules, cheapest first:
    stay in one position (each position the song uses costs POS_PEN, each jump JUMP); move inside fast runs only when forced;
    strings 1 and 2 before string 3 (the thumb takes string 3 on long notes); a high position costs on arrival, little while
-   the hand stays. ===== */
+   the hand stays; position 1 is home (HOME: a little per step away, per note). ===== */
 /* the whole song in as few positions as it can: each position the song uses costs POS_PEN, so the fingering is tried
    inside every set of up to 4 positions (fewer than the free fingering uses) and the cheapest total wins */
 const POS_PEN=8;
@@ -2246,7 +2248,7 @@ function finger(events,t,opts){
         else if(pw!==w)c+=(JUMP+Math.abs(pw-w)*JUMP_STEP)*brk(i>0?events[i-1].d:null)+(POSNAME[w]?0:0.4);
         if(i>0){const pop=trail[i-1][pwi].op;if(pop&&pop.s!==op.s)c+=(events[i-1].sl)?2.5:0.25;if(events[i-1].sl&&op.off===0)c+=1.5}
         if(op.s===3)c+=op.off===0?S3_COST*0.4:op.off-w<2&&events[i].d>=1?S3_THUMB:S3_COST; // an open string 3 is easier than fretting it
-        if(op.off>0){c+=high(w)*(pw===w?STAY:1);if(op.off-w+1===4)c+=0.1}
+        if(op.off>0){c+=high(w)*(pw===w?STAY:1)+HOME*Math.abs(w-2);if(op.off-w+1===4)c+=0.1}
         if(c<cur[wi].c)cur[wi]={c,bk:pwi,op};
       })})});
     trail.push(cur);prev=cur;
@@ -2347,7 +2349,7 @@ function fingerCost(top,sl,t,lim,du){
           if(off===0){if(pw!==w)continue}else if(pw!==w)c+=(JUMP+Math.abs(pw-w)*JUMP_STEP)*brk(i>0&&du?du[i-1]:null)+PENW[w];
           if(i>0){const pop=ps[pw];if(pop&&pop!==s)c+=psl?2.5:0.25;if(psl&&off===0)c+=1.5}
           if(s===3)c+=off===0?S3_COST*0.4:off-w<2&&du&&du[i]>=1?S3_THUMB:S3_COST;
-          if(off>0){c+=HIGHW[w]*(pw===w?STAY:1);if(off-w+1===4)c+=0.1}
+          if(off>0){c+=HIGHW[w]*(pw===w?STAY:1)+HOME*Math.abs(w-2);if(off-w+1===4)c+=0.1}
           if(c<best){best=c;bs=s}}}
       cc[w]=best;cs[w]=bs;if(best<mn)mn=best}
     if(mn>=INF)return INF;
