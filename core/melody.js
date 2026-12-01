@@ -53,13 +53,25 @@ function tokText(t){if(t.miss)return '';if(t.sec!=null)return '{'+String(t.sec).
 /* sounding pitch of a fretted/open note in window w */
 const pitchOf=(t,n,w)=>t[n.s]+(n.f===0?0:w+n.f-1);
 
+/* the whole song in as few positions as it can: each position the song uses costs POS_PEN, so the fingering is tried
+   inside every set of up to 4 positions (fewer than the free fingering uses) and the cheapest total wins */
+const POS_PEN=8;
+const posCount=toks=>new Set(toks.filter(k=>isNote(k)&&k.f>0).map(k=>k.w)).size;
+function fewPositions(events,t,opts,r){
+  if(!r.toks)return r;const k0=posCount(r.toks);let best=r,bs=r.cost+POS_PEN*k0;if(k0<2)return r;
+  const cand=[];for(let w=1;w<=MAXW;w++)cand.push(w);
+  const sets=[];const pick=(i,cur,k)=>{if(cur.length===k){sets.push(cur.slice());return}for(let j=i;j<cand.length;j++){cur.push(cand[j]);pick(j+1,cur,k);cur.pop()}};
+  for(let k=1;k<Math.min(k0,5);k++)pick(0,[],k);
+  for(const ws of sets){if(POS_PEN*ws.length>=bs)continue;const q=finger(events,t,{...opts,ws,abort:bs-POS_PEN*ws.length});if(!q.toks)continue;
+    const sc=q.cost+POS_PEN*posCount(q.toks);if(sc<bs){bs=sc;best=q}}
+  return best}
 /* ---------- fingering ----------
    events: [{ps:[pitches], d, sl}], melody note = highest pitch. Returns {cost, toks|null}.
    opts.partial: a note no string reaches becomes a miss token {miss:true,m,d} (its time kept) instead of failing; miss = event indices.
    opts.abort: give up (aborted) once every path costs at least this much. */
 function finger(events,t,opts){
   opts=opts||{};const maxW=Math.min(MAXW,opts.maxW||MAXW),chords=!!opts.chords,partial=!!opts.partial;
-  const W=[];for(let w=1;w<=maxW;w++)W.push(w);
+  const W=[];for(let w=1;w<=maxW;w++)if(!opts.ws||opts.ws.includes(w))W.push(w);
   const n=events.length;if(!n)return {cost:0,toks:[]};
   const INF=1e9;
   const mel=events.map(e=>Math.max(...e.ps));
@@ -143,7 +155,7 @@ function fitMelody(mel,t,opts){
   let best=null;
   for(const k of ks){
     if(!top.every(m=>reachable(m+12*k,t)))continue;
-    const r=finger(evAt(k),t,{chords});if(!r.toks)continue;
+    const r=fewPositions(evAt(k),t,{chords},finger(evAt(k),t,{chords}));if(!r.toks)continue;
     if(opts.oct==null&&k===0&&!opts.cheapest){best={toks:r.toks,oct:0,cost:r.cost};break} // as written whenever it fits
     const sc=r.cost+Math.abs(k)*0.05;
     if(!best||sc<best.sc)best={sc,toks:r.toks,oct:k,cost:r.cost};
