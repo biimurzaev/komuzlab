@@ -8,13 +8,13 @@ const NAMEPOS={'0.5':1,'1':2,'1.5':3,'2':4,'3':5,'4':7,'5':9};
 const MAXW=11;         // window 11 = frets 11–14 above the open string: the user reaches 8–9 steps past the first-position pinky (13, 14 squeezed); above position 5 costs more
 const NECK_DOTS=[2,4,5,7,9,13]; // painted dots on the fingerboard, semitones above the open string (same on all three strings)
 const onDot=off=>NECK_DOTS.includes(off);
-const S3_COST=4;
-// a position change after a long note (a quarter or more) is half price; inside a run of 16ths it costs half again more
+const S3_COST=2;     // string 3 is the hardest: a fretted note there costs more than on 1 or 2, still less than moving the hand
+// a position change inside a run of 16ths costs half again more
 // a high position is hard to reach, not to stay in: its full cost on arrival, a little per note while the hand stays
 const STAY=0.5;
 // every jump costs about the same, whatever its size: one big jump beats several small ones
 const JUMP=6,JUMP_STEP=0.1;
-const brk=d=>d==null?1:d>=1?0.5:d<0.5?1.5:1;     // string 3 is the hardest to play: worth a position change to avoid
+const brk=d=>d!=null&&d<0.5?1.5:1;
 const SUP={1:'¹',2:'²',3:'³'};
 const posTag=w=>POSNAME[w]||('+'+w);
 const isNote=t=>!!t&&t.f!=null;

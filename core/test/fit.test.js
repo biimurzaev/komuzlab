@@ -112,3 +112,11 @@ test('one big jump beats several small ones', () => {
   const r = K.finger(seq.map(m => ({ ps: [m], d: .5 })), t);
   assert.ok(r.toks.filter(k => k.pos != null).length <= 2, r.toks.map(K.tokText).join(' '));
 });
+
+test('Attack on Titan in Mi·Si·Sol stays in position 4 and takes a note on string 3 rather than moving', () => {
+  const d = require('./fixtures/songs/s1794560000000.json');
+  const mel = d.mel.map(x => Array.isArray(x) ? x : [x.p, x.b, x.sec || null, !!x.sl]);
+  const r = K.fitMelody(mel, { 1: 55, 2: 59, 3: 52 }, { chordMode: 'melody' });
+  const theme = [];for (const k of r.toks) { if (k.sec === 'Climb') break; if (k.pos != null) theme.push(K.posTag(k.pos)) }
+  assert.deepEqual(theme, ['1.5', '4'], 'the user\'s fingering: 10² 10¹ 8² 9¹ … 8³ all in position 4');
+});
