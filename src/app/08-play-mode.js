@@ -376,9 +376,9 @@ function nvWaitOff(){const w=nvWt;if(nvPlaying&&w)nvPause();nvWt=null;$('nvWait'
 $('nvWait').onchange=e=>nvWaitSet(e.target.checked);
 document.addEventListener('visibilitychange',()=>{if(document.hidden)nvWaitOff()});
 /* a note as the tab says: a slide from the note just played on the same string glides, else a pluck; chord tones pluck */
-function nvSound(k,dt){const ev=nvSong.tl.ev,e=ev[k],p=ev[k-1];
-  if(p&&p.sl&&p.s===e.s&&nvPrevK===k-1)glide(e.m,dt,e.s,Math.min(.12,p.d*30/nvClock.bpm));else pluck(e.m,dt,e.s);
-  e.ex.forEach(x=>pluck(x.m,dt,x.s));nvPrevK=k}
+function nvSound(k,dt){const ev=nvSong.tl.ev,e=ev[k],p=ev[k-1],sl=p&&p.sl&&p.s===e.s&&nvPrevK===k-1?t=>glide(e.m,t,e.s,Math.min(.12,p.d*30/nvClock.bpm)):null;
+  if(strumMode!=='pluck'){if(nvSong.grid==null)nvSong.grid=strumGrid(ev.map(x=>x.d));stroke(e,dt,e.b,nvSong.grid,sl)}
+  else{if(sl)sl(dt);else pluck(e.m,dt,e.s);e.ex.forEach(x=>pluck(x.m,dt,x.s))}nvPrevK=k}
 /* move the clock; while playing the queued notes are cut and queued again from there */
 function nvSeek(beat){const r=nvRng(),now=nvAudioNow();
   nvClock=KNeck.seek(nvClock,nvSong.tl,Math.max(r.a,Math.min(r.b,beat)),now);

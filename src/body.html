@@ -210,6 +210,7 @@
       <button class="chip" data-mode="section" aria-pressed="false" id="secModeBtn" hidden>Loop section</button>
       <button class="chip" id="swingBtn" aria-pressed="false" title="Play pairs of eighth notes long-short">Swing</button>
     </div>
+    <div class="row" role="group" aria-label="Sound"><span class="lbl">Sound</span><button class="chip" data-strum="pluck">Pluck</button><button class="chip" data-strum="all">All strings</button><button class="chip" data-strum="12">Strings 1+2</button></div>
     <div class="row" id="octRow"><span class="lbl">Octave</span>
       <button class="chip" id="octDown" aria-label="Whole song an octave lower">−</button>
       <span class="mono" id="octVal">0</span>
@@ -635,6 +636,8 @@
         <div class="seg" id="nvBgSeg" role="group" aria-label="Backdrop"><button data-nvbg="wall">Yurt wall</button><button data-nvbg="roof">Yurt roof</button><button data-nvbg="studio">Plain</button></div>
         <div class="lbl">On the neck</div>
         <div class="seg" id="nvNeckShow" role="group" aria-label="On the neck"><button data-nvneck="fingers">Fingers 1–4 + position</button><button data-nvneck="nums">Numbers 1–15</button></div>
+        <div class="lbl">Sound</div>
+        <div class="seg" role="group" aria-label="Sound"><button data-strum="pluck">Pluck</button><button data-strum="all">All strings</button><button data-strum="12">Strings 1+2</button></div>
         <label class="opt"><input type="checkbox" id="nvNames"><span>Note names</span></label>
         <label class="opt" hidden><input type="checkbox" id="nvReal"><span>Real samples</span></label>
         <label class="opt" id="nmWait"><input type="checkbox" id="nvWait"><span>Wait for me <small class="sub">the song waits until you play each note</small></span></label>

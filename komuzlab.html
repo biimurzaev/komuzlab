@@ -1174,6 +1174,7 @@ body:not(.wr-full) .fab-play[data-mode="write"]{display:none!important}
       <button class="chip" data-mode="section" aria-pressed="false" id="secModeBtn" hidden>Loop section</button>
       <button class="chip" id="swingBtn" aria-pressed="false" title="Play pairs of eighth notes long-short">Swing</button>
     </div>
+    <div class="row" role="group" aria-label="Sound"><span class="lbl">Sound</span><button class="chip" data-strum="pluck">Pluck</button><button class="chip" data-strum="all">All strings</button><button class="chip" data-strum="12">Strings 1+2</button></div>
     <div class="row" id="octRow"><span class="lbl">Octave</span>
       <button class="chip" id="octDown" aria-label="Whole song an octave lower">−</button>
       <span class="mono" id="octVal">0</span>
@@ -1599,6 +1600,8 @@ body:not(.wr-full) .fab-play[data-mode="write"]{display:none!important}
         <div class="seg" id="nvBgSeg" role="group" aria-label="Backdrop"><button data-nvbg="wall">Yurt wall</button><button data-nvbg="roof">Yurt roof</button><button data-nvbg="studio">Plain</button></div>
         <div class="lbl">On the neck</div>
         <div class="seg" id="nvNeckShow" role="group" aria-label="On the neck"><button data-nvneck="fingers">Fingers 1–4 + position</button><button data-nvneck="nums">Numbers 1–15</button></div>
+        <div class="lbl">Sound</div>
+        <div class="seg" role="group" aria-label="Sound"><button data-strum="pluck">Pluck</button><button data-strum="all">All strings</button><button data-strum="12">Strings 1+2</button></div>
         <label class="opt"><input type="checkbox" id="nvNames"><span>Note names</span></label>
         <label class="opt" hidden><input type="checkbox" id="nvReal"><span>Real samples</span></label>
         <label class="opt" id="nmWait"><input type="checkbox" id="nvWait"><span>Wait for me <small class="sub">the song waits until you play each note</small></span></label>
@@ -5721,6 +5724,20 @@ function glide(m,when=0,str,gt=0.08){
   v.m=m;
 }
 function strum(ms){ms.forEach((m,i)=>pluck(m,i*0.022,3-i))}
+/* How songs sound: 'pluck' = only the fretted note; 'all' / '12' = a stroke across all strings / strings 1+2 (open strings ring).
+   The hand moves on the song's shortest note (never finer than a 16th): even steps strum down (string 3 to 1), odd steps up. */
+let strumMode=(()=>{try{return localStorage.getItem('komuz-strum')||'pluck'}catch(e){return 'pluck'}})();
+function strumSet(v){strumMode=v;try{localStorage.setItem('komuz-strum',v)}catch(e){}
+  document.querySelectorAll('[data-strum]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.strum===v)))}
+const strumGrid=ds=>Math.max(0.25,Math.min(1,...ds.filter(d=>d>0)));
+const strumUp=(b,grid)=>Math.round(b/grid+1e-6)%2===1;
+/* note n {m,s,ex} at time t, beat b; slide(dt) plays the melody string when it glides */
+function stroke(n,t,b,grid,slide){
+  const used=new Map([[n.s,n.m],...(n.ex||[]).map(x=>[x.s,x.m])]),strs=strumMode==='12'?[1,2]:[1,2,3];
+  for(const s of used.keys())if(!strs.includes(s))strs.push(s);
+  const up=strumUp(b,grid);strs.sort((a,c)=>up?a-c:c-a);
+  strs.forEach((s,i)=>{const dt=t+i*0.018;if(s===n.s&&slide)slide(dt);else pluck(used.has(s)?used.get(s):tuning[s],dt,s,used.has(s)?1.15:0.6)})}
+document.querySelectorAll('[data-strum]').forEach(b=>b.onclick=()=>strumSet(b.dataset.strum));strumSet(strumMode);
 function unlockAudio(){loadSamples();removeEventListener('pointerdown',unlockAudio);removeEventListener('keydown',unlockAudio)}
 addEventListener('pointerdown',unlockAudio);addEventListener('keydown',unlockAudio);
 
@@ -6349,9 +6366,10 @@ function playRange(from,to,row,after){
   updateLineUI();
   const spb=60/Number($('tempo').value);const pos=[];let acc=0;staffNotes.forEach(n=>{pos.push(acc);acc+=n.d});
   const map=b=>player.swing?swT(b):b,tOf=b=>(map(b)-map(pos[from]))*spb+0.05;
-  for(let i=from;i<=to;i++){const n=staffNotes[i],p=staffNotes[i-1],t=tOf(pos[i]);
-    if(i>from&&p&&p.sl&&p.s===n.s)glide(n.m,t,n.s,Math.min(0.12,p.d*spb*0.5));else pluck(n.m,t,n.s);
-    (n.ex||[]).forEach(x=>pluck(x.m,t,x.s));
+  const grid=strumGrid(staffNotes.map(n=>n.d));
+  for(let i=from;i<=to;i++){const n=staffNotes[i],p=staffNotes[i-1],t=tOf(pos[i]),sl=i>from&&p&&p.sl&&p.s===n.s?dt=>glide(n.m,dt,n.s,Math.min(0.12,p.d*spb*0.5)):null;
+    if(strumMode!=='pluck')stroke(n,t,pos[i],grid,sl);
+    else{if(sl)sl(t);else pluck(n.m,t,n.s);(n.ex||[]).forEach(x=>pluck(x.m,t,x.s))}
     Transport.timer(()=>markNow(i),t*1000)}
   Transport.timer(after,tOf(pos[to]+staffNotes[to].d)*1000+120);
 }
@@ -7641,9 +7659,9 @@ function nvWaitOff(){const w=nvWt;if(nvPlaying&&w)nvPause();nvWt=null;$('nvWait'
 $('nvWait').onchange=e=>nvWaitSet(e.target.checked);
 document.addEventListener('visibilitychange',()=>{if(document.hidden)nvWaitOff()});
 /* a note as the tab says: a slide from the note just played on the same string glides, else a pluck; chord tones pluck */
-function nvSound(k,dt){const ev=nvSong.tl.ev,e=ev[k],p=ev[k-1];
-  if(p&&p.sl&&p.s===e.s&&nvPrevK===k-1)glide(e.m,dt,e.s,Math.min(.12,p.d*30/nvClock.bpm));else pluck(e.m,dt,e.s);
-  e.ex.forEach(x=>pluck(x.m,dt,x.s));nvPrevK=k}
+function nvSound(k,dt){const ev=nvSong.tl.ev,e=ev[k],p=ev[k-1],sl=p&&p.sl&&p.s===e.s&&nvPrevK===k-1?t=>glide(e.m,t,e.s,Math.min(.12,p.d*30/nvClock.bpm)):null;
+  if(strumMode!=='pluck'){if(nvSong.grid==null)nvSong.grid=strumGrid(ev.map(x=>x.d));stroke(e,dt,e.b,nvSong.grid,sl)}
+  else{if(sl)sl(dt);else pluck(e.m,dt,e.s);e.ex.forEach(x=>pluck(x.m,dt,x.s))}nvPrevK=k}
 /* move the clock; while playing the queued notes are cut and queued again from there */
 function nvSeek(beat){const r=nvRng(),now=nvAudioNow();
   nvClock=KNeck.seek(nvClock,nvSong.tl,Math.max(r.a,Math.min(r.b,beat)),now);
