@@ -12,6 +12,8 @@ const S3_COST=4;
 // a position change after a long note (a quarter or more) is half price; inside a run of 16ths it costs half again more
 // a high position is hard to reach, not to stay in: its full cost on arrival, a little per note while the hand stays
 const STAY=0.5;
+// every jump costs about the same, whatever its size: one big jump beats several small ones
+const JUMP=6,JUMP_STEP=0.1;
 const brk=d=>d==null?1:d>=1?0.5:d<0.5?1.5:1;     // string 3 is the hardest to play: worth a position change to avoid
 const SUP={1:'¹',2:'²',3:'³'};
 const posTag=w=>POSNAME[w]||('+'+w);
@@ -75,7 +77,7 @@ function finger(events,t,opts){
       W.forEach((pw,pwi)=>{
         if(prev[pwi].c>=INF)return;let c=prev[pwi].c;
         if(op.off===0){if(pw!==w)return}
-        else if(pw!==w)c+=(2+Math.abs(pw-w)*0.6)*brk(i>0?events[i-1].d:null)+(POSNAME[w]?0:0.4);
+        else if(pw!==w)c+=(JUMP+Math.abs(pw-w)*JUMP_STEP)*brk(i>0?events[i-1].d:null)+(POSNAME[w]?0:0.4);
         if(i>0){const pop=trail[i-1][pwi].op;if(pop&&pop.s!==op.s)c+=(events[i-1].sl)?2.5:0.25;if(events[i-1].sl&&op.off===0)c+=1.5}
         if(op.s===3)c+=op.off===0?S3_COST*0.4:S3_COST; // an open string 3 is easier than fretting it
         if(op.off>0){c+=high(w)*(pw===w?STAY:1);if(op.off-w+1===4)c+=0.1}
@@ -176,7 +178,7 @@ function fingerCost(top,sl,t,lim,du){
     for(let w=1;w<=MAXW;w++){let best=INF,bs=0;
       for(let s=1;s<=3;s++){const off=m-t[s];if(off<0||off>REACH)continue;if(off>0&&(off<w||off>w+3))continue;
         for(let pw=1;pw<=MAXW;pw++){let c=pc[pw];if(c>=INF)continue;
-          if(off===0){if(pw!==w)continue}else if(pw!==w)c+=(2+Math.abs(pw-w)*0.6)*brk(i>0&&du?du[i-1]:null)+PENW[w];
+          if(off===0){if(pw!==w)continue}else if(pw!==w)c+=(JUMP+Math.abs(pw-w)*JUMP_STEP)*brk(i>0&&du?du[i-1]:null)+PENW[w];
           if(i>0){const pop=ps[pw];if(pop&&pop!==s)c+=psl?2.5:0.25;if(psl&&off===0)c+=1.5}
           if(s===3)c+=off===0?S3_COST*0.4:S3_COST;
           if(off>0){c+=HIGHW[w]*(pw===w?STAY:1);if(off-w+1===4)c+=0.1}

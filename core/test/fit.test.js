@@ -105,3 +105,10 @@ test('a short dip stays up the neck on string 1 instead of jumping down to posit
   const r = K.finger(seq.map(m => ({ ps: [m], d: .5 })), t);
   assert.equal(r.toks.filter(k => k.pos != null).length, 1, r.toks.map(K.tokText).join(' '));
 });
+
+test('one big jump beats several small ones', () => {
+  // Re·La·Re: the old cost went [4] [5] [+11] [5] (three small jumps); one jump to [+11] plays the rest in one place
+  const t = { 1: 50, 2: 57, 3: 50 }, seq = [67, 64, 66, 69, 68, 71, 68, 68];
+  const r = K.finger(seq.map(m => ({ ps: [m], d: .5 })), t);
+  assert.ok(r.toks.filter(k => k.pos != null).length <= 2, r.toks.map(K.tokText).join(' '));
+});
