@@ -2206,12 +2206,10 @@ const pitchOf=(t,n,w)=>t[n.s]+(n.f===0?0:w+n.f-1);
 /* ===== Toom: KomuzLab's fingering planner (тоом = a hand position on the komuz neck). Its rules, cheapest first:
    stay in one position (each position the song uses costs POS_PEN, each jump JUMP); move inside fast runs only when forced;
    strings 1 and 2 before string 3 (the thumb takes string 3 on long notes); a high position costs on arrival, little while
-   the hand stays; the same finger does not hop to another string on the next note (SAME_F). ===== */
+   the hand stays. ===== */
 /* the whole song in as few positions as it can: each position the song uses costs POS_PEN, so the fingering is tried
    inside every set of up to 4 positions (fewer than the free fingering uses) and the cheapest total wins */
 const POS_PEN=8;
-// the same finger hopping to another string on the next note (4¹ then 4²): it could have held both, and the hop can smear the sound
-const SAME_F=0.75;
 const posCount=toks=>new Set(toks.filter(k=>isNote(k)&&k.f>0).map(k=>k.w)).size;
 function fewPositions(events,t,opts,r){
   if(!r.toks)return r;const k0=posCount(r.toks);let best=r,bs=r.cost+POS_PEN*k0;if(k0<2)return r;
@@ -2246,7 +2244,7 @@ function finger(events,t,opts){
         if(prev[pwi].c>=INF)return;let c=prev[pwi].c;
         if(op.off===0){if(pw!==w)return}
         else if(pw!==w)c+=(JUMP+Math.abs(pw-w)*JUMP_STEP)*brk(i>0?events[i-1].d:null)+(POSNAME[w]?0:0.4);
-        if(i>0){const pop=trail[i-1][pwi].op;if(pop&&pop.s!==op.s){c+=(events[i-1].sl)?2.5:0.25;if(pw===w&&op.off>0&&pop.off===op.off)c+=SAME_F}if(events[i-1].sl&&op.off===0)c+=1.5}
+        if(i>0){const pop=trail[i-1][pwi].op;if(pop&&pop.s!==op.s)c+=(events[i-1].sl)?2.5:0.25;if(events[i-1].sl&&op.off===0)c+=1.5}
         if(op.s===3)c+=op.off===0?S3_COST*0.4:op.off-w<2&&events[i].d>=1?S3_THUMB:S3_COST; // an open string 3 is easier than fretting it
         if(op.off>0){c+=high(w)*(pw===w?STAY:1);if(op.off-w+1===4)c+=0.1}
         if(c<cur[wi].c)cur[wi]={c,bk:pwi,op};
@@ -2339,22 +2337,22 @@ const HIGHW=new Float64Array(MAXW+1),PENW=new Float64Array(MAXW+1);
 for(let w=1;w<=MAXW;w++){HIGHW[w]=(w>5?0.8:0)+(w>7?1.5:0)+(w>9?3:0)+(w>10?3:0);PENW[w]=POSNAME[w]?0:0.4}
 function fingerCost(top,sl,t,lim,du){
   const n=top.length,INF=1e9;if(!n)return 0;lim=lim||INF;
-  let pc=new Float64Array(MAXW+1),ps=new Int8Array(MAXW+1),cc=new Float64Array(MAXW+1),cs=new Int8Array(MAXW+1),po=new Int8Array(MAXW+1),co=new Int8Array(MAXW+1);
+  let pc=new Float64Array(MAXW+1),ps=new Int8Array(MAXW+1),cc=new Float64Array(MAXW+1),cs=new Int8Array(MAXW+1);
   for(let w=1;w<=MAXW;w++)pc[w]=Math.abs(w-2)*0.15+PENW[w];
   for(let i=0;i<n;i++){
     const m=top[i],psl=i>0&&sl[i-1];let any=false,mn=INF;
-    for(let w=1;w<=MAXW;w++){let best=INF,bs=0,bo=0;
+    for(let w=1;w<=MAXW;w++){let best=INF,bs=0;
       for(let s=1;s<=3;s++){const off=m-t[s];if(off<0||off>REACH)continue;if(off>0&&(off<w||off>w+3))continue;
         for(let pw=1;pw<=MAXW;pw++){let c=pc[pw];if(c>=INF)continue;
           if(off===0){if(pw!==w)continue}else if(pw!==w)c+=(JUMP+Math.abs(pw-w)*JUMP_STEP)*brk(i>0&&du?du[i-1]:null)+PENW[w];
-          if(i>0){const pop=ps[pw];if(pop&&pop!==s){c+=psl?2.5:0.25;if(pw===w&&off>0&&po[pw]===off)c+=SAME_F}if(psl&&off===0)c+=1.5}
+          if(i>0){const pop=ps[pw];if(pop&&pop!==s)c+=psl?2.5:0.25;if(psl&&off===0)c+=1.5}
           if(s===3)c+=off===0?S3_COST*0.4:off-w<2&&du&&du[i]>=1?S3_THUMB:S3_COST;
           if(off>0){c+=HIGHW[w]*(pw===w?STAY:1);if(off-w+1===4)c+=0.1}
-          if(c<best){best=c;bs=s;bo=off}}}
-      cc[w]=best;cs[w]=bs;co[w]=bo;if(best<mn)mn=best}
+          if(c<best){best=c;bs=s}}}
+      cc[w]=best;cs[w]=bs;if(best<mn)mn=best}
     if(mn>=INF)return INF;
     if(mn>=lim)return -1; // past the bound: costs only grow
-    let x=pc;pc=cc;cc=x;const y=ps;ps=cs;cs=y;const z=po;po=co;co=z;
+    let x=pc;pc=cc;cc=x;const y=ps;ps=cs;cs=y;
   }
   let b=INF;for(let w=1;w<=MAXW;w++)if(pc[w]<b)b=pc[w];return b;
 }

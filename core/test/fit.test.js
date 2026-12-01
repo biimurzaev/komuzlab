@@ -130,10 +130,3 @@ test('the whole song fits in as few positions as it can', () => {
   const ws = new Set(r.toks.filter(k => K.isNote(k) && k.f > 0).map(k => k.w));
   assert.ok(ws.size <= 3, [...ws].map(K.posTag).join(' '));
 });
-
-test('the same finger does not hop to the next string on the next note when another finger can take it', () => {
-  // Re·La·Re: without the rule this was [4] 2¹ 4² [3] 4² 4¹ (finger 4 hops from string 2 to string 1)
-  const t = { 1: 50, 2: 57, 3: 50 }, seq = [58, 67, 65, 58, 63, 58];
-  const r = K.finger(seq.map(m => ({ ps: [m], d: .5 })), t), ns = r.toks.filter(K.isNote);
-  for (let i = 1; i < ns.length; i++) if (ns[i].s !== ns[i - 1].s && ns[i].f > 0) assert.ok(!(ns[i].f === ns[i - 1].f && ns[i].w === ns[i - 1].w), r.toks.map(K.tokText).join(' '));
-});
