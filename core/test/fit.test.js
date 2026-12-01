@@ -118,5 +118,5 @@ test('Attack on Titan in Mi·Si·Sol stays in position 4 and takes a note on str
   const mel = d.mel.map(x => Array.isArray(x) ? x : [x.p, x.b, x.sec || null, !!x.sl]);
   const r = K.fitMelody(mel, { 1: 55, 2: 59, 3: 52 }, { chordMode: 'melody' });
   const theme = [];for (const k of r.toks) { if (k.sec === 'Climb') break; if (k.pos != null) theme.push(K.posTag(k.pos)) }
-  assert.deepEqual(theme, ['1.5', '4'], 'the user\'s fingering: 10² 10¹ 8² 9¹ … 8³ all in position 4');
+  assert.deepEqual(theme, ['4'], 'the user\'s fingering: 10² 10¹ 8² 9¹ … 8³ (8³ by the thumb), the whole theme in position 4');
 });

@@ -8,7 +8,7 @@ const NAMEPOS={'0.5':1,'1':2,'1.5':3,'2':4,'3':5,'4':7,'5':9};
 const MAXW=11;         // window 11 = frets 11–14 above the open string: the user reaches 8–9 steps past the first-position pinky (13, 14 squeezed); above position 5 costs more
 const NECK_DOTS=[2,4,5,7,9,13]; // painted dots on the fingerboard, semitones above the open string (same on all three strings)
 const onDot=off=>NECK_DOTS.includes(off);
-const S3_COST=2;     // string 3 is the hardest: a fretted note there costs more than on 1 or 2, still less than moving the hand
+const S3_COST=2,S3_THUMB=0.5; // the thumb reaches string 3 where fingers 1 and 2 would press: those notes are easy     // string 3 is the hardest: a fretted note there costs more than on 1 or 2, still less than moving the hand
 // a position change inside a run of 16ths costs half again more
 // a high position is hard to reach, not to stay in: its full cost on arrival, a little per note while the hand stays
 const STAY=0.5;
@@ -79,7 +79,7 @@ function finger(events,t,opts){
         if(op.off===0){if(pw!==w)return}
         else if(pw!==w)c+=(JUMP+Math.abs(pw-w)*JUMP_STEP)*brk(i>0?events[i-1].d:null)+(POSNAME[w]?0:0.4);
         if(i>0){const pop=trail[i-1][pwi].op;if(pop&&pop.s!==op.s)c+=(events[i-1].sl)?2.5:0.25;if(events[i-1].sl&&op.off===0)c+=1.5}
-        if(op.s===3)c+=op.off===0?S3_COST*0.4:S3_COST; // an open string 3 is easier than fretting it
+        if(op.s===3)c+=op.off===0?S3_COST*0.4:op.off-w<2?S3_THUMB:S3_COST; // an open string 3 is easier than fretting it
         if(op.off>0){c+=high(w)*(pw===w?STAY:1);if(op.off-w+1===4)c+=0.1}
         if(c<cur[wi].c)cur[wi]={c,bk:pwi,op};
       })})});
@@ -180,7 +180,7 @@ function fingerCost(top,sl,t,lim,du){
         for(let pw=1;pw<=MAXW;pw++){let c=pc[pw];if(c>=INF)continue;
           if(off===0){if(pw!==w)continue}else if(pw!==w)c+=(JUMP+Math.abs(pw-w)*JUMP_STEP)*brk(i>0&&du?du[i-1]:null)+PENW[w];
           if(i>0){const pop=ps[pw];if(pop&&pop!==s)c+=psl?2.5:0.25;if(psl&&off===0)c+=1.5}
-          if(s===3)c+=off===0?S3_COST*0.4:S3_COST;
+          if(s===3)c+=off===0?S3_COST*0.4:off-w<2?S3_THUMB:S3_COST;
           if(off>0){c+=HIGHW[w]*(pw===w?STAY:1);if(off-w+1===4)c+=0.1}
           if(c<best){best=c;bs=s}}}
       cc[w]=best;cs[w]=bs;if(best<mn)mn=best}
