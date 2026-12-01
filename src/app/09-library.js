@@ -294,7 +294,7 @@ function renderShelves(){
     if(LB.ren&&LB.ren.id===s.id)shelfRenameField(sec,s)});
   bookRow(el,'Recent',mine.slice().sort((a,b)=>(b.updated||0)-(a.updated||0)).slice(0,COV_MAX).map(sg=>({it:myItem(sg)})));
   bookRow(el,'Easy to start',firstPicks().map(x=>({it:Object.assign(libItem(x),{_x:x})})));
-  if(SB){bookRow(el,'Komuz songbook',sbAll?sbRows():sbRows().slice(0,COV_MAX));const row=el.lastElementChild&&el.lastElementChild.querySelector('.covs');
+  if(SB){const row=bookRow(el,'Komuz songbook',sbAll?sbRows():sbRows().slice(0,COV_MAX));
     if(row&&!sbAll&&SB.length>COV_MAX){const b=document.createElement('button');b.type='button';b.className='cov more';b.innerHTML='<span class="bk"><span>All '+SB.length+'</span></span><span class="ct">See the list</span>';
       b.onclick=()=>{sbAll=true;shelfSig='';renderShelves()};row.appendChild(b)}
     if(row&&sbAll)row.classList.add('covs-all')}
@@ -313,7 +313,7 @@ function bookRow(el,name,rows){if(!rows.length)return;const sec=document.createE
   rows.forEach(({it},i)=>{const b=document.createElement('button');b.type='button';b.className='cov';b.title=it.title||'Untitled';
     b.innerHTML=`<span class="bk"><svg viewBox="0 0 120 170" aria-hidden="true">${coverArt(it,'x'+hashStr(name)%999+'_'+i+'_')}</svg></span><span class="ct"></span>`;
     b.querySelector('.ct').textContent=it.title||'Untitled';b.onclick=()=>openDetail(it,b);row.appendChild(b)});
-  sec.appendChild(row);el.appendChild(sec)}
+  sec.appendChild(row);el.appendChild(sec);return row}
 function renderAll(){
   const el=$('songList');if(!el||!shelves)return;
   const songs=myAll(); // here "songs" are all of yours, the saved copies included
@@ -345,7 +345,7 @@ function renderShared(){const el=$('libList');if(!el)return;const on=cloudOn();
   if(!on){$('shNote').hidden=true;$('shMore').hidden=true;$('shHint').hidden=true;
     const res=builtinMatches(),sb=SB?KLib.searchLocal(SB,{q:LB.q}):[];if(!SB)sbLoad();
     if(!res.length&&!sb.length){el.innerHTML='';el.removeAttribute('role');el.appendChild(emptyNote('No melodies match “'+LB.q+'”.'));return}
-    listInto(el,res.map(builtinRow).concat(sb.slice(0,LIB_PAGE).map(sbRow)));return}
+    listInto(el,res.map(builtinRow).concat(sb.map(sbRow)));return}
   if(SH.key!==sharedKey()){sharedLoad(false);return}
   sharedDraw()}
 const sharedKey=()=>JSON.stringify([LB.q,SH.tune,SH.level]);

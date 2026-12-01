@@ -125,6 +125,7 @@ function cloudStart(){
   cloud=cloudCfg.fake?KCloud.fake({persist:true}):KCloud.create({url:cloudCfg.url,anonKey:cloudCfg.anonKey,redirectTo:location.origin+location.pathname});
   cloud.onAuth(u=>{cloudAuth(u)});
   cloud.onError((e,ent)=>{
+    if(ent&&ent.kind==='play')return; // a play count the server refused: nothing the user changed
     // a refused share: the song goes back to private here and in the account, and loses its "Shared" tag
     if(ent&&ent.kind==='song'&&ent.op==='put'&&ent.payload&&ent.payload.visibility==='shared'){const sg=songs.find(x=>x.id===ent.id);
       if(sg&&sg.visibility==='shared'){sg.visibility='private';cloudPut(sg);shelfSig='';SH.key=null;renderSongs();cloudToast('Could not share “'+(sg.title||'Untitled')+'”. It stays private.');return}}

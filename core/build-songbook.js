@@ -35,7 +35,7 @@ rows.forEach((p,i)=>{if(i<+first||i>=+first+(+count))return;
   const b=fit(mel);if(!b){skipped.push(p.title+' (fits no common tuning)');return}
   const notes=b.r.toks.filter(K.isNote),maxW=Math.max(...notes.map(k=>k.w));
   done.songs.push({id,title:p.title,bookPage:p.book,pages:imgs.length,tuning:{...b.t},tabTuning:{...b.t},tab:b.r.toks.map(K.tokText).join(' '),
-    mel:mel.map(x=>[x[0],x[1],x[2]||0].concat(x[3]?[1]:[])),chordMode:'melody',checked:false});
+    mel:mel.map(x=>[x[0],x[1],x[2]||null].concat(x[3]?[1]:[])),chordMode:'melody',checked:false});
   console.log(String(i).padStart(3),p.title.padEnd(34),tname(b.t).padEnd(16),'notes',String(mel.length).padStart(4),'pos',maxW,'cost',Math.round(b.r.cost),(Date.now()-t0)+'ms');
 });
 done.songs.sort((a,b)=>a.bookPage-b.bookPage);

@@ -632,6 +632,8 @@ create table if not exists public.plays (
   primary key (song_id, player, day)
 );
 alter table public.plays enable row level security;
+revoke all on public.plays from anon;
+grant insert, select on public.plays to authenticated;
 drop policy if exists plays_insert on public.plays;
 create policy plays_insert on public.plays for insert to authenticated
   with check (player = (select auth.uid()) and day = current_date
@@ -641,4 +643,4 @@ create policy plays_admin on public.plays for select to authenticated using (pub
 create or replace view public.song_plays with (security_invoker = true) as
   select p.song_id, s.title, s.artist, s.data->'rights'->>'kind' as rights, count(*) as plays, count(distinct p.player) as players,
          min(p.day) as first_day, max(p.day) as last_day
-  from public.plays p join public.songs s on s.id = p.song_id group by p.song_id, s.title, s.artist, s.data;
+  from public.plays p join public.songs s on s.id = p.song_id group by p.song_id, s.title, s.artist, s.data->'rights'->>'kind';
