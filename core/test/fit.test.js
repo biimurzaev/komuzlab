@@ -51,7 +51,7 @@ test('recommendations: ranking is fast enough for a 200-note song',()=>{
   const t0=Date.now();K.recommendTunings(mel(ps).map((x,i)=>[x[0],i%3?0.5:1,null,false]),{cur:DAD});assert.ok(Date.now()-t0<1500)});
 test('fingerCost matches finger',()=>{
   const ps=[57,59,62,64,66,69,71,69,66,64,62,59,57,55,52,50,52,55,57];
-  [DAD,EAE,{1:55,2:59,3:50}].forEach(t=>{const a=K.finger(ps.map(m=>({ps:[m],d:1})),t);assert.ok(Math.abs(a.cost-K.fingerCost(ps,ps.map(()=>false),t))<1e-9)})});
+  [DAD,EAE,{1:55,2:59,3:50}].forEach(t=>{const a=K.finger(ps.map(m=>({ps:[m],d:1})),t);assert.ok(Math.abs(a.cost-K.fingerCost(ps,ps.map(()=>false),t,0,ps.map(()=>1)))<1e-9)})});
 test('partial fit marks exactly the out-of-reach notes and keeps every duration',()=>{
   const m=[[[57],1,null,false],[[59],0.5,null,false],[[74],1.5,null,false],[[62],1,null,false],[[76],2,null,false],[[60],0.25,null,false]];
   assert.equal(K.fitMelody(m,DAD,{oct:0}).toks,null);
@@ -88,3 +88,13 @@ test('closest tunings when none plays every note: fewest out-of-reach notes firs
 });
 test('closest changes nothing when a tuning fits',()=>{const m=mel([57,59,62,64]);
   assert.deepEqual(K.recommendTunings(m,{closest:true}).map(x=>x.t),K.recommendTunings(m,{}).map(x=>x.t))});
+
+test('the hand moves after a long note rather than inside a run of 16ths', () => {
+  // the same notes; only where the long note sits changes. A change is needed somewhere between the low and the high group.
+  const ps = [52, 54, 55, 57, 64, 66, 67, 69];
+  const ev = ds => ps.map((m, i) => ({ ps: [m], d: ds[i] }));
+  const longBefore = K.finger(ev([.25, .25, .25, 1, .25, .25, .25, 1]), DAD), allShort = K.finger(ev(ps.map(() => .25)), DAD);
+  assert.ok(longBefore.toks && allShort.toks);
+  assert.ok(longBefore.cost < allShort.cost, 'a change after a quarter note is cheaper than one inside 16ths');
+  [[.25, .5, 1, 2], [.5, .25, 1, .25]].forEach(ds => { const p = ps.slice(0, 4); assert.ok(Math.abs(K.finger(p.map((m, i) => ({ ps: [m], d: ds[i] })), EAE).cost - K.fingerCost(p, p.map(() => false), EAE, 0, ds)) < 1e-9) });
+});

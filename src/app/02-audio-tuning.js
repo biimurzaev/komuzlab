@@ -84,7 +84,8 @@ function stroke(n,t,b,grid,slide){
   const used=new Map([[n.s,n.m],...(n.ex||[]).map(x=>[x.s,x.m])]),strs=strumMode==='12'?[1,2]:[1,2,3];
   for(const s of used.keys())if(!strs.includes(s))strs.push(s);
   const up=strumUp(b,grid);strs.sort((a,c)=>up?a-c:c-a);
-  strs.forEach((s,i)=>{const dt=t+i*0.018;if(s===n.s&&slide)slide(dt);else pluck(used.has(s)?used.get(s):tuning[s],dt,s,used.has(s)?1.15:0.6)})}
+  const clash=s=>!used.has(s)&&[1,6,11].includes(((tuning[s]-n.m)%12+12)%12); // буул: a clashing open string is damped
+  strs.filter(s=>!clash(s)).forEach((s,i)=>{const dt=t+i*0.018;if(s===n.s&&slide)slide(dt);else pluck(used.has(s)?used.get(s):tuning[s],dt,s,used.has(s)?1.15:0.6)})}
 document.querySelectorAll('[data-strum]').forEach(b=>b.onclick=()=>strumSet(b.dataset.strum));strumSet(strumMode);
 function unlockAudio(){loadSamples();removeEventListener('pointerdown',unlockAudio);removeEventListener('keydown',unlockAudio)}
 addEventListener('pointerdown',unlockAudio);addEventListener('keydown',unlockAudio);
