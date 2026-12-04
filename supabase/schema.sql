@@ -621,3 +621,26 @@ grant execute on function public.fav_links(uuid[]) to authenticated;
 grant execute on function public.norm(text), public.prefix_tsquery(text),
   public.song_search_vector(text, text, text, text), public.song_json_ok(jsonb),
   public.is_admin(), public.is_privileged() to anon, authenticated;
+
+-- ---------------------------------------------------------------------------------------------
+-- Plays: one row per person per shared song per day (what licensing deals pay on). Only the admin reads them.
+-- ---------------------------------------------------------------------------------------------
+create table if not exists public.plays (
+  song_id uuid not null references public.songs (id) on delete cascade,
+  player  uuid not null default auth.uid() references public.profiles (id) on delete cascade,
+  day     date not null default current_date,
+  primary key (song_id, player, day)
+);
+alter table public.plays enable row level security;
+revoke all on public.plays from anon;
+grant insert, select on public.plays to authenticated;
+drop policy if exists plays_insert on public.plays;
+create policy plays_insert on public.plays for insert to authenticated
+  with check (player = (select auth.uid()) and day = current_date
+              and exists (select 1 from public.songs s where s.id = song_id and s.visibility = 'shared'));
+drop policy if exists plays_admin on public.plays;
+create policy plays_admin on public.plays for select to authenticated using (public.is_admin());
+create or replace view public.song_plays with (security_invoker = true) as
+  select p.song_id, s.title, s.artist, s.data->'rights'->>'kind' as rights, count(*) as plays, count(distinct p.player) as players,
+         min(p.day) as first_day, max(p.day) as last_day
+  from public.plays p join public.songs s on s.id = p.song_id group by p.song_id, s.title, s.artist, s.data->'rights'->>'kind';

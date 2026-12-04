@@ -701,3 +701,12 @@ test('shareable: no pictures, at most 200 kB', () => {
   assert.strictEqual(C.shareable({ ...ok, tab: 'x'.repeat(150000) }), null);
   assert.strictEqual(C.shareable(null), 'size');
 });
+test('plays: one per person per shared song per day; private songs and guests are not counted', async () => {
+  const api = await signedIn({ storage: mem() });
+  const [row] = api.fake.seed(OTHER, [song(C.uuid(), 'Kara Jorgo', [62, 64, 66])]);
+  api.fake.as(U(1)); await api.played(row.id); await api.played(row.id);
+  api.fake.as(U(2)); await api.played(row.id);
+  assert.strictEqual(api.fake.server.plays.length, 2);
+  await api.played('not-a-song'); // ignored, never throws
+  assert.strictEqual(api.fake.server.plays.length, 2);
+});

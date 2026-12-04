@@ -959,6 +959,9 @@ body.wr-full #navTog,body.wr-full .topbar{display:none!important}
 .tabbar{view-transition-name:tabbar}.fab-play{view-transition-name:fabplay}
 ::view-transition-group(tabbar),::view-transition-group(fabplay){animation:none}
 body:not(.wr-full) .fab-play[data-mode="write"]{display:none!important}
+
+/* the whole songbook, opened from All N: books wrap into a grid */
+.covs.covs-all{flex-wrap:wrap;overflow:visible;row-gap:16px}
 </style>
 </head><body>
 <!-- icons: Phosphor Icons, regular weight (MIT licence, phosphoricons.com) -->
@@ -1171,6 +1174,7 @@ body:not(.wr-full) .fab-play[data-mode="write"]{display:none!important}
       <button class="chip" data-mode="section" aria-pressed="false" id="secModeBtn" hidden>Loop section</button>
       <button class="chip" id="swingBtn" aria-pressed="false" title="Play pairs of eighth notes long-short">Swing</button>
     </div>
+    <div class="row" role="group" aria-label="Sound"><span class="lbl">Sound</span><button class="chip" data-strum="pluck">Pluck</button><button class="chip" data-strum="all">All strings</button><button class="chip" data-strum="12">Strings 1+2</button></div>
     <div class="row" id="octRow"><span class="lbl">Octave</span>
       <button class="chip" id="octDown" aria-label="Whole song an octave lower">−</button>
       <span class="mono" id="octVal">0</span>
@@ -1596,6 +1600,8 @@ body:not(.wr-full) .fab-play[data-mode="write"]{display:none!important}
         <div class="seg" id="nvBgSeg" role="group" aria-label="Backdrop"><button data-nvbg="wall">Yurt wall</button><button data-nvbg="roof">Yurt roof</button><button data-nvbg="studio">Plain</button></div>
         <div class="lbl">On the neck</div>
         <div class="seg" id="nvNeckShow" role="group" aria-label="On the neck"><button data-nvneck="fingers">Fingers 1–4 + position</button><button data-nvneck="nums">Numbers 1–15</button></div>
+        <div class="lbl">Sound</div>
+        <div class="seg" role="group" aria-label="Sound"><button data-strum="pluck">Pluck</button><button data-strum="all">All strings</button><button data-strum="12">Strings 1+2</button></div>
         <label class="opt"><input type="checkbox" id="nvNames"><span>Note names</span></label>
         <label class="opt" hidden><input type="checkbox" id="nvReal"><span>Real samples</span></label>
         <label class="opt" id="nmWait"><input type="checkbox" id="nvWait"><span>Wait for me <small class="sub">the song waits until you play each note</small></span></label>
@@ -1654,13 +1660,15 @@ body:not(.wr-full) .fab-play[data-mode="write"]{display:none!important}
   <h2 id="pubTtl">Share to the library</h2>
   <p>Anyone will be able to find <b id="pubSong"></b>, open it and save a copy, with your name next to it.</p>
   <label class="fld" for="pubArtist">Artist or composer (optional)<input type="text" id="pubArtist" maxlength="200" autocomplete="off"></label>
+  <label class="fld" for="pubRights">Whose song is it?<select id="pubRights" required><option value="">Choose one</option><option value="traditional">Traditional, or its composer died long ago</option><option value="own">I wrote it</option><option value="allowed">Its author let me share it</option><option value="other">Someone else's song</option></select></label>
+  <p class="msg" id="pubRightsMsg" role="status"></p>
   <p>Only the song data is shared: the notes, tab and tuning. Scans and photos are never uploaded.</p>
   <div class="pdlg-act"><button type="button" class="btn ghost small" id="pubNo">Cancel</button><button type="submit" class="btn small" id="pubYes">Share</button></div>
 </form></dialog>
 <dialog class="pdlg" id="repDlg" aria-labelledby="repTtl"><form class="pdlg-in" method="dialog" id="repForm">
   <h2 id="repTtl">Report a song</h2>
   <p>Tell the admin what is wrong with <b id="repSong"></b>.</p>
-  <label class="fld" for="repWhy">Reason<select id="repWhy"><option>Wrong notes</option><option>Not a komuz tune</option><option>Offensive</option><option>Spam</option><option>Other</option></select></label>
+  <label class="fld" for="repWhy">Reason<select id="repWhy"><option>Wrong notes</option><option>Copyright: I own this song</option><option>Not a komuz tune</option><option>Offensive</option><option>Spam</option><option>Other</option></select></label>
   <label class="fld" for="repText">Anything to add (optional)<textarea id="repText" maxlength="300" rows="3"></textarea></label>
   <p class="msg err" id="repMsg" role="alert"></p>
   <div class="pdlg-act"><button type="button" class="btn ghost small" id="repNo">Cancel</button><button type="submit" class="btn small" id="repSend">Send report</button></div>
@@ -2150,7 +2158,15 @@ const NAMEPOS={'0.5':1,'1':2,'1.5':3,'2':4,'3':5,'4':7,'5':9};
 const MAXW=11;         // window 11 = frets 11–14 above the open string: the user reaches 8–9 steps past the first-position pinky (13, 14 squeezed); above position 5 costs more
 const NECK_DOTS=[2,4,5,7,9,13]; // painted dots on the fingerboard, semitones above the open string (same on all three strings)
 const onDot=off=>NECK_DOTS.includes(off);
-const S3_COST=4;     // string 3 is the hardest to play: worth a position change to avoid
+const S3_COST=2,S3_THUMB=0.5; // the thumb reaches string 3 where fingers 1 and 2 would press, but only on a long note (a quarter or more), never in a fast run     // string 3 is the hardest: a fretted note there costs more than on 1 or 2, still less than moving the hand
+// a position change inside a run of 16ths costs half again more
+// a high position is hard to reach, not to stay in: its full cost on arrival, a little per note while the hand stays
+const STAY=0.5;
+// position 1 is home: the hand is easiest near the nut, so every fretted note pays a little for each step away from it
+const HOME=0.1;
+// every jump costs about the same, whatever its size: one big jump beats several small ones
+const JUMP=10,JUMP_STEP=0.1;
+const brk=d=>d!=null&&d<0.5?1.5:1;
 const SUP={1:'¹',2:'²',3:'³'};
 const posTag=w=>POSNAME[w]||('+'+w);
 const isNote=t=>!!t&&t.f!=null;
@@ -2189,13 +2205,29 @@ function tokText(t){if(t.miss)return '';if(t.sec!=null)return '{'+String(t.sec).
 /* sounding pitch of a fretted/open note in window w */
 const pitchOf=(t,n,w)=>t[n.s]+(n.f===0?0:w+n.f-1);
 
+/* ===== Toom: KomuzLab's fingering planner (тоом = a hand position on the komuz neck). Its rules, cheapest first:
+   stay in one position (each position the song uses costs POS_PEN, each jump JUMP); move inside fast runs only when forced;
+   strings 1 and 2 before string 3 (the thumb takes string 3 on long notes); a high position costs on arrival, little while
+   the hand stays; position 1 is home (HOME: a little per step away, per note). ===== */
+/* the whole song in as few positions as it can: each position the song uses costs POS_PEN, so the fingering is tried
+   inside every set of up to 4 positions (fewer than the free fingering uses) and the cheapest total wins */
+const POS_PEN=8;
+const posCount=toks=>new Set(toks.filter(k=>isNote(k)&&k.f>0).map(k=>k.w)).size;
+function fewPositions(events,t,opts,r){
+  if(!r.toks)return r;const k0=posCount(r.toks);let best=r,bs=r.cost+POS_PEN*k0;if(k0<2)return r;
+  const cand=[];for(let w=1;w<=MAXW;w++)cand.push(w);
+  const sets=[];const pick=(i,cur,k)=>{if(cur.length===k){sets.push(cur.slice());return}for(let j=i;j<cand.length;j++){cur.push(cand[j]);pick(j+1,cur,k);cur.pop()}};
+  for(let k=1;k<Math.min(k0,5);k++)pick(0,[],k);
+  for(const ws of sets){if(POS_PEN*ws.length>=bs)continue;const q=finger(events,t,{...opts,ws,abort:bs-POS_PEN*ws.length});if(!q.toks)continue;
+    const sc=q.cost+POS_PEN*posCount(q.toks);if(sc<bs){bs=sc;best=q}}
+  return best}
 /* ---------- fingering ----------
    events: [{ps:[pitches], d, sl}], melody note = highest pitch. Returns {cost, toks|null}.
    opts.partial: a note no string reaches becomes a miss token {miss:true,m,d} (its time kept) instead of failing; miss = event indices.
    opts.abort: give up (aborted) once every path costs at least this much. */
 function finger(events,t,opts){
   opts=opts||{};const maxW=Math.min(MAXW,opts.maxW||MAXW),chords=!!opts.chords,partial=!!opts.partial;
-  const W=[];for(let w=1;w<=maxW;w++)W.push(w);
+  const W=[];for(let w=1;w<=maxW;w++)if(!opts.ws||opts.ws.includes(w))W.push(w);
   const n=events.length;if(!n)return {cost:0,toks:[]};
   const INF=1e9;
   const mel=events.map(e=>Math.max(...e.ps));
@@ -2213,10 +2245,10 @@ function finger(events,t,opts){
       W.forEach((pw,pwi)=>{
         if(prev[pwi].c>=INF)return;let c=prev[pwi].c;
         if(op.off===0){if(pw!==w)return}
-        else if(pw!==w)c+=2+Math.abs(pw-w)*0.6+(POSNAME[w]?0:0.4);
+        else if(pw!==w)c+=(JUMP+Math.abs(pw-w)*JUMP_STEP)*brk(i>0?events[i-1].d:null)+(POSNAME[w]?0:0.4);
         if(i>0){const pop=trail[i-1][pwi].op;if(pop&&pop.s!==op.s)c+=(events[i-1].sl)?2.5:0.25;if(events[i-1].sl&&op.off===0)c+=1.5}
-        if(op.s===3)c+=op.off===0?S3_COST*0.4:S3_COST; // an open string 3 is easier than fretting it
-        if(op.off>0){c+=high(w);if(op.off-w+1===4)c+=0.1}
+        if(op.s===3)c+=op.off===0?S3_COST*0.4:op.off-w<2&&events[i].d>=1?S3_THUMB:S3_COST; // an open string 3 is easier than fretting it
+        if(op.off>0){c+=high(w)*(pw===w?STAY:1)+HOME*Math.abs(w-2);if(op.off-w+1===4)c+=0.1}
         if(c<cur[wi].c)cur[wi]={c,bk:pwi,op};
       })})});
     trail.push(cur);prev=cur;
@@ -2279,7 +2311,7 @@ function fitMelody(mel,t,opts){
   let best=null;
   for(const k of ks){
     if(!top.every(m=>reachable(m+12*k,t)))continue;
-    const r=finger(evAt(k),t,{chords});if(!r.toks)continue;
+    const r=fewPositions(evAt(k),t,{chords},finger(evAt(k),t,{chords}));if(!r.toks)continue;
     if(opts.oct==null&&k===0&&!opts.cheapest){best={toks:r.toks,oct:0,cost:r.cost};break} // as written whenever it fits
     const sc=r.cost+Math.abs(k)*0.05;
     if(!best||sc<best.sc)best={sc,toks:r.toks,oct:k,cost:r.cost};
@@ -2305,7 +2337,7 @@ const tdist=(a,b)=>a&&b?Math.abs(a[1]-b[1])+Math.abs(a[2]-b[2])+Math.abs(a[3]-b[
 /* finger's cost alone (same steps, same ties), on plain arrays: melody tops, slide flags. For ranking many tunings. */
 const HIGHW=new Float64Array(MAXW+1),PENW=new Float64Array(MAXW+1);
 for(let w=1;w<=MAXW;w++){HIGHW[w]=(w>5?0.8:0)+(w>7?1.5:0)+(w>9?3:0)+(w>10?3:0);PENW[w]=POSNAME[w]?0:0.4}
-function fingerCost(top,sl,t,lim){
+function fingerCost(top,sl,t,lim,du){
   const n=top.length,INF=1e9;if(!n)return 0;lim=lim||INF;
   let pc=new Float64Array(MAXW+1),ps=new Int8Array(MAXW+1),cc=new Float64Array(MAXW+1),cs=new Int8Array(MAXW+1);
   for(let w=1;w<=MAXW;w++)pc[w]=Math.abs(w-2)*0.15+PENW[w];
@@ -2314,10 +2346,10 @@ function fingerCost(top,sl,t,lim){
     for(let w=1;w<=MAXW;w++){let best=INF,bs=0;
       for(let s=1;s<=3;s++){const off=m-t[s];if(off<0||off>REACH)continue;if(off>0&&(off<w||off>w+3))continue;
         for(let pw=1;pw<=MAXW;pw++){let c=pc[pw];if(c>=INF)continue;
-          if(off===0){if(pw!==w)continue}else if(pw!==w)c+=2+Math.abs(pw-w)*0.6+PENW[w];
+          if(off===0){if(pw!==w)continue}else if(pw!==w)c+=(JUMP+Math.abs(pw-w)*JUMP_STEP)*brk(i>0&&du?du[i-1]:null)+PENW[w];
           if(i>0){const pop=ps[pw];if(pop&&pop!==s)c+=psl?2.5:0.25;if(psl&&off===0)c+=1.5}
-          if(s===3)c+=off===0?S3_COST*0.4:S3_COST;
-          if(off>0){c+=HIGHW[w];if(off-w+1===4)c+=0.1}
+          if(s===3)c+=off===0?S3_COST*0.4:off-w<2&&du&&du[i]>=1?S3_THUMB:S3_COST;
+          if(off>0){c+=HIGHW[w]*(pw===w?STAY:1)+HOME*Math.abs(w-2);if(off-w+1===4)c+=0.1}
           if(c<best){best=c;bs=s}}}
       cc[w]=best;cs[w]=bs;if(best<mn)mn=best}
     if(mn>=INF)return INF;
@@ -2332,7 +2364,7 @@ function recommendTunings(mel,opts){
   const src=shiftSections(mel,opts.secOct);if(!src.length)return [];
   const top=tops(src),mn=Math.min(...top),mx=Math.max(...top);
   const sl=src.length>N?src.slice(0,N):src,stop=tops(sl),ssl=sl.map(x=>!!x[3]);
-  const key=stop.join(',')+'|'+ssl.map(x=>x?1:0).join('');
+  const sdu=sl.map(x=>x[1]),key=stop.join(',')+'|'+ssl.map(x=>x?1:0).join('')+'|'+sdu.join(',');
   let memo=recCache.get(key);if(!memo){memo=new Map();recCache.set(key,memo);if(recCache.size>8)recCache.delete(recCache.keys().next().value)}
   const rk='res|'+(sl===src?'':top.join(','))+'|'+lo+'|'+hi+'|'+limit+'|'+(opts.closest?'c':'')+(cur?cur[1]+','+cur[2]+','+cur[3]:'');
   if(memo.has(rk))return memo.get(rk).map(x=>({...x,t:{...x.t}}));
@@ -2348,7 +2380,7 @@ function recommendTunings(mel,opts){
     for(const c of cands){
       if(c.extra>=bound)continue;
       let cost=memo.get(c.mk);
-      if(cost==null){cost=fingerCost(kt,ssl,c.t,bound<Infinity?bound-c.extra:0);
+      if(cost==null){cost=fingerCost(kt,ssl,c.t,bound<Infinity?bound-c.extra:0,sdu);
         if(cost<0)continue; // pruned: not stored, a looser bound later may still need it
         if(cost>=1e9)cost=Infinity;memo.set(c.mk,cost)}
       if(cost===Infinity)continue;
@@ -2364,7 +2396,7 @@ function recommendTunings(mel,opts){
       const used=[1,2,3].filter(s=>r.toks.some(q=>q.s===s));
       if(out.some(p=>p.oct===k&&used.every(s=>p.t[s]===x.t[s])))continue; // same fingering: differs only on a string it never uses
       let cost=x.cost;
-      if(sl!==src){const full=fingerCost(top.map(m=>m+12*k),src.map(e=>!!e[3]),x.t);if(full>=1e9)continue;cost=full}
+      if(sl!==src){const full=fingerCost(top.map(m=>m+12*k),src.map(e=>!!e[3]),x.t,0,src.map(e=>e[1]));if(full>=1e9)continue;cost=full}
       out.push({t:x.t,oct:k,cost,score:x.score})}
     if(out.length>=limit)break;
   }
@@ -2386,7 +2418,7 @@ function closestTunings(src,top,o){
   for(const x of cands){if(out.length>=o.limit)break;if(x.misses>cands[0].misses+3)break;
     if(out.some(p=>tdist(p.t,x.t)<2))continue;
     const keep=top.map((m,i)=>playable(m+12*x.oct,x.t)?i:-1).filter(i=>i>=0);
-    const cost=fingerCost(keep.map(i=>top[i]+12*x.oct),keep.map(i=>sl[i]),x.t);if(cost>=1e9)continue;
+    const cost=fingerCost(keep.map(i=>top[i]+12*x.oct),keep.map(i=>sl[i]),x.t,0,keep.map(i=>src[i][1]));if(cost>=1e9)continue;
     out.push({t:x.t,oct:x.oct,cost,score:cost+x.pre,misses:x.misses})}
   return out.sort((x,y)=>x.misses-y.misses||Math.abs(x.oct)-Math.abs(y.oct)||x.score-y.score);
 }
@@ -4039,6 +4071,7 @@ function core(be, o) {
       case 'fav:del': return be.favDelete(e.id);
       case 'favupd:put': return be.favUpdate(e.id, p);
       case 'report:put': return be.report(p);
+      case 'play:put': return be.play(p);
       default: return Promise.resolve();
     }
   }
@@ -4052,7 +4085,7 @@ function core(be, o) {
       try { await send(e); } catch (err) {
         if (isNet(err)) break;
         // already there (the answer to an earlier send was lost): done
-        if (err && err.code === '23505' && (e.kind === 'fav' || e.kind === 'report')) { drop(e); res.sent++; continue; }
+        if (err && err.code === '23505' && (e.kind === 'fav' || e.kind === 'report' || e.kind === 'play')) { drop(e); res.sent++; continue; }
         drop(e); res.failed.push({ entry: e, error: err });
         if (refused.size > 50) refused.clear(); refused.set(e.seq, err);
         errSubs.forEach(f => { try { f(err, e); } catch (x) {} });
@@ -4240,6 +4273,8 @@ function core(be, o) {
       const r = String(reason == null ? '' : reason).trim().slice(0, 500) || 'Other';
       await write('report', songId, 'put', { song_id: songId, reason: r });
     },
+    /* someone opened a shared song: counted once per person per song per day; never throws */
+    async played(songId) { if (!user || !isUuid(songId)) return; try { await write('play', songId, 'put', { song_id: songId }); } catch (e) {} },
     /* is the signed-in account the admin (profiles.is_admin)? false for guests and when it cannot be asked */
     async isAdmin() {
       const u = user; if (!u) return false;
@@ -4438,6 +4473,7 @@ function supabaseBackend(o) {
     search: p => q(c => c.rpc('search_songs', p)),
     recommended: lim => q(c => c.rpc('recommended', { lim })),
     report: row => q(c => c.from('reports').insert(row)),
+    play: row => q(c => c.from('plays').insert(row)),
     review: (song, action) => q(c => c.rpc('review_song', { song, action })),
     pin: (id, on) => q(c => c.from('songs').update({ pinned: on }).eq('id', id).select('id,pinned')),
     deleteAccount: () => q(c => c.rpc('delete_my_account')),
@@ -4469,7 +4505,7 @@ function fake(o) {
   o = o || {};
   const st = mkStorage(o.storage);
   const DEF_USER = { id: '00000000-0000-4000-8000-000000000001', name: 'Test Player', firstName: 'Test', avatar: null, email: 'test@example.com' };
-  const fresh = () => ({ profiles: {}, songs: [], shelves: [], favourites: [], reports: [], session: null, clock: 0 });
+  const fresh = () => ({ profiles: {}, songs: [], shelves: [], favourites: [], reports: [], plays: [], session: null, clock: 0 });
   const db = (o.persist && st.get(FAKE_KEY)) || fresh();
   const save = () => { if (o.persist) st.set(FAKE_KEY, db); };
   let offline = !!o.offline, down = false; // down: online, but the server answers with an error
@@ -4591,6 +4627,13 @@ function fake(o) {
       return visible().filter(r => r.pinned || r.created_at < old)
         .sort((a, b) => (b.pinned - a.pinned) || (a.ease == null) - (b.ease == null) || (a.ease || 0) - (b.ease || 0) || b.updated_at.localeCompare(a.updated_at))
         .slice(0, lim).map(sharedRow);
+    },
+    async play(row) {
+      chk(); const uid = me(), s = db.songs.find(r => r.id === row.song_id), day = new Date(ts()).toISOString().slice(0, 10);
+      if (!s || s.visibility !== 'shared') throw appErr('42501', 'cannot count this song');
+      db.plays = db.plays || [];
+      if (db.plays.some(r => r.song_id === row.song_id && r.player === uid && r.day === day)) throw appErr('23505', 'already counted');
+      db.plays.push({ song_id: row.song_id, player: uid, day }); save();
     },
     async report(row) {
       chk(); const uid = me(), s = db.songs.find(r => r.id === row.song_id);
@@ -5705,6 +5748,21 @@ function glide(m,when=0,str,gt=0.08){
   v.m=m;
 }
 function strum(ms){ms.forEach((m,i)=>pluck(m,i*0.022,3-i))}
+/* How songs sound: 'pluck' = only the fretted note; 'all' / '12' = a stroke across all strings / strings 1+2 (open strings ring).
+   The hand moves on the song's shortest note (never finer than a 16th): even steps strum down (string 3 to 1), odd steps up. */
+let strumMode=(()=>{try{return localStorage.getItem('komuz-strum')||'pluck'}catch(e){return 'pluck'}})();
+function strumSet(v){strumMode=v;try{localStorage.setItem('komuz-strum',v)}catch(e){}
+  document.querySelectorAll('[data-strum]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.strum===v)))}
+const strumGrid=ds=>Math.max(0.25,Math.min(1,...ds.filter(d=>d>0)));
+const strumUp=(b,grid)=>Math.round(b/grid+1e-6)%2===1;
+/* note n {m,s,ex} at time t, beat b; slide(dt) plays the melody string when it glides */
+function stroke(n,t,b,grid,slide){
+  const used=new Map([[n.s,n.m],...(n.ex||[]).map(x=>[x.s,x.m])]),strs=strumMode==='12'?[1,2]:[1,2,3];
+  for(const s of used.keys())if(!strs.includes(s))strs.push(s);
+  const up=strumUp(b,grid);strs.sort((a,c)=>up?a-c:c-a);
+  const clash=s=>!used.has(s)&&[1,6,11].includes(((tuning[s]-n.m)%12+12)%12); // буул: a clashing open string is damped
+  strs.filter(s=>!clash(s)).forEach((s,i)=>{const dt=t+i*0.018;if(s===n.s&&slide)slide(dt);else pluck(used.has(s)?used.get(s):tuning[s],dt,s,used.has(s)?1.15:0.6)})}
+document.querySelectorAll('[data-strum]').forEach(b=>b.onclick=()=>strumSet(b.dataset.strum));strumSet(strumMode);
 function unlockAudio(){loadSamples();removeEventListener('pointerdown',unlockAudio);removeEventListener('keydown',unlockAudio)}
 addEventListener('pointerdown',unlockAudio);addEventListener('keydown',unlockAudio);
 
@@ -6333,9 +6391,10 @@ function playRange(from,to,row,after){
   updateLineUI();
   const spb=60/Number($('tempo').value);const pos=[];let acc=0;staffNotes.forEach(n=>{pos.push(acc);acc+=n.d});
   const map=b=>player.swing?swT(b):b,tOf=b=>(map(b)-map(pos[from]))*spb+0.05;
-  for(let i=from;i<=to;i++){const n=staffNotes[i],p=staffNotes[i-1],t=tOf(pos[i]);
-    if(i>from&&p&&p.sl&&p.s===n.s)glide(n.m,t,n.s,Math.min(0.12,p.d*spb*0.5));else pluck(n.m,t,n.s);
-    (n.ex||[]).forEach(x=>pluck(x.m,t,x.s));
+  const grid=strumGrid(staffNotes.map(n=>n.d));
+  for(let i=from;i<=to;i++){const n=staffNotes[i],p=staffNotes[i-1],t=tOf(pos[i]),sl=i>from&&p&&p.sl&&p.s===n.s?dt=>glide(n.m,dt,n.s,Math.min(0.12,p.d*spb*0.5)):null;
+    if(strumMode!=='pluck')stroke(n,t,pos[i],grid,sl);
+    else{if(sl)sl(t);else pluck(n.m,t,n.s);(n.ex||[]).forEach(x=>pluck(x.m,t,x.s))}
     Transport.timer(()=>markNow(i),t*1000)}
   Transport.timer(after,tOf(pos[to]+staffNotes[to].d)*1000+120);
 }
@@ -6646,6 +6705,7 @@ function cloudStart(){
   cloud=cloudCfg.fake?KCloud.fake({persist:true}):KCloud.create({url:cloudCfg.url,anonKey:cloudCfg.anonKey,redirectTo:location.origin+location.pathname});
   cloud.onAuth(u=>{cloudAuth(u)});
   cloud.onError((e,ent)=>{
+    if(ent&&ent.kind==='play')return; // a play count the server refused: nothing the user changed
     // a refused share: the song goes back to private here and in the account, and loses its "Shared" tag
     if(ent&&ent.kind==='song'&&ent.op==='put'&&ent.payload&&ent.payload.visibility==='shared'){const sg=songs.find(x=>x.id===ent.id);
       if(sg&&sg.visibility==='shared'){sg.visibility='private';cloudPut(sg);shelfSig='';SH.key=null;renderSongs();cloudToast('Could not share “'+(sg.title||'Untitled')+'”. It stays private.');return}}
@@ -7624,9 +7684,9 @@ function nvWaitOff(){const w=nvWt;if(nvPlaying&&w)nvPause();nvWt=null;$('nvWait'
 $('nvWait').onchange=e=>nvWaitSet(e.target.checked);
 document.addEventListener('visibilitychange',()=>{if(document.hidden)nvWaitOff()});
 /* a note as the tab says: a slide from the note just played on the same string glides, else a pluck; chord tones pluck */
-function nvSound(k,dt){const ev=nvSong.tl.ev,e=ev[k],p=ev[k-1];
-  if(p&&p.sl&&p.s===e.s&&nvPrevK===k-1)glide(e.m,dt,e.s,Math.min(.12,p.d*30/nvClock.bpm));else pluck(e.m,dt,e.s);
-  e.ex.forEach(x=>pluck(x.m,dt,x.s));nvPrevK=k}
+function nvSound(k,dt){const ev=nvSong.tl.ev,e=ev[k],p=ev[k-1],sl=p&&p.sl&&p.s===e.s&&nvPrevK===k-1?t=>glide(e.m,t,e.s,Math.min(.12,p.d*30/nvClock.bpm)):null;
+  if(strumMode!=='pluck'){if(nvSong.grid==null)nvSong.grid=strumGrid(ev.map(x=>x.d));stroke(e,dt,e.b,nvSong.grid,sl)}
+  else{if(sl)sl(dt);else pluck(e.m,dt,e.s);e.ex.forEach(x=>pluck(x.m,dt,x.s))}nvPrevK=k}
 /* move the clock; while playing the queued notes are cut and queued again from there */
 function nvSeek(beat){const r=nvRng(),now=nvAudioNow();
   nvClock=KNeck.seek(nvClock,nvSong.tl,Math.max(r.a,Math.min(r.b,beat)),now);
@@ -7997,6 +8057,8 @@ function sharedMenu(h,btn){const own=!!acctUid&&h.owner===acctUid;menuOpen(btn,m
 function builtinRow(x){
   return libRow({title:x.src.title,meta:[x.src.by,x.e.tuning?tuningName(x.e.tuning):null].filter(Boolean).join(' · '),
     level:KLib.levelOf(x.e.score),strip:x.e.tuning?stripOf(x.sg,x.e.tuning):null,song:x.sg,tun:x.e.tuning,open:()=>openBuiltin(x),menu:b=>libMenu(x,b)})}
+function sbRow(s){const it=sbItem(s),t=KLib.normTuning(s.tuning);
+  return libRow({title:s.title,meta:['Songbook p. '+s.bookPage,t?tuningName(t):null].filter(Boolean).join(' · '),strip:t?stripOf(s,t):null,song:s,tun:t,open:()=>openDetail(it),menu:b=>menuOpen(b,m=>{menuItem(m,'Open',()=>{menuClose();openItem(it)})})})}
 /* a built-in opens in the tuning its row names (the one it was ranked in) */
 function openBuiltin(x){if(x.e.tuning&&tuningKey(x.e.tuning)!==tuningKey(tuning)){tuning={...x.e.tuning};renderTuning()}openItem(libItem(x))}
 function listInto(el,rows){el.innerHTML='';el.setAttribute('role','list');rows.forEach(r=>el.appendChild(r))}
@@ -8027,14 +8089,26 @@ function renderShelves(){
     if(LB.ren&&LB.ren.id===s.id)shelfRenameField(sec,s)});
   bookRow(el,'Recent',mine.slice().sort((a,b)=>(b.updated||0)-(a.updated||0)).slice(0,COV_MAX).map(sg=>({it:myItem(sg)})));
   bookRow(el,'Easy to start',firstPicks().map(x=>({it:Object.assign(libItem(x),{_x:x})})));
+  if(SB){const row=bookRow(el,'Komuz songbook',sbAll?sbRows():sbRows().slice(0,COV_MAX));
+    if(row&&!sbAll&&SB.length>COV_MAX){const b=document.createElement('button');b.type='button';b.className='cov more';b.innerHTML='<span class="bk"><span>All '+SB.length+'</span></span><span class="ct">See the list</span>';
+      b.onclick=()=>{sbAll=true;shelfSig='';renderShelves()};row.appendChild(b)}
+    if(row&&sbAll)row.classList.add('covs-all')}
+  else sbLoad();
   $('shelfNew').hidden=list.length>=KLib.MAX_SHELVES}
 /* a row of books that is not one of your shelves (phones only, in CSS): opens the song page */
+/* the komuz songbook (songbook.json next to the page): traditional küüs read from the scanned book, not yet checked by ear */
+let SB=null,sbBusy=false,sbAll=false;
+function sbLoad(){if(SB||sbBusy)return;sbBusy=true;fetch('songbook.json').then(r=>r.ok?r.json():null).then(d=>{SB=(d&&d.songs||[]).map(s=>({...s,rights:{kind:'traditional',source:'Komuz songbook, page '+s.bookPage}}))})
+  .catch(()=>{SB=[]}).finally(()=>{sbBusy=false;shelfSig='';if(SB.length){renderShelves();if(LB.tab==='shared')renderShared()}})}
+function sbItem(s){return {...savedItem(s),kind:'shared',key:'sb:'+s.id,by:'Komuz songbook · page '+s.bookPage,
+  desc:'A traditional küü from the komuz songbook (page '+s.bookPage+'). KomuzLab read it from the scan and nobody has checked it by ear yet, so some notes may be off.'}}
+function sbRows(){return (SB||[]).map(s=>({it:sbItem(s)}))}
 function bookRow(el,name,rows){if(!rows.length)return;const sec=document.createElement('section');sec.className='shelf shelf-x';sec.setAttribute('aria-label',name);
   sec.innerHTML='<div class="shelf-hd"><h2></h2></div>';sec.querySelector('h2').textContent=name;const row=document.createElement('div');row.className='covs';
   rows.forEach(({it},i)=>{const b=document.createElement('button');b.type='button';b.className='cov';b.title=it.title||'Untitled';
     b.innerHTML=`<span class="bk"><svg viewBox="0 0 120 170" aria-hidden="true">${coverArt(it,'x'+hashStr(name)%999+'_'+i+'_')}</svg></span><span class="ct"></span>`;
     b.querySelector('.ct').textContent=it.title||'Untitled';b.onclick=()=>openDetail(it,b);row.appendChild(b)});
-  sec.appendChild(row);el.appendChild(sec)}
+  sec.appendChild(row);el.appendChild(sec);return row}
 function renderAll(){
   const el=$('songList');if(!el||!shelves)return;
   const songs=myAll(); // here "songs" are all of yours, the saved copies included
@@ -8064,9 +8138,9 @@ function builtinMatches(){const all=libSongs(),by=new Map(all.map(x=>[x.sg,x]));
 function renderShared(){const el=$('libList');if(!el)return;const on=cloudOn();
   $('shSoon').hidden=on;$('shFilt').hidden=!on;
   if(!on){$('shNote').hidden=true;$('shMore').hidden=true;$('shHint').hidden=true;
-    const res=builtinMatches();
-    if(!res.length){el.innerHTML='';el.removeAttribute('role');el.appendChild(emptyNote('No melodies match “'+LB.q+'”.'));return}
-    listInto(el,res.map(builtinRow));return}
+    const res=builtinMatches(),sb=SB?KLib.searchLocal(SB,{q:LB.q}):[];if(!SB)sbLoad();
+    if(!res.length&&!sb.length){el.innerHTML='';el.removeAttribute('role');el.appendChild(emptyNote('No melodies match “'+LB.q+'”.'));return}
+    listInto(el,res.map(builtinRow).concat(sb.map(sbRow)));return}
   if(SH.key!==sharedKey()){sharedLoad(false);return}
   sharedDraw()}
 const sharedKey=()=>JSON.stringify([LB.q,SH.tune,SH.level]);
@@ -8141,17 +8215,19 @@ function dlgOpen(d,from){d._from=from||null;if(!d.open)try{d.showModal()}catch(e
 ['pubDlg','repDlg','admDlg'].forEach(id=>{const d=$(id);d.addEventListener('click',e=>{if(e.target===d)d.close()});
   d.addEventListener('close',()=>{const b=d._from;d._from=null;if(b&&b.isConnected)try{b.focus({preventScroll:true})}catch(e){}})});
 let pubFor=null,repFor=null;
-function publishOpen(sg,from){pubFor=sg;$('pubSong').textContent='“'+(sg.title||'Untitled')+'”';$('pubArtist').value=sg.artist||'';dlgOpen($('pubDlg'),from);$('pubArtist').focus()}
+function publishOpen(sg,from){pubFor=sg;$('pubSong').textContent='“'+(sg.title||'Untitled')+'”';$('pubArtist').value=sg.artist||'';$('pubRights').value=sg.rights&&sg.rights.kind||'';$('pubRightsMsg').textContent='';dlgOpen($('pubDlg'),from);$('pubArtist').focus()}
 /* shared = the song's data only (KCloud sends the song doc; scans never leave the device), with its ease score */
-function publishSet(sg,on,artist){if(!acct||!songs.includes(sg))return;
+function publishSet(sg,on,artist,rights){if(!acct||!songs.includes(sg))return;
   if(on){const a=String(artist||'').trim().slice(0,200),why=KCloud.shareable(a?{...sg,artist:a}:sg);
     if(why){cloudToast(why==='image'?'This song holds a picture, so it cannot be shared.':'This song is too large to share.');return}
-    if(a)sg.artist=a;else delete sg.artist;sg.ease=easeCalc(sg);sg.visibility='shared'}
+    if(a)sg.artist=a;else delete sg.artist;if(rights)sg.rights={kind:rights,at:Date.now()};sg.ease=easeCalc(sg);sg.visibility='shared'}
   else sg.visibility='private';
   cloudPut(sg);shelfSig='';SH.key=null;SH.rec=null;renderSongs();
   cloudToast(!on?'No longer shared. Copies people saved stay with them.':cloud.online()?'Shared. Others can find it in the Shared library.':'It will be shared when you are back online.')}
 $('pubNo').onclick=()=>$('pubDlg').close();
-$('pubForm').addEventListener('submit',e=>{e.preventDefault();const sg=pubFor;pubFor=null;$('pubDlg').close();if(sg)publishSet(sg,true,$('pubArtist').value)});
+$('pubRights').addEventListener('change',()=>{$('pubRightsMsg').textContent=$('pubRights').value==='other'?'Songs by other people stay in your own library for now. KomuzLab can share them once it has the rights.':''});
+$('pubForm').addEventListener('submit',e=>{e.preventDefault();const r=$('pubRights').value;if(!r||r==='other'){$('pubRights').focus();return}
+  const sg=pubFor;pubFor=null;$('pubDlg').close();if(sg)publishSet(sg,true,$('pubArtist').value,r)});
 function reportOpen(h,from){repFor=h;$('repSong').textContent='“'+(h.title||'Untitled')+'”';$('repWhy').selectedIndex=0;$('repText').value='';$('repMsg').textContent='';dlgOpen($('repDlg'),from);$('repWhy').focus()}
 $('repNo').onclick=()=>$('repDlg').close();
 $('repForm').addEventListener('submit',async e=>{e.preventDefault();const h=repFor;if(!h||!acct)return;
@@ -8228,6 +8304,7 @@ function hearItem(it){if(!it||!it.n)return;const f=itemFit(it);const sh=f.ok?f.l
     T.timer(()=>T.end(),(0.05+(sw?swT(b):b)*spb)*1000+150)})}
 /* open a song on the Play screen (#/play); a saved song with only chords opens in Chords */
 function openItem(it){if(!it||!it.src)return;Transport.stop();menuClose();
+  if(it.kind==='shared'&&acct){const id=String(it.key||'').startsWith('sh:')?it.key.slice(3):it.src.fromId;if(id)acct.played(id)}
   // openSaved is told to stay, so this adds exactly one history entry (Songs → Play or Chords) and Back returns to Songs
   if(it.kind==='lib'){if(openLib(it.src)===false)return}else openSaved(it.src,{stay:true});
   homeRemember(it);setView(openView(it.kind,it.src))}

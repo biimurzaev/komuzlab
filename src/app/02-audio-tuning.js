@@ -72,6 +72,21 @@ function glide(m,when=0,str,gt=0.08){
   v.m=m;
 }
 function strum(ms){ms.forEach((m,i)=>pluck(m,i*0.022,3-i))}
+/* How songs sound: 'pluck' = only the fretted note; 'all' / '12' = a stroke across all strings / strings 1+2 (open strings ring).
+   The hand moves on the song's shortest note (never finer than a 16th): even steps strum down (string 3 to 1), odd steps up. */
+let strumMode=(()=>{try{return localStorage.getItem('komuz-strum')||'pluck'}catch(e){return 'pluck'}})();
+function strumSet(v){strumMode=v;try{localStorage.setItem('komuz-strum',v)}catch(e){}
+  document.querySelectorAll('[data-strum]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.strum===v)))}
+const strumGrid=ds=>Math.max(0.25,Math.min(1,...ds.filter(d=>d>0)));
+const strumUp=(b,grid)=>Math.round(b/grid+1e-6)%2===1;
+/* note n {m,s,ex} at time t, beat b; slide(dt) plays the melody string when it glides */
+function stroke(n,t,b,grid,slide){
+  const used=new Map([[n.s,n.m],...(n.ex||[]).map(x=>[x.s,x.m])]),strs=strumMode==='12'?[1,2]:[1,2,3];
+  for(const s of used.keys())if(!strs.includes(s))strs.push(s);
+  const up=strumUp(b,grid);strs.sort((a,c)=>up?a-c:c-a);
+  const clash=s=>!used.has(s)&&[1,6,11].includes(((tuning[s]-n.m)%12+12)%12); // буул: a clashing open string is damped
+  strs.filter(s=>!clash(s)).forEach((s,i)=>{const dt=t+i*0.018;if(s===n.s&&slide)slide(dt);else pluck(used.has(s)?used.get(s):tuning[s],dt,s,used.has(s)?1.15:0.6)})}
+document.querySelectorAll('[data-strum]').forEach(b=>b.onclick=()=>strumSet(b.dataset.strum));strumSet(strumMode);
 function unlockAudio(){loadSamples();removeEventListener('pointerdown',unlockAudio);removeEventListener('keydown',unlockAudio)}
 addEventListener('pointerdown',unlockAudio);addEventListener('keydown',unlockAudio);
 

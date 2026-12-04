@@ -51,7 +51,7 @@ test('recommendations: ranking is fast enough for a 200-note song',()=>{
   const t0=Date.now();K.recommendTunings(mel(ps).map((x,i)=>[x[0],i%3?0.5:1,null,false]),{cur:DAD});assert.ok(Date.now()-t0<1500)});
 test('fingerCost matches finger',()=>{
   const ps=[57,59,62,64,66,69,71,69,66,64,62,59,57,55,52,50,52,55,57];
-  [DAD,EAE,{1:55,2:59,3:50}].forEach(t=>{const a=K.finger(ps.map(m=>({ps:[m],d:1})),t);assert.ok(Math.abs(a.cost-K.fingerCost(ps,ps.map(()=>false),t))<1e-9)})});
+  [DAD,EAE,{1:55,2:59,3:50}].forEach(t=>{const a=K.finger(ps.map(m=>({ps:[m],d:1})),t);assert.ok(Math.abs(a.cost-K.fingerCost(ps,ps.map(()=>false),t,0,ps.map(()=>1)))<1e-9)})});
 test('partial fit marks exactly the out-of-reach notes and keeps every duration',()=>{
   const m=[[[57],1,null,false],[[59],0.5,null,false],[[74],1.5,null,false],[[62],1,null,false],[[76],2,null,false],[[60],0.25,null,false]];
   assert.equal(K.fitMelody(m,DAD,{oct:0}).toks,null);
@@ -88,3 +88,54 @@ test('closest tunings when none plays every note: fewest out-of-reach notes firs
 });
 test('closest changes nothing when a tuning fits',()=>{const m=mel([57,59,62,64]);
   assert.deepEqual(K.recommendTunings(m,{closest:true}).map(x=>x.t),K.recommendTunings(m,{}).map(x=>x.t))});
+
+test('the hand moves after a long note rather than inside a run of 16ths', () => {
+  // the same notes; only where the long note sits changes. A change is needed somewhere between the low and the high group.
+  const ps = [52, 54, 55, 57, 64, 66, 67, 69];
+  const ev = ds => ps.map((m, i) => ({ ps: [m], d: ds[i] }));
+  const longBefore = K.finger(ev([.25, .25, .25, 1, .25, .25, .25, 1]), DAD), allShort = K.finger(ev(ps.map(() => .25)), DAD);
+  assert.ok(longBefore.toks && allShort.toks);
+  assert.ok(longBefore.cost < allShort.cost, 'a change after a quarter note is cheaper than one inside 16ths');
+  [[.25, .5, 1, 2], [.5, .25, 1, .25]].forEach(ds => { const p = ps.slice(0, 4); assert.ok(Math.abs(K.finger(p.map((m, i) => ({ ps: [m], d: ds[i] })), EAE).cost - K.fingerCost(p, p.map(() => false), EAE, 0, ds)) < 1e-9) });
+});
+
+test('a short dip stays up the neck on string 1 instead of jumping down to position 3 and back', () => {
+  // Mi·Si·Sol, a passage at +10 with three notes that position 3 also reaches (the user's screenshot)
+  const t = { 1: 55, 2: 59, 3: 52 }, seq = [71, 72, 65, 67, 63, 72, 68, 71];
+  const r = K.finger(seq.map(m => ({ ps: [m], d: .5 })), t);
+  assert.equal(r.toks.filter(k => k.pos != null).length, 1, r.toks.map(K.tokText).join(' '));
+});
+
+test('one big jump beats several small ones', () => {
+  // Re·La·Re: the old cost went [4] [5] [+11] [5] (three small jumps); one jump to [+11] plays the rest in one place
+  const t = { 1: 50, 2: 57, 3: 50 }, seq = [67, 64, 66, 69, 68, 71, 68, 68];
+  const r = K.finger(seq.map(m => ({ ps: [m], d: .5 })), t);
+  assert.ok(r.toks.filter(k => k.pos != null).length <= 2, r.toks.map(K.tokText).join(' '));
+});
+
+test('Attack on Titan in Mi·Si·Sol stays in position 4 and takes a note on string 3 rather than moving', () => {
+  const d = require('./fixtures/songs/s1794560000000.json');
+  const mel = d.mel.map(x => Array.isArray(x) ? x : [x.p, x.b, x.sec || null, !!x.sl]);
+  const r = K.fitMelody(mel, { 1: 55, 2: 59, 3: 52 }, { chordMode: 'melody' });
+  const theme = [];for (const k of r.toks) { if (k.sec === 'Climb') break; if (k.pos != null) theme.push(K.posTag(k.pos)) }
+  assert.deepEqual(theme, ['4'], 'the user\'s fingering: 10² 10¹ 8² 9¹ … 8³, the whole theme in position 4');
+  const all = r.toks.filter(k => k.pos != null).map(k => K.posTag(k.pos));
+  assert.ok(all.length <= 3, 'three positions for the whole song: ' + all.join(' '));
+});
+
+test('the whole song fits in as few positions as it can', () => {
+  const d = require('./fixtures/songs/s1794560000000.json');
+  const mel = d.mel.map(x => Array.isArray(x) ? x : [x.p, x.b, x.sec || null, !!x.sl]);
+  const r = K.fitMelody(mel, { 1: 55, 2: 59, 3: 52 }, { chordMode: 'melody' });
+  const ws = new Set(r.toks.filter(k => K.isNote(k) && k.f > 0).map(k => k.w));
+  assert.ok(ws.size <= 3, [...ws].map(K.posTag).join(' '));
+});
+
+test('Attack on Titan: the second theme goes home to position 1', () => {
+  const d = require('./fixtures/songs/s1794560000000.json');
+  const mel = d.mel.map(x => Array.isArray(x) ? x : [x.p, x.b, x.sec || null, !!x.sl]);
+  const r = K.fitMelody(mel, { 1: 55, 2: 59, 3: 52 }, { chordMode: 'melody' });
+  let on = false; const ws = new Set();
+  for (const k of r.toks) { if (k.sec != null) on = k.sec === 'Second theme'; else if (on && K.isNote(k) && k.f > 0) ws.add(K.posTag(k.w)) }
+  assert.deepEqual([...ws], ['1']);
+});

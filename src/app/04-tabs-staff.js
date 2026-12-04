@@ -389,9 +389,10 @@ function playRange(from,to,row,after){
   updateLineUI();
   const spb=60/Number($('tempo').value);const pos=[];let acc=0;staffNotes.forEach(n=>{pos.push(acc);acc+=n.d});
   const map=b=>player.swing?swT(b):b,tOf=b=>(map(b)-map(pos[from]))*spb+0.05;
-  for(let i=from;i<=to;i++){const n=staffNotes[i],p=staffNotes[i-1],t=tOf(pos[i]);
-    if(i>from&&p&&p.sl&&p.s===n.s)glide(n.m,t,n.s,Math.min(0.12,p.d*spb*0.5));else pluck(n.m,t,n.s);
-    (n.ex||[]).forEach(x=>pluck(x.m,t,x.s));
+  const grid=strumGrid(staffNotes.map(n=>n.d));
+  for(let i=from;i<=to;i++){const n=staffNotes[i],p=staffNotes[i-1],t=tOf(pos[i]),sl=i>from&&p&&p.sl&&p.s===n.s?dt=>glide(n.m,dt,n.s,Math.min(0.12,p.d*spb*0.5)):null;
+    if(strumMode!=='pluck')stroke(n,t,pos[i],grid,sl);
+    else{if(sl)sl(t);else pluck(n.m,t,n.s);(n.ex||[]).forEach(x=>pluck(x.m,t,x.s))}
     Transport.timer(()=>markNow(i),t*1000)}
   Transport.timer(after,tOf(pos[to]+staffNotes[to].d)*1000+120);
 }

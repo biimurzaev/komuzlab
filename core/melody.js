@@ -8,7 +8,15 @@ const NAMEPOS={'0.5':1,'1':2,'1.5':3,'2':4,'3':5,'4':7,'5':9};
 const MAXW=11;         // window 11 = frets 11–14 above the open string: the user reaches 8–9 steps past the first-position pinky (13, 14 squeezed); above position 5 costs more
 const NECK_DOTS=[2,4,5,7,9,13]; // painted dots on the fingerboard, semitones above the open string (same on all three strings)
 const onDot=off=>NECK_DOTS.includes(off);
-const S3_COST=4;     // string 3 is the hardest to play: worth a position change to avoid
+const S3_COST=2,S3_THUMB=0.5; // the thumb reaches string 3 where fingers 1 and 2 would press, but only on a long note (a quarter or more), never in a fast run     // string 3 is the hardest: a fretted note there costs more than on 1 or 2, still less than moving the hand
+// a position change inside a run of 16ths costs half again more
+// a high position is hard to reach, not to stay in: its full cost on arrival, a little per note while the hand stays
+const STAY=0.5;
+// position 1 is home: the hand is easiest near the nut, so every fretted note pays a little for each step away from it
+const HOME=0.1;
+// every jump costs about the same, whatever its size: one big jump beats several small ones
+const JUMP=10,JUMP_STEP=0.1;
+const brk=d=>d!=null&&d<0.5?1.5:1;
 const SUP={1:'¹',2:'²',3:'³'};
 const posTag=w=>POSNAME[w]||('+'+w);
 const isNote=t=>!!t&&t.f!=null;
@@ -47,13 +55,29 @@ function tokText(t){if(t.miss)return '';if(t.sec!=null)return '{'+String(t.sec).
 /* sounding pitch of a fretted/open note in window w */
 const pitchOf=(t,n,w)=>t[n.s]+(n.f===0?0:w+n.f-1);
 
+/* ===== Toom: KomuzLab's fingering planner (тоом = a hand position on the komuz neck). Its rules, cheapest first:
+   stay in one position (each position the song uses costs POS_PEN, each jump JUMP); move inside fast runs only when forced;
+   strings 1 and 2 before string 3 (the thumb takes string 3 on long notes); a high position costs on arrival, little while
+   the hand stays; position 1 is home (HOME: a little per step away, per note). ===== */
+/* the whole song in as few positions as it can: each position the song uses costs POS_PEN, so the fingering is tried
+   inside every set of up to 4 positions (fewer than the free fingering uses) and the cheapest total wins */
+const POS_PEN=8;
+const posCount=toks=>new Set(toks.filter(k=>isNote(k)&&k.f>0).map(k=>k.w)).size;
+function fewPositions(events,t,opts,r){
+  if(!r.toks)return r;const k0=posCount(r.toks);let best=r,bs=r.cost+POS_PEN*k0;if(k0<2)return r;
+  const cand=[];for(let w=1;w<=MAXW;w++)cand.push(w);
+  const sets=[];const pick=(i,cur,k)=>{if(cur.length===k){sets.push(cur.slice());return}for(let j=i;j<cand.length;j++){cur.push(cand[j]);pick(j+1,cur,k);cur.pop()}};
+  for(let k=1;k<Math.min(k0,5);k++)pick(0,[],k);
+  for(const ws of sets){if(POS_PEN*ws.length>=bs)continue;const q=finger(events,t,{...opts,ws,abort:bs-POS_PEN*ws.length});if(!q.toks)continue;
+    const sc=q.cost+POS_PEN*posCount(q.toks);if(sc<bs){bs=sc;best=q}}
+  return best}
 /* ---------- fingering ----------
    events: [{ps:[pitches], d, sl}], melody note = highest pitch. Returns {cost, toks|null}.
    opts.partial: a note no string reaches becomes a miss token {miss:true,m,d} (its time kept) instead of failing; miss = event indices.
    opts.abort: give up (aborted) once every path costs at least this much. */
 function finger(events,t,opts){
   opts=opts||{};const maxW=Math.min(MAXW,opts.maxW||MAXW),chords=!!opts.chords,partial=!!opts.partial;
-  const W=[];for(let w=1;w<=maxW;w++)W.push(w);
+  const W=[];for(let w=1;w<=maxW;w++)if(!opts.ws||opts.ws.includes(w))W.push(w);
   const n=events.length;if(!n)return {cost:0,toks:[]};
   const INF=1e9;
   const mel=events.map(e=>Math.max(...e.ps));
@@ -71,10 +95,10 @@ function finger(events,t,opts){
       W.forEach((pw,pwi)=>{
         if(prev[pwi].c>=INF)return;let c=prev[pwi].c;
         if(op.off===0){if(pw!==w)return}
-        else if(pw!==w)c+=2+Math.abs(pw-w)*0.6+(POSNAME[w]?0:0.4);
+        else if(pw!==w)c+=(JUMP+Math.abs(pw-w)*JUMP_STEP)*brk(i>0?events[i-1].d:null)+(POSNAME[w]?0:0.4);
         if(i>0){const pop=trail[i-1][pwi].op;if(pop&&pop.s!==op.s)c+=(events[i-1].sl)?2.5:0.25;if(events[i-1].sl&&op.off===0)c+=1.5}
-        if(op.s===3)c+=op.off===0?S3_COST*0.4:S3_COST; // an open string 3 is easier than fretting it
-        if(op.off>0){c+=high(w);if(op.off-w+1===4)c+=0.1}
+        if(op.s===3)c+=op.off===0?S3_COST*0.4:op.off-w<2&&events[i].d>=1?S3_THUMB:S3_COST; // an open string 3 is easier than fretting it
+        if(op.off>0){c+=high(w)*(pw===w?STAY:1)+HOME*Math.abs(w-2);if(op.off-w+1===4)c+=0.1}
         if(c<cur[wi].c)cur[wi]={c,bk:pwi,op};
       })})});
     trail.push(cur);prev=cur;
@@ -137,7 +161,7 @@ function fitMelody(mel,t,opts){
   let best=null;
   for(const k of ks){
     if(!top.every(m=>reachable(m+12*k,t)))continue;
-    const r=finger(evAt(k),t,{chords});if(!r.toks)continue;
+    const r=fewPositions(evAt(k),t,{chords},finger(evAt(k),t,{chords}));if(!r.toks)continue;
     if(opts.oct==null&&k===0&&!opts.cheapest){best={toks:r.toks,oct:0,cost:r.cost};break} // as written whenever it fits
     const sc=r.cost+Math.abs(k)*0.05;
     if(!best||sc<best.sc)best={sc,toks:r.toks,oct:k,cost:r.cost};
@@ -163,7 +187,7 @@ const tdist=(a,b)=>a&&b?Math.abs(a[1]-b[1])+Math.abs(a[2]-b[2])+Math.abs(a[3]-b[
 /* finger's cost alone (same steps, same ties), on plain arrays: melody tops, slide flags. For ranking many tunings. */
 const HIGHW=new Float64Array(MAXW+1),PENW=new Float64Array(MAXW+1);
 for(let w=1;w<=MAXW;w++){HIGHW[w]=(w>5?0.8:0)+(w>7?1.5:0)+(w>9?3:0)+(w>10?3:0);PENW[w]=POSNAME[w]?0:0.4}
-function fingerCost(top,sl,t,lim){
+function fingerCost(top,sl,t,lim,du){
   const n=top.length,INF=1e9;if(!n)return 0;lim=lim||INF;
   let pc=new Float64Array(MAXW+1),ps=new Int8Array(MAXW+1),cc=new Float64Array(MAXW+1),cs=new Int8Array(MAXW+1);
   for(let w=1;w<=MAXW;w++)pc[w]=Math.abs(w-2)*0.15+PENW[w];
@@ -172,10 +196,10 @@ function fingerCost(top,sl,t,lim){
     for(let w=1;w<=MAXW;w++){let best=INF,bs=0;
       for(let s=1;s<=3;s++){const off=m-t[s];if(off<0||off>REACH)continue;if(off>0&&(off<w||off>w+3))continue;
         for(let pw=1;pw<=MAXW;pw++){let c=pc[pw];if(c>=INF)continue;
-          if(off===0){if(pw!==w)continue}else if(pw!==w)c+=2+Math.abs(pw-w)*0.6+PENW[w];
+          if(off===0){if(pw!==w)continue}else if(pw!==w)c+=(JUMP+Math.abs(pw-w)*JUMP_STEP)*brk(i>0&&du?du[i-1]:null)+PENW[w];
           if(i>0){const pop=ps[pw];if(pop&&pop!==s)c+=psl?2.5:0.25;if(psl&&off===0)c+=1.5}
-          if(s===3)c+=off===0?S3_COST*0.4:S3_COST;
-          if(off>0){c+=HIGHW[w];if(off-w+1===4)c+=0.1}
+          if(s===3)c+=off===0?S3_COST*0.4:off-w<2&&du&&du[i]>=1?S3_THUMB:S3_COST;
+          if(off>0){c+=HIGHW[w]*(pw===w?STAY:1)+HOME*Math.abs(w-2);if(off-w+1===4)c+=0.1}
           if(c<best){best=c;bs=s}}}
       cc[w]=best;cs[w]=bs;if(best<mn)mn=best}
     if(mn>=INF)return INF;
@@ -190,7 +214,7 @@ function recommendTunings(mel,opts){
   const src=shiftSections(mel,opts.secOct);if(!src.length)return [];
   const top=tops(src),mn=Math.min(...top),mx=Math.max(...top);
   const sl=src.length>N?src.slice(0,N):src,stop=tops(sl),ssl=sl.map(x=>!!x[3]);
-  const key=stop.join(',')+'|'+ssl.map(x=>x?1:0).join('');
+  const sdu=sl.map(x=>x[1]),key=stop.join(',')+'|'+ssl.map(x=>x?1:0).join('')+'|'+sdu.join(',');
   let memo=recCache.get(key);if(!memo){memo=new Map();recCache.set(key,memo);if(recCache.size>8)recCache.delete(recCache.keys().next().value)}
   const rk='res|'+(sl===src?'':top.join(','))+'|'+lo+'|'+hi+'|'+limit+'|'+(opts.closest?'c':'')+(cur?cur[1]+','+cur[2]+','+cur[3]:'');
   if(memo.has(rk))return memo.get(rk).map(x=>({...x,t:{...x.t}}));
@@ -206,7 +230,7 @@ function recommendTunings(mel,opts){
     for(const c of cands){
       if(c.extra>=bound)continue;
       let cost=memo.get(c.mk);
-      if(cost==null){cost=fingerCost(kt,ssl,c.t,bound<Infinity?bound-c.extra:0);
+      if(cost==null){cost=fingerCost(kt,ssl,c.t,bound<Infinity?bound-c.extra:0,sdu);
         if(cost<0)continue; // pruned: not stored, a looser bound later may still need it
         if(cost>=1e9)cost=Infinity;memo.set(c.mk,cost)}
       if(cost===Infinity)continue;
@@ -222,7 +246,7 @@ function recommendTunings(mel,opts){
       const used=[1,2,3].filter(s=>r.toks.some(q=>q.s===s));
       if(out.some(p=>p.oct===k&&used.every(s=>p.t[s]===x.t[s])))continue; // same fingering: differs only on a string it never uses
       let cost=x.cost;
-      if(sl!==src){const full=fingerCost(top.map(m=>m+12*k),src.map(e=>!!e[3]),x.t);if(full>=1e9)continue;cost=full}
+      if(sl!==src){const full=fingerCost(top.map(m=>m+12*k),src.map(e=>!!e[3]),x.t,0,src.map(e=>e[1]));if(full>=1e9)continue;cost=full}
       out.push({t:x.t,oct:k,cost,score:x.score})}
     if(out.length>=limit)break;
   }
@@ -244,7 +268,7 @@ function closestTunings(src,top,o){
   for(const x of cands){if(out.length>=o.limit)break;if(x.misses>cands[0].misses+3)break;
     if(out.some(p=>tdist(p.t,x.t)<2))continue;
     const keep=top.map((m,i)=>playable(m+12*x.oct,x.t)?i:-1).filter(i=>i>=0);
-    const cost=fingerCost(keep.map(i=>top[i]+12*x.oct),keep.map(i=>sl[i]),x.t);if(cost>=1e9)continue;
+    const cost=fingerCost(keep.map(i=>top[i]+12*x.oct),keep.map(i=>sl[i]),x.t,0,keep.map(i=>src[i][1]));if(cost>=1e9)continue;
     out.push({t:x.t,oct:x.oct,cost,score:cost+x.pre,misses:x.misses})}
   return out.sort((x,y)=>x.misses-y.misses||Math.abs(x.oct)-Math.abs(y.oct)||x.score-y.score);
 }

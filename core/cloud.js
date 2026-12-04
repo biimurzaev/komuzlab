@@ -160,6 +160,7 @@ function core(be, o) {
       case 'fav:del': return be.favDelete(e.id);
       case 'favupd:put': return be.favUpdate(e.id, p);
       case 'report:put': return be.report(p);
+      case 'play:put': return be.play(p);
       default: return Promise.resolve();
     }
   }
@@ -173,7 +174,7 @@ function core(be, o) {
       try { await send(e); } catch (err) {
         if (isNet(err)) break;
         // already there (the answer to an earlier send was lost): done
-        if (err && err.code === '23505' && (e.kind === 'fav' || e.kind === 'report')) { drop(e); res.sent++; continue; }
+        if (err && err.code === '23505' && (e.kind === 'fav' || e.kind === 'report' || e.kind === 'play')) { drop(e); res.sent++; continue; }
         drop(e); res.failed.push({ entry: e, error: err });
         if (refused.size > 50) refused.clear(); refused.set(e.seq, err);
         errSubs.forEach(f => { try { f(err, e); } catch (x) {} });
@@ -361,6 +362,8 @@ function core(be, o) {
       const r = String(reason == null ? '' : reason).trim().slice(0, 500) || 'Other';
       await write('report', songId, 'put', { song_id: songId, reason: r });
     },
+    /* someone opened a shared song: counted once per person per song per day; never throws */
+    async played(songId) { if (!user || !isUuid(songId)) return; try { await write('play', songId, 'put', { song_id: songId }); } catch (e) {} },
     /* is the signed-in account the admin (profiles.is_admin)? false for guests and when it cannot be asked */
     async isAdmin() {
       const u = user; if (!u) return false;
@@ -559,6 +562,7 @@ function supabaseBackend(o) {
     search: p => q(c => c.rpc('search_songs', p)),
     recommended: lim => q(c => c.rpc('recommended', { lim })),
     report: row => q(c => c.from('reports').insert(row)),
+    play: row => q(c => c.from('plays').insert(row)),
     review: (song, action) => q(c => c.rpc('review_song', { song, action })),
     pin: (id, on) => q(c => c.from('songs').update({ pinned: on }).eq('id', id).select('id,pinned')),
     deleteAccount: () => q(c => c.rpc('delete_my_account')),
@@ -590,7 +594,7 @@ function fake(o) {
   o = o || {};
   const st = mkStorage(o.storage);
   const DEF_USER = { id: '00000000-0000-4000-8000-000000000001', name: 'Test Player', firstName: 'Test', avatar: null, email: 'test@example.com' };
-  const fresh = () => ({ profiles: {}, songs: [], shelves: [], favourites: [], reports: [], session: null, clock: 0 });
+  const fresh = () => ({ profiles: {}, songs: [], shelves: [], favourites: [], reports: [], plays: [], session: null, clock: 0 });
   const db = (o.persist && st.get(FAKE_KEY)) || fresh();
   const save = () => { if (o.persist) st.set(FAKE_KEY, db); };
   let offline = !!o.offline, down = false; // down: online, but the server answers with an error
@@ -712,6 +716,13 @@ function fake(o) {
       return visible().filter(r => r.pinned || r.created_at < old)
         .sort((a, b) => (b.pinned - a.pinned) || (a.ease == null) - (b.ease == null) || (a.ease || 0) - (b.ease || 0) || b.updated_at.localeCompare(a.updated_at))
         .slice(0, lim).map(sharedRow);
+    },
+    async play(row) {
+      chk(); const uid = me(), s = db.songs.find(r => r.id === row.song_id), day = new Date(ts()).toISOString().slice(0, 10);
+      if (!s || s.visibility !== 'shared') throw appErr('42501', 'cannot count this song');
+      db.plays = db.plays || [];
+      if (db.plays.some(r => r.song_id === row.song_id && r.player === uid && r.day === day)) throw appErr('23505', 'already counted');
+      db.plays.push({ song_id: row.song_id, player: uid, day }); save();
     },
     async report(row) {
       chk(); const uid = me(), s = db.songs.find(r => r.id === row.song_id);

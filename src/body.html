@@ -210,6 +210,7 @@
       <button class="chip" data-mode="section" aria-pressed="false" id="secModeBtn" hidden>Loop section</button>
       <button class="chip" id="swingBtn" aria-pressed="false" title="Play pairs of eighth notes long-short">Swing</button>
     </div>
+    <div class="row" role="group" aria-label="Sound"><span class="lbl">Sound</span><button class="chip" data-strum="pluck">Pluck</button><button class="chip" data-strum="all">All strings</button><button class="chip" data-strum="12">Strings 1+2</button></div>
     <div class="row" id="octRow"><span class="lbl">Octave</span>
       <button class="chip" id="octDown" aria-label="Whole song an octave lower">−</button>
       <span class="mono" id="octVal">0</span>
@@ -635,6 +636,8 @@
         <div class="seg" id="nvBgSeg" role="group" aria-label="Backdrop"><button data-nvbg="wall">Yurt wall</button><button data-nvbg="roof">Yurt roof</button><button data-nvbg="studio">Plain</button></div>
         <div class="lbl">On the neck</div>
         <div class="seg" id="nvNeckShow" role="group" aria-label="On the neck"><button data-nvneck="fingers">Fingers 1–4 + position</button><button data-nvneck="nums">Numbers 1–15</button></div>
+        <div class="lbl">Sound</div>
+        <div class="seg" role="group" aria-label="Sound"><button data-strum="pluck">Pluck</button><button data-strum="all">All strings</button><button data-strum="12">Strings 1+2</button></div>
         <label class="opt"><input type="checkbox" id="nvNames"><span>Note names</span></label>
         <label class="opt" hidden><input type="checkbox" id="nvReal"><span>Real samples</span></label>
         <label class="opt" id="nmWait"><input type="checkbox" id="nvWait"><span>Wait for me <small class="sub">the song waits until you play each note</small></span></label>
@@ -693,13 +696,15 @@
   <h2 id="pubTtl">Share to the library</h2>
   <p>Anyone will be able to find <b id="pubSong"></b>, open it and save a copy, with your name next to it.</p>
   <label class="fld" for="pubArtist">Artist or composer (optional)<input type="text" id="pubArtist" maxlength="200" autocomplete="off"></label>
+  <label class="fld" for="pubRights">Whose song is it?<select id="pubRights" required><option value="">Choose one</option><option value="traditional">Traditional, or its composer died long ago</option><option value="own">I wrote it</option><option value="allowed">Its author let me share it</option><option value="other">Someone else's song</option></select></label>
+  <p class="msg" id="pubRightsMsg" role="status"></p>
   <p>Only the song data is shared: the notes, tab and tuning. Scans and photos are never uploaded.</p>
   <div class="pdlg-act"><button type="button" class="btn ghost small" id="pubNo">Cancel</button><button type="submit" class="btn small" id="pubYes">Share</button></div>
 </form></dialog>
 <dialog class="pdlg" id="repDlg" aria-labelledby="repTtl"><form class="pdlg-in" method="dialog" id="repForm">
   <h2 id="repTtl">Report a song</h2>
   <p>Tell the admin what is wrong with <b id="repSong"></b>.</p>
-  <label class="fld" for="repWhy">Reason<select id="repWhy"><option>Wrong notes</option><option>Not a komuz tune</option><option>Offensive</option><option>Spam</option><option>Other</option></select></label>
+  <label class="fld" for="repWhy">Reason<select id="repWhy"><option>Wrong notes</option><option>Copyright: I own this song</option><option>Not a komuz tune</option><option>Offensive</option><option>Spam</option><option>Other</option></select></label>
   <label class="fld" for="repText">Anything to add (optional)<textarea id="repText" maxlength="300" rows="3"></textarea></label>
   <p class="msg err" id="repMsg" role="alert"></p>
   <div class="pdlg-act"><button type="button" class="btn ghost small" id="repNo">Cancel</button><button type="submit" class="btn small" id="repSend">Send report</button></div>

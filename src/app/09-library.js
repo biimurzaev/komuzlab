@@ -262,6 +262,8 @@ function sharedMenu(h,btn){const own=!!acctUid&&h.owner===acctUid;menuOpen(btn,m
 function builtinRow(x){
   return libRow({title:x.src.title,meta:[x.src.by,x.e.tuning?tuningName(x.e.tuning):null].filter(Boolean).join(' · '),
     level:KLib.levelOf(x.e.score),strip:x.e.tuning?stripOf(x.sg,x.e.tuning):null,song:x.sg,tun:x.e.tuning,open:()=>openBuiltin(x),menu:b=>libMenu(x,b)})}
+function sbRow(s){const it=sbItem(s),t=KLib.normTuning(s.tuning);
+  return libRow({title:s.title,meta:['Songbook p. '+s.bookPage,t?tuningName(t):null].filter(Boolean).join(' · '),strip:t?stripOf(s,t):null,song:s,tun:t,open:()=>openDetail(it),menu:b=>menuOpen(b,m=>{menuItem(m,'Open',()=>{menuClose();openItem(it)})})})}
 /* a built-in opens in the tuning its row names (the one it was ranked in) */
 function openBuiltin(x){if(x.e.tuning&&tuningKey(x.e.tuning)!==tuningKey(tuning)){tuning={...x.e.tuning};renderTuning()}openItem(libItem(x))}
 function listInto(el,rows){el.innerHTML='';el.setAttribute('role','list');rows.forEach(r=>el.appendChild(r))}
@@ -292,14 +294,26 @@ function renderShelves(){
     if(LB.ren&&LB.ren.id===s.id)shelfRenameField(sec,s)});
   bookRow(el,'Recent',mine.slice().sort((a,b)=>(b.updated||0)-(a.updated||0)).slice(0,COV_MAX).map(sg=>({it:myItem(sg)})));
   bookRow(el,'Easy to start',firstPicks().map(x=>({it:Object.assign(libItem(x),{_x:x})})));
+  if(SB){const row=bookRow(el,'Komuz songbook',sbAll?sbRows():sbRows().slice(0,COV_MAX));
+    if(row&&!sbAll&&SB.length>COV_MAX){const b=document.createElement('button');b.type='button';b.className='cov more';b.innerHTML='<span class="bk"><span>All '+SB.length+'</span></span><span class="ct">See the list</span>';
+      b.onclick=()=>{sbAll=true;shelfSig='';renderShelves()};row.appendChild(b)}
+    if(row&&sbAll)row.classList.add('covs-all')}
+  else sbLoad();
   $('shelfNew').hidden=list.length>=KLib.MAX_SHELVES}
 /* a row of books that is not one of your shelves (phones only, in CSS): opens the song page */
+/* the komuz songbook (songbook.json next to the page): traditional küüs read from the scanned book, not yet checked by ear */
+let SB=null,sbBusy=false,sbAll=false;
+function sbLoad(){if(SB||sbBusy)return;sbBusy=true;fetch('songbook.json').then(r=>r.ok?r.json():null).then(d=>{SB=(d&&d.songs||[]).map(s=>({...s,rights:{kind:'traditional',source:'Komuz songbook, page '+s.bookPage}}))})
+  .catch(()=>{SB=[]}).finally(()=>{sbBusy=false;shelfSig='';if(SB.length){renderShelves();if(LB.tab==='shared')renderShared()}})}
+function sbItem(s){return {...savedItem(s),kind:'shared',key:'sb:'+s.id,by:'Komuz songbook · page '+s.bookPage,
+  desc:'A traditional küü from the komuz songbook (page '+s.bookPage+'). KomuzLab read it from the scan and nobody has checked it by ear yet, so some notes may be off.'}}
+function sbRows(){return (SB||[]).map(s=>({it:sbItem(s)}))}
 function bookRow(el,name,rows){if(!rows.length)return;const sec=document.createElement('section');sec.className='shelf shelf-x';sec.setAttribute('aria-label',name);
   sec.innerHTML='<div class="shelf-hd"><h2></h2></div>';sec.querySelector('h2').textContent=name;const row=document.createElement('div');row.className='covs';
   rows.forEach(({it},i)=>{const b=document.createElement('button');b.type='button';b.className='cov';b.title=it.title||'Untitled';
     b.innerHTML=`<span class="bk"><svg viewBox="0 0 120 170" aria-hidden="true">${coverArt(it,'x'+hashStr(name)%999+'_'+i+'_')}</svg></span><span class="ct"></span>`;
     b.querySelector('.ct').textContent=it.title||'Untitled';b.onclick=()=>openDetail(it,b);row.appendChild(b)});
-  sec.appendChild(row);el.appendChild(sec)}
+  sec.appendChild(row);el.appendChild(sec);return row}
 function renderAll(){
   const el=$('songList');if(!el||!shelves)return;
   const songs=myAll(); // here "songs" are all of yours, the saved copies included
@@ -329,9 +343,9 @@ function builtinMatches(){const all=libSongs(),by=new Map(all.map(x=>[x.sg,x]));
 function renderShared(){const el=$('libList');if(!el)return;const on=cloudOn();
   $('shSoon').hidden=on;$('shFilt').hidden=!on;
   if(!on){$('shNote').hidden=true;$('shMore').hidden=true;$('shHint').hidden=true;
-    const res=builtinMatches();
-    if(!res.length){el.innerHTML='';el.removeAttribute('role');el.appendChild(emptyNote('No melodies match “'+LB.q+'”.'));return}
-    listInto(el,res.map(builtinRow));return}
+    const res=builtinMatches(),sb=SB?KLib.searchLocal(SB,{q:LB.q}):[];if(!SB)sbLoad();
+    if(!res.length&&!sb.length){el.innerHTML='';el.removeAttribute('role');el.appendChild(emptyNote('No melodies match “'+LB.q+'”.'));return}
+    listInto(el,res.map(builtinRow).concat(sb.map(sbRow)));return}
   if(SH.key!==sharedKey()){sharedLoad(false);return}
   sharedDraw()}
 const sharedKey=()=>JSON.stringify([LB.q,SH.tune,SH.level]);
@@ -406,17 +420,19 @@ function dlgOpen(d,from){d._from=from||null;if(!d.open)try{d.showModal()}catch(e
 ['pubDlg','repDlg','admDlg'].forEach(id=>{const d=$(id);d.addEventListener('click',e=>{if(e.target===d)d.close()});
   d.addEventListener('close',()=>{const b=d._from;d._from=null;if(b&&b.isConnected)try{b.focus({preventScroll:true})}catch(e){}})});
 let pubFor=null,repFor=null;
-function publishOpen(sg,from){pubFor=sg;$('pubSong').textContent='“'+(sg.title||'Untitled')+'”';$('pubArtist').value=sg.artist||'';dlgOpen($('pubDlg'),from);$('pubArtist').focus()}
+function publishOpen(sg,from){pubFor=sg;$('pubSong').textContent='“'+(sg.title||'Untitled')+'”';$('pubArtist').value=sg.artist||'';$('pubRights').value=sg.rights&&sg.rights.kind||'';$('pubRightsMsg').textContent='';dlgOpen($('pubDlg'),from);$('pubArtist').focus()}
 /* shared = the song's data only (KCloud sends the song doc; scans never leave the device), with its ease score */
-function publishSet(sg,on,artist){if(!acct||!songs.includes(sg))return;
+function publishSet(sg,on,artist,rights){if(!acct||!songs.includes(sg))return;
   if(on){const a=String(artist||'').trim().slice(0,200),why=KCloud.shareable(a?{...sg,artist:a}:sg);
     if(why){cloudToast(why==='image'?'This song holds a picture, so it cannot be shared.':'This song is too large to share.');return}
-    if(a)sg.artist=a;else delete sg.artist;sg.ease=easeCalc(sg);sg.visibility='shared'}
+    if(a)sg.artist=a;else delete sg.artist;if(rights)sg.rights={kind:rights,at:Date.now()};sg.ease=easeCalc(sg);sg.visibility='shared'}
   else sg.visibility='private';
   cloudPut(sg);shelfSig='';SH.key=null;SH.rec=null;renderSongs();
   cloudToast(!on?'No longer shared. Copies people saved stay with them.':cloud.online()?'Shared. Others can find it in the Shared library.':'It will be shared when you are back online.')}
 $('pubNo').onclick=()=>$('pubDlg').close();
-$('pubForm').addEventListener('submit',e=>{e.preventDefault();const sg=pubFor;pubFor=null;$('pubDlg').close();if(sg)publishSet(sg,true,$('pubArtist').value)});
+$('pubRights').addEventListener('change',()=>{$('pubRightsMsg').textContent=$('pubRights').value==='other'?'Songs by other people stay in your own library for now. KomuzLab can share them once it has the rights.':''});
+$('pubForm').addEventListener('submit',e=>{e.preventDefault();const r=$('pubRights').value;if(!r||r==='other'){$('pubRights').focus();return}
+  const sg=pubFor;pubFor=null;$('pubDlg').close();if(sg)publishSet(sg,true,$('pubArtist').value,r)});
 function reportOpen(h,from){repFor=h;$('repSong').textContent='“'+(h.title||'Untitled')+'”';$('repWhy').selectedIndex=0;$('repText').value='';$('repMsg').textContent='';dlgOpen($('repDlg'),from);$('repWhy').focus()}
 $('repNo').onclick=()=>$('repDlg').close();
 $('repForm').addEventListener('submit',async e=>{e.preventDefault();const h=repFor;if(!h||!acct)return;
@@ -493,6 +509,7 @@ function hearItem(it){if(!it||!it.n)return;const f=itemFit(it);const sh=f.ok?f.l
     T.timer(()=>T.end(),(0.05+(sw?swT(b):b)*spb)*1000+150)})}
 /* open a song on the Play screen (#/play); a saved song with only chords opens in Chords */
 function openItem(it){if(!it||!it.src)return;Transport.stop();menuClose();
+  if(it.kind==='shared'&&acct){const id=String(it.key||'').startsWith('sh:')?it.key.slice(3):it.src.fromId;if(id)acct.played(id)}
   // openSaved is told to stay, so this adds exactly one history entry (Songs → Play or Chords) and Back returns to Songs
   if(it.kind==='lib'){if(openLib(it.src)===false)return}else openSaved(it.src,{stay:true});
   homeRemember(it);setView(openView(it.kind,it.src))}
