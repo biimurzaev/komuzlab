@@ -864,7 +864,9 @@ body.on-launch .topbar,body.on-launch .skip{display:none}
   background:var(--surface);color:var(--ink);border:1px solid var(--line-strong);border-radius:var(--radius-xl);font-size:14px;line-height:20px;font-weight:500;
   transition:opacity var(--t-color) var(--ease),transform var(--t-color) var(--ease)}
 .pwa-note.only{padding-right:var(--space-200)}
+.pwa-note:not(.on){pointer-events:none} /* faded out: let taps reach what is below */
 .pwa-note.on{opacity:1;transform:translate(-50%,0)}
+@media (max-width:768px){.pwa-note{bottom:calc(56px + env(safe-area-inset-bottom,0px) + var(--space-100))}} /* above the bottom tab bar */
 .pwa-note svg{flex:none;color:var(--ok)}
 .pwa-note .btn{border-radius:var(--radius-lg)}
 @media (prefers-reduced-motion:reduce){.pwa-note{transform:translate(-50%,0)}}
