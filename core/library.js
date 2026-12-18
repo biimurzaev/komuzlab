@@ -203,6 +203,47 @@ function merge(local, account) {
   return { songs, shelves, favs, summary: { added, merged, moved, note, text } };
 }
 
+/* ---------- songs file (.json) ---------- */
+const FILE_KEYS = ['title', 'tuning', 'chords', 'chordPins', 'tab', 'tabTuning', 'mel', 'oct', 'secOct', 'chordMode', 'updated', 'tempo', 'by', 'desc', 'swing', 'score', 'scorePrint', 'pickup', 'ts', 'ease'];
+const isObj = x => !!x && typeof x === 'object' && !Array.isArray(x);
+function fileSong(d) {
+  if (!isObj(d) || typeof d.id !== 'string' || !/^[\w-]{1,80}$/.test(d.id) || !isObj(d.data)) return null;
+  const s = d.data, mel = s.mel == null ? [] : s.mel;
+  if (typeof s.title !== 'string' || !s.title.trim() || !normTuning(s.tuning) || (s.tabTuning != null && !normTuning(s.tabTuning))) return null;
+  if (!Array.isArray(mel) || !mel.every(e => isObj(e) && Number.isFinite(e.b) && (e.p == null || (Array.isArray(e.p) && e.p.every(Number.isFinite))))) return null;
+  if (['tab', 'chords', 'by', 'desc'].some(k => s[k] != null && typeof s[k] !== 'string')) return null;
+  if (!mel.length && !String(s.tab || '').trim()) return null;
+  const out = { id: d.id };
+  for (const k of FILE_KEYS) if (s[k] !== undefined) out[k] = s[k];
+  return out;
+}
+/* importFile(text, {songs, shelves}) -> {songs, shelves, text}; throws when the file holds no usable song.
+   The file: {docs:[{id, data}]}, one doc per song and an optional 'shelves' doc ({list}). Merged with merge() above;
+   a different song whose title is taken gets " (2)", since saving finds songs by title. The library passed in is not changed. */
+function importFile(text, cur) {
+  const wrong = 'This is not a KomuzLab songs file, or it is damaged. Nothing was changed.';
+  let j; try { j = JSON.parse(text); } catch (e) { throw new Error(wrong); }
+  if (!isObj(j) || !Array.isArray(j.docs)) throw new Error(wrong);
+  const docs = j.docs.filter(d => !(isObj(d) && d.id === 'shelves')), songs = docs.map(fileSong).filter(Boolean);
+  if (!songs.length) throw new Error(wrong);
+  const ids = new Set(songs.map(s => s.id)), sd = j.docs.find(d => isObj(d) && d.id === 'shelves');
+  const list = isObj(sd) && isObj(sd.data) && Array.isArray(sd.data.list) ? sd.data.list : [];
+  const shelves = list.filter(s => isObj(s) && typeof s.id === 'string' && s.id && Array.isArray(s.songIds))
+    .map(s => ({ id: s.id, name: cleanName(s.name, 'Shelf'), order: Number(s.order) || 0, songIds: s.songIds.filter(x => ids.has(x)) })).filter(s => s.songIds.length);
+  const was = new Map(cur.songs.map(s => [s.id, s])), m = merge({ songs, shelves }, cur);
+  const low = s => String(s.title || '').toLowerCase(), used = new Set(cur.songs.map(low));
+  for (const s of m.songs) { if (was.has(s.id)) continue;
+    const base = s.title; let k = 2; while (used.has(low(s))) s.title = base + ' (' + k++ + ')';
+    used.add(low(s)); }
+  const n = (x, one, many) => x + ' ' + (x === 1 ? one : many || one + 's'), { added, merged, moved, note } = m.summary;
+  const updated = m.songs.filter(s => was.has(s.id) && (s.updated || 0) > (was.get(s.id).updated || 0)).length, bad = docs.length - songs.length;
+  const out = [added && 'Added ' + n(added, 'song') + '.', updated && 'Updated ' + n(updated, 'song') + '.',
+    !added && !updated && 'Nothing new: ' + n(merged, 'song was', 'songs were') + ' already here.',
+    ...shelves.filter(s => !moved.includes(s.name)).map(s => s.name + ' shelf: ' + n(s.songIds.length, 'song') + '.'),
+    note, bad && n(bad, 'entry', 'entries') + ' could not be read.'];
+  return { songs: m.songs, shelves: m.shelves, text: out.filter(Boolean).join(' ') };
+}
+
 /* ---------- local search ---------- */
 const easeCache = typeof WeakMap === 'function' ? new WeakMap() : null;
 function easeOf(s) {
@@ -234,6 +275,6 @@ function searchLocal(songs, opts, shelves) {
 }
 
 const KLib = { MAX_SHELVES, EASE_VERSION, DEFAULT_TUNING, COMMON_TUNINGS, normTuning, sameTuning, levelOf, ease, strip,
-  newShelves, addShelf, renameShelf, moveShelf, deleteShelf, setSongShelves, merge, songKey, searchLocal, fold };
+  newShelves, addShelf, renameShelf, moveShelf, deleteShelf, setSongShelves, merge, importFile, songKey, searchLocal, fold };
 if (typeof module !== 'undefined' && module.exports) module.exports = KLib; else root.KLib = KLib;
 })(typeof self !== 'undefined' ? self : this);

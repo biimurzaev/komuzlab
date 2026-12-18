@@ -431,10 +431,20 @@ async function readSheetFiles(files,ui){
 }
 const scanNote=sh=>sh.readBy==='scan'?` · ${sh.range||plural(sh.pages,'page')} read from the scan in KomuzLab — check by ear.${sh.badBars?' '+plural(sh.badBars,'bar')+' don\'t add up.':''}`
   :sh.readBy==='claude'?` · read by Claude from ${plural(sh.pages,'page')}${sh.skipped?` (first ${sh.pages} only)`:''}`:'';
+/* a KomuzLab songs file: added to the songs kept in this browser. Both lists are written or neither is (lsSet hides a full browser) */
+async function importSongsFile(f){
+  if(store||acct)throw new Error('A songs file can only be added on KomuzLab\'s own site, signed out, where songs are kept in the browser.');
+  const r=KLib.importFile(await f.text(),{songs,shelves:shelves||[]});
+  let old=null;
+  try{old=localStorage.getItem('komuz-songs');localStorage.setItem('komuz-songs',JSON.stringify(r.songs));localStorage.setItem('komuz-shelves',JSON.stringify(r.shelves))}
+  catch(e){try{if(old==null)localStorage.removeItem('komuz-songs');else localStorage.setItem('komuz-songs',old)}catch(e2){}
+    throw new Error('This browser has no room for these songs, or does not allow saving. Nothing was changed.')}
+  songs=r.songs;shelves=r.shelves;shelfSig='';renderSongs();return r.text}
 async function importSheetFiles(files){
   const run=++importRun,live=()=>run===importRun;if(scanStop)scanStop();pickResolve=null;
   const m=$('shMsg');m.className='msg';$('shResult').hidden=true;$('shClaude').hidden=true;$('shSaveMsg').textContent='';$('shPick').hidden=true;
   try{
+    if(files.length===1&&/\.json$/i.test(files[0].name)){$('shBusy').hidden=true;m.textContent=await importSongsFile(files[0]);return}
     const got=await readSheetFiles(files,{live,say:t=>{if(live())m.textContent=t},busy:t=>{if(!live())return;$('shBusy').hidden=t==null;if(t!=null){$('shBusyText').textContent=t;m.textContent=''}},busyId:'shBusyText'});
     if(!live())return;sheet=got;
     m.textContent=sheet.fileName+scanNote(sheet);

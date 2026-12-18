@@ -500,8 +500,8 @@
         <p class="sub">MusicXML, MIDI, a PDF or a photo of printed music, fingered for your tuning</p>
       </div>
       <label class="btn" for="sheetFile" style="align-self:flex-start">Choose sheet music</label>
-      <input type="file" id="sheetFile" accept=".musicxml,.xml,.mxl,.mid,.midi,image/*,.pdf,application/pdf" multiple hidden>
-      <p class="msg" id="shMsg">MusicXML and MIDI read exactly; check PDFs and photos by ear</p>
+      <input type="file" id="sheetFile" accept=".json,application/json,.musicxml,.xml,.mxl,.mid,.midi,image/*,.pdf,application/pdf" multiple hidden>
+      <p class="msg" id="shMsg">MusicXML and MIDI read exactly; check PDFs and photos by ear. A KomuzLab songs file (.json) adds its songs to your library</p>
       <div class="row" id="shPartRow"><span class="lbl">Piano music (two staves)</span>
         <button class="chip" id="shPartUp" aria-pressed="true">Melody · upper staff</button>
         <button class="chip" id="shPartLow" aria-pressed="false">Bass · lower staff</button>
