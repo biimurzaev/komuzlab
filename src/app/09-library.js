@@ -481,9 +481,13 @@ function renderSongs(){
   if(LB.tab==='shared'){renderShared();return}
   const none=!myAll().length,first=none&&!LB.q;
   $('libFirst').hidden=!first;if(first)listInto($('firstList'),firstRows());
-  $('shelfRows').hidden=none;$('shelfNew').hidden=none;$('libMine').querySelector('.lib-all').hidden=first;
+  // phones hide the Recommended list, so an empty library still shows the book rows (Easy to start, Komuz songbook)
+  const rows=!none||PHONE.matches;
+  $('shelfRows').hidden=!rows;$('shelfNew').hidden=none;$('libMine').querySelector('.lib-all').hidden=first;
   $('libMine').querySelector('.lib-filt').hidden=none;
-  if(!none)renderShelves();renderAll()}
+  if(rows)renderShelves();renderAll()}
+const PHONE=matchMedia('(max-width:767px)');
+try{PHONE.addEventListener('change',()=>renderSongs())}catch(e){}
 function libTab(t){LB.tab=t;menuClose();const mine=t==='mine';
   [['tabMine',mine],['tabShared',!mine]].forEach(([id,on])=>{const b=$(id);b.setAttribute('aria-selected',on);b.tabIndex=on?0:-1});
   $('libMine').hidden=!mine;$('libShared').hidden=mine;
