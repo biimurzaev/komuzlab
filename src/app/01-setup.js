@@ -16,7 +16,7 @@ const SUP={1:'¹',2:'²',3:'³'};
 const PRESETS=[
   {n:'Mi · La · Mi',t:{1:52,2:57,3:52}},
   {n:'Re · La · Re',t:{1:50,2:57,3:50}},
-  {n:'Re · La · Mi',t:{1:52,2:57,3:50}},
+  {n:'Mi · Si · Sol',t:{1:55,2:59,3:52}},
 ];
 const middleHighest=t=>t[2]>=t[1]&&t[2]>=t[3];
 const S3_COST=1.2; // string 3 is the hardest to play: tabs use it only when strings 1 and 2 can't do it cheaply

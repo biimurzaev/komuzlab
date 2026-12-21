@@ -222,17 +222,29 @@ function openTuneDlg(songOnly){
         card.querySelectorAll('button').forEach(b=>b.onclick=()=>{
           if(b.dataset.p){pluck(tuning[s],0,s);return}
           const nv=tuning[s]+Number(b.dataset.d);if(nv<LO||nv>HI)return;
-          tuning={...tuning,[s]:nv};pluck(nv,0,s);refresh();paintRow();
+          tuning={...tuning,[s]:nv};pluck(nv,0,s);refresh();paintAll();
         });
         row.appendChild(card);
       });
       rst.hidden=tuningKey(tuning)===tuningKey(origT);
     };
+    const pr=document.createElement('div');pr.className='row';
+    const paintPresets=()=>{
+      pr.innerHTML='<span class="lbl">Quick tunings</span>';
+      PRESETS.forEach(p=>{
+        const b=document.createElement('button');b.type='button';b.className='chip';b.textContent=p.n;
+        b.setAttribute('aria-pressed',tuningKey(p.t)===tuningKey(tuning));
+        b.onclick=()=>{tuning={...p.t};refresh();strum([tuning[3],tuning[2],tuning[1]]);paintAll()};
+        pr.appendChild(b);
+      });
+    };
     const rst=document.createElement('button');rst.type='button';rst.className='btn ghost small';rst.textContent='Reset to '+tuningName(origT);rst.hidden=true;
-    rst.onclick=()=>{tuning={...origT};refresh();strum([tuning[3],tuning[2],tuning[1]]);paintRow()};
+    rst.onclick=()=>{tuning={...origT};refresh();strum([tuning[3],tuning[2],tuning[1]]);paintAll()};
+    const paintAll=()=>{paintRow();paintPresets()};
     body.appendChild(row);
+    body.appendChild(pr);
     body.appendChild(rst);
-    paintRow();
+    paintAll();
   }else{
     $('tuneDlgTtl').textContent='Tuning';
     $('tuneDlgTuner').hidden=false;

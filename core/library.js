@@ -11,7 +11,7 @@ const EASE_VERSION = 1;
 const EASY_BELOW = 3, MEDIUM_BELOW = 6;
 const DEFAULT_TUNING = { 1: 52, 2: 57, 3: 50 };
 // tried for songs that carry no tuning (built-in melodies); the easiest fit wins
-const COMMON_TUNINGS = [DEFAULT_TUNING, { 1: 50, 2: 57, 3: 50 }, { 1: 52, 2: 57, 3: 52 }, { 1: 50, 2: 57, 3: 47 }, { 1: 48, 2: 55, 3: 52 }];
+const COMMON_TUNINGS = [DEFAULT_TUNING, { 1: 50, 2: 57, 3: 50 }, { 1: 52, 2: 57, 3: 52 }, { 1: 55, 2: 59, 3: 52 }, { 1: 50, 2: 57, 3: 47 }, { 1: 48, 2: 55, 3: 52 }];
 const NO_FIT = 9.9;
 
 const getK = k => k || root.KCore || (typeof require === 'function' ? require('./melody.js') : null);
@@ -36,8 +36,8 @@ function songToks(song, t, K) {
   const mel = unpack(song.mel);
   if (mel.length) {
     // difficulty: the octave that plays easiest (Play itself keeps the written octave when it fits)
-    let r = K.fitMelody(mel, t, { oct: song.oct != null ? song.oct : undefined, chordMode: song.chordMode, secOct: song.secOct, cheapest: true });
-    if (!r.toks && song.oct != null) r = K.fitMelody(mel, t, { chordMode: song.chordMode, secOct: song.secOct, cheapest: true });
+    let r = K.fitMelody(mel, t, { oct: song.oct != null ? song.oct : undefined, chordMode: song.chordMode, secOct: song.secOct, cheapest: true, fast: true });
+    if (!r.toks && song.oct != null) r = K.fitMelody(mel, t, { chordMode: song.chordMode, secOct: song.secOct, cheapest: true, fast: true });
     return r.toks ? { toks: r.toks, t } : null;
   }
   if (song.tab) {

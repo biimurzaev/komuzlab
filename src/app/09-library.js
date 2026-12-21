@@ -125,7 +125,7 @@ function tprevSvg(sg,t){
   let map=tprevCache.get(sg);
   if(!map){map={pts:[],max:0,lo:14,hi:0};try{const tu=normT(t||sg.tuning)||tuning,tt=normT(sg.tabTuning||sg.tuning);let all=null;
     if(sg.tab&&tt&&tuningKey(tt)===tuningKey(tu))all=parseTab(sg.tab).toks;
-    else{const f=fitSong({mel:melUnpack(sg.mel)||melOf(sg.n||[])},tu,{partial:true});if(f)all=f.r.toks}
+    else{const f=fitSong({mel:melUnpack(sg.mel)||melOf(sg.n||[])},tu,{partial:true,fast:true});if(f)all=f.r.toks}
     if(all){
       const cnt=new Map();
       all.forEach(x=>{if(!isNote(x))return;const off=x.f===0?0:Math.max(1,Math.min(14,(x.w||2)+x.f-1)),k=x.s+':'+off;
@@ -166,8 +166,8 @@ function neckStrip(r){const C=15,cw=8,W=C*cw,H=20;
 /* the built-in melodies as library songs, ranked in the tuning (near yours) where each is easiest */
 let libEase={key:'',list:null};
 function libSongs(){const k=tuningKey(tuning);if(libEase.key===k&&libEase.list)return libEase.list;
-  const tunings=[{...tuning},...KLib.COMMON_TUNINGS,...allTunings().filter(t=>dist(t,tuning)<=4)];
-  const list=LIB.map((x,i)=>{const sg={title:x.title,by:x.by,mel:melOf(x.n),updated:LIB.length-i};let e;
+  const tunings=[{...tuning},...KLib.COMMON_TUNINGS];
+  const list=LIB.map((x,i)=>{const sg={title:x.title,by:x.by,mel:melOf(x.n),tuning:x.tuning||null,updated:LIB.length-i};let e;
     try{e=KLib.ease(sg,KCore,{tunings})}catch(err){e={score:9.9,level:'hard',tuning:null}}
     sg.ease={score:e.score,version:KLib.EASE_VERSION};if(e.tuning)sg.tuning=e.tuning;return {sg,src:x,i,e}});
   libEase={key:k,list};return list}
