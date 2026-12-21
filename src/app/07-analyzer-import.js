@@ -470,7 +470,7 @@ $('sheetFile').addEventListener('change',e=>{const files=[...(e.target.files||[]
 $('shClaude').onclick=async()=>{if(!lastScan)return;const m=$('shMsg');m.className='msg';$('shResult').hidden=true;$('shClaude').hidden=true;$('shBusy').hidden=false;busyEl='shBusyText';
   try{const imgs=await scanPagesAsJpegs();const r=await readSheetImages(imgs);sheet={...r,title:r.title||sheet&&sheet.title||'',fileName:lastScan.file.name};m.textContent=sheet.fileName+scanNote(sheet);showSheet()}
   catch(err){m.className='msg err';m.textContent=sheetErr(err)+(sheet?' The in-app reading is still below.':'');if(sheet){$('shResult').hidden=false;$('shClaude').hidden=false}}$('shBusy').hidden=true};
-/* turn a melody into a saved lab song without leaving the page; tries as written, then whole-song octave lower/shift, else declines */
+/* turn a melody into a saved lab song without leaving the page; tries as written, then whole-song octave lower/shift, else saves with a partial-fit warning */
 function songTextFor(sg,opts={}){
   const mel=melUnpack(sg.mel)||melOf(sg.n),cm=opts.chordMode||'melody';
   let useT=tuning,f=fitSong({mel},tuning,{chordMode:cm});
@@ -478,28 +478,32 @@ function songTextFor(sg,opts={}){
     const recs=recommendFor({...sg,mel},{chordMode:cm}).filter(x=>!x.misses);
     if(recs[0]){useT=recs[0].t;f=fitSong({mel},useT,{chordMode:cm})}
   }
-  if(!f)return null;
-  return {tab:f.r.toks.map(tokText).join(' '),tabTuning:{...useT},folded:0,mel,oct:f.oct||null,chordMode:cm};
+  if(f)return {tab:f.r.toks.map(tokText).join(' '),tabTuning:{...useT},folded:0,mel,oct:f.oct||null,chordMode:cm,missing:0};
+  // Still doesn't fit whole even an octave lower: keep every note intact and save with a warning
+  const p=KCore.fitMelody(mel,tuning,{chordMode:cm,partial:true,fast:true});
+  const toks=p&&p.toks?p.toks.filter(t=>!t.miss):[];
+  return {tab:toks.map(tokText).join(' '),tabTuning:{...tuning},folded:0,mel,oct:p&&p.oct?p.oct:null,chordMode:cm,missing:p&&p.missing?p.missing.length:mel.length};
 }
 function uniqueTitle(t){let base=(t||'Imported song').trim().slice(0,60)||'Imported song',x=base,k=2;while(songs.some(s_=>s_.title.toLowerCase()===x.toLowerCase()))x=`${base} (${k++})`;return x}
 async function addSheetAsSong(sh,opts){
   const title=uniqueTitle(sh.title);const sg={title,n:sh.notes};
   const r=songTextFor(sg,opts);
-  if(!r){
-    const ms=sh.notes.map(x=>x[0]),span=ms.length?Math.max(...ms)-Math.min(...ms):0;
-    throw new Error(`Cannot save: this song's range (${plural(span,'half step')}) doesn't fit on the komuz, even an octave lower.`);
-  }
   const secs=[...new Set(sh.notes.map(x=>x[2]).filter(Boolean))];
   const shifted=r.oct?` (moved ${octWords(r.oct)} to fit)`:'';
   const data={title,tuning:{...r.tabTuning},chords:'',tab:r.tab,tabTuning:{...r.tabTuning},mel:melPack(r.mel),ts:sh.ts||null,oct:r.oct,chordMode:r.chordMode,updated:Date.now(),tempo:sh.tempo?Math.max(40,Math.min(160,Math.round(sh.tempo/5)*5)):null,
     by:sh.readBy==='claude'?'From a sheet photo':sh.readBy==='pdf'?'From a PDF sheet':sh.readBy==='scan'?'From a scanned page':'From '+(sh.fileName||'sheet music'),
     desc:`Transcribed in KomuzLab from ${sh.fileName||'sheet music'}${sh.range?' ('+sh.range+')':''}: ${plural(sh.notes.length,'note')}${secs.length?', '+plural(secs.length,'section'):''}${shifted}.${sh.readBy==='scan'?' Read from the scan in KomuzLab, so check it by ear.':sh.readBy?' Read from a photo, so check it by ear.':''}`};
-  const key=await saveSongData(data);return {title,key,oct:r.oct,tuning:r.tabTuning};
+  const key=await saveSongData(data);return {title,key,oct:r.oct,tuning:r.tabTuning,missing:r.missing||0};
 }
 $('shSave').onclick=async()=>{if(!sheet)return;const b=$('shSave'),m=$('shSaveMsg');b.disabled=true;m.className='msg';m.textContent='Saving…';
   try{const o={};const r=await addSheetAsSong({...sheet,title:$('shTitle').value||sheet.title},o);
-    const note=r.oct?` Moved ${octWords(r.oct)} to fit ${tuningName(r.tuning)}.`:'';
-    m.textContent=`Added “${r.title}” to your songs.${note} It's on the shelf now.`}
+    if(r.missing){
+      m.className='msg err';
+      m.textContent=`Saved “${r.title}” — warning: ${plural(r.missing,'note')} are out of reach on the komuz (even an octave lower), so you won't be able to play the whole song.`;
+    }else{
+      const note=r.oct?` Moved ${octWords(r.oct)} to fit ${tuningName(r.tuning)}.`:'';
+      m.textContent=`Added “${r.title}” to your songs.${note} It's on the shelf now.`;
+    }}
   catch(err){m.className='msg err';m.textContent=err.message||'Could not save.'}b.disabled=false};
 /* shelf: one-step add from a sheet photo or file */
 $('shelfFile').addEventListener('change',async e=>{
@@ -512,7 +516,8 @@ $('shelfFile').addEventListener('change',async e=>{
     const sh=await readSheetFiles(files,{say:t=>{$('shAddBusyText').textContent=t},busy:t=>{if(t!=null)$('shAddBusyText').textContent=t},busyId:'shAddBusyText'});
     $('shAddBusyText').textContent='Writing it as a komuz tab…';
     const r=await addSheetAsSong(sh,{});
-    m.textContent=`Added “${r.title}” · ${plural(sh.notes.length,'note')}${sh.readBy?' · read from a photo, check it by ear':''}. It's on your first shelf.`;
+    if(r.missing){m.className='msg err';m.textContent=`Saved “${r.title}” — warning: ${plural(r.missing,'note')} are out of reach on the komuz (even an octave lower), so you won't be able to play the whole song.`}
+    else m.textContent=`Added “${r.title}” · ${plural(sh.notes.length,'note')}${r.oct?' · moved '+octWords(r.oct):''}${sh.readBy?' · read from a photo, check it by ear':''}. It's on your first shelf.`;
   }catch(err){m.className='msg err';m.textContent=err.message||'Could not read this file.'}
   $('shAddBusy').hidden=true;btn.hidden=true;m.hidden=!m.textContent;
 });
@@ -537,7 +542,7 @@ function showSheet(){
     const how=fitRec.oct?` (${octWords(fitRec.oct)})`:'';
     box.innerHTML=`<div><b>Fits in ${tuningName(fitRec.t)}${how}</b><div class="meta">Too wide for ${tuningName(tuning)} (${span} half steps), even an octave lower, but every note fits in ${tuningName(fitRec.t)}.</div></div>`;
   }else{
-    box.innerHTML=`<div><b>Doesn't fit on the komuz</b><div class="meta">This melody spans ${plural(span,'half step')}, which is wider than the komuz can play even an octave lower. Saving will be declined so notes aren't altered.</div></div>`;
+    box.innerHTML=`<div><b>Doesn't fully fit on the komuz</b><div class="meta">This melody spans ${plural(span,'half step')}, which is wider than the komuz can play even an octave lower. You can still save it, but you won't be able to play the whole song.</div></div>`;
   }
   if(chordN)box.innerHTML+=`<div class="meta">${plural(chordN,'chord')} kept. In Tabs choose Melody only or Play together.</div>`;
   {  }
