@@ -4,7 +4,7 @@
    - libraries and fonts (Google Fonts CSS and files, jsDelivr packages such as three.js and VexFlow): stale-while-
      revalidate in a runtime cache. They are fetched with CORS so a failed answer is never stored as an opaque one.
    VERSION is stamped by tools/build-site.js with a hash of the site; a new value makes the page offer "Update". */
-const VERSION = '84fbd2c835';
+const VERSION = 'c2f773da71';
 const SHELL = 'komuzlab-shell-' + VERSION;
 const RUNTIME = 'komuzlab-runtime-v1'; // versioned library URLs never change, so this cache outlives app versions
 const SHELL_URLS = ['./', 'manifest.webmanifest', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/icon-maskable-512.png', 'icons/komuz.svg', 'icons/apple-touch-icon.png'];
