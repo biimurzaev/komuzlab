@@ -42,6 +42,22 @@ $('songTitle').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefau
 $('saveSong').onclick=async()=>{
   const title=$('songTitle').value.trim();const m=$('songMsg');
   if(!title){m.className='msg err';m.textContent='Give the song a name first.';return}
+  const mel=songMel||KCore.melFromTab($('tabInput').value,tabTuning||tuning);
+  if(mel.length){
+    const check=KCore.fitMelody(mel,tuning,{oct:songOct,chordMode,secOct:songSecOct,fast:true});
+    if(!check.toks){
+      // try moving the whole song by octaves (e.g. an octave lower) before declining
+      const autoCheck=songOct!=null?KCore.fitMelody(mel,tuning,{chordMode,secOct:songSecOct,fast:true}):null;
+      if(autoCheck&&autoCheck.toks){
+        songOct=autoCheck.oct;renderTabs();
+      }else{
+        $('ctxSave').hidden=false;$('ctxSaveTog').setAttribute('aria-expanded','true');
+        m.className='msg err';
+        m.textContent=`Cannot save: this song doesn't fit in ${tuningName(tuning)}, even an octave lower. Switch to a tuning that fits first.`;
+        return;
+      }
+    }
+  }
   const ex=songs.find(x=>x.title.toLowerCase()===title.toLowerCase());
   const data=currentSong(title);
   try{await saveSongData(data,ex||null);m.className='msg';
