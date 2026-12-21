@@ -7855,6 +7855,22 @@ $('songTitle').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefau
 $('saveSong').onclick=async()=>{
   const title=$('songTitle').value.trim();const m=$('songMsg');
   if(!title){m.className='msg err';m.textContent='Give the song a name first.';return}
+  const mel=songMel||KCore.melFromTab($('tabInput').value,tabTuning||tuning);
+  if(mel.length){
+    const check=KCore.fitMelody(mel,tuning,{oct:songOct,chordMode,secOct:songSecOct,fast:true});
+    if(!check.toks){
+      // try moving the whole song by octaves (e.g. an octave lower) before declining
+      const autoCheck=songOct!=null?KCore.fitMelody(mel,tuning,{chordMode,secOct:songSecOct,fast:true}):null;
+      if(autoCheck&&autoCheck.toks){
+        songOct=autoCheck.oct;renderTabs();
+      }else{
+        $('ctxSave').hidden=false;$('ctxSaveTog').setAttribute('aria-expanded','true');
+        m.className='msg err';
+        m.textContent=`Cannot save: this song doesn't fit in ${tuningName(tuning)}, even an octave lower. Switch to a tuning that fits first.`;
+        return;
+      }
+    }
+  }
   const ex=songs.find(x=>x.title.toLowerCase()===title.toLowerCase());
   const data=currentSong(title);
   try{await saveSongData(data,ex||null);m.className='msg';
@@ -8557,25 +8573,36 @@ $('sheetFile').addEventListener('change',e=>{const files=[...(e.target.files||[]
 $('shClaude').onclick=async()=>{if(!lastScan)return;const m=$('shMsg');m.className='msg';$('shResult').hidden=true;$('shClaude').hidden=true;$('shBusy').hidden=false;busyEl='shBusyText';
   try{const imgs=await scanPagesAsJpegs();const r=await readSheetImages(imgs);sheet={...r,title:r.title||sheet&&sheet.title||'',fileName:lastScan.file.name};m.textContent=sheet.fileName+scanNote(sheet);showSheet()}
   catch(err){m.className='msg err';m.textContent=sheetErr(err)+(sheet?' The in-app reading is still below.':'');if(sheet){$('shResult').hidden=false;$('shClaude').hidden=false}}$('shBusy').hidden=true};
-/* turn a melody into a saved lab song without leaving the page */
+/* turn a melody into a saved lab song without leaving the page; tries as written, then whole-song octave lower/shift, else declines */
 function songTextFor(sg,opts={}){
-  const mel=melUnpack(sg.mel)||melOf(sg.n),cm=opts.chordMode||'melody';let useT=tuning,f=fitSong({mel},tuning,{chordMode:cm});
-  if(!f){const recs=recommendFor({...sg,mel},{chordMode:cm});if(recs[0]){useT=recs[0].t;f=fitSong({mel},useT,{chordMode:cm})}}
+  const mel=melUnpack(sg.mel)||melOf(sg.n),cm=opts.chordMode||'melody';
+  let useT=tuning,f=fitSong({mel},tuning,{chordMode:cm});
+  if(!f){
+    const recs=recommendFor({...sg,mel},{chordMode:cm}).filter(x=>!x.misses);
+    if(recs[0]){useT=recs[0].t;f=fitSong({mel},useT,{chordMode:cm})}
+  }
   if(!f)return null;
-  return {tab:f.r.toks.map(tokText).join(' '),tabTuning:{...useT},folded:0,mel,oct:null,chordMode:cm};
+  return {tab:f.r.toks.map(tokText).join(' '),tabTuning:{...useT},folded:0,mel,oct:f.oct||null,chordMode:cm};
 }
 function uniqueTitle(t){let base=(t||'Imported song').trim().slice(0,60)||'Imported song',x=base,k=2;while(songs.some(s_=>s_.title.toLowerCase()===x.toLowerCase()))x=`${base} (${k++})`;return x}
 async function addSheetAsSong(sh,opts){
   const title=uniqueTitle(sh.title);const sg={title,n:sh.notes};
-  const r=songTextFor(sg,opts);if(!r)throw new Error('Could not fit this melody on the komuz.');
+  const r=songTextFor(sg,opts);
+  if(!r){
+    const ms=sh.notes.map(x=>x[0]),span=ms.length?Math.max(...ms)-Math.min(...ms):0;
+    throw new Error(`Cannot save: this song's range (${plural(span,'half step')}) doesn't fit on the komuz, even an octave lower.`);
+  }
   const secs=[...new Set(sh.notes.map(x=>x[2]).filter(Boolean))];
-  const data={title,tuning:{...r.tabTuning},chords:'',tab:r.tab,tabTuning:{...r.tabTuning},mel:melPack(r.mel),ts:sh.ts||null,oct:null,chordMode:r.chordMode,updated:Date.now(),tempo:sh.tempo?Math.max(40,Math.min(160,Math.round(sh.tempo/5)*5)):null,
+  const shifted=r.oct?` (moved ${octWords(r.oct)} to fit)`:'';
+  const data={title,tuning:{...r.tabTuning},chords:'',tab:r.tab,tabTuning:{...r.tabTuning},mel:melPack(r.mel),ts:sh.ts||null,oct:r.oct,chordMode:r.chordMode,updated:Date.now(),tempo:sh.tempo?Math.max(40,Math.min(160,Math.round(sh.tempo/5)*5)):null,
     by:sh.readBy==='claude'?'From a sheet photo':sh.readBy==='pdf'?'From a PDF sheet':sh.readBy==='scan'?'From a scanned page':'From '+(sh.fileName||'sheet music'),
-    desc:`Transcribed in KomuzLab from ${sh.fileName||'sheet music'}${sh.range?' ('+sh.range+')':''}: ${plural(sh.notes.length,'note')}${secs.length?', '+plural(secs.length,'section'):''}${r.folded?', '+plural(r.folded,'note')+' moved an octave to fit':''}.${sh.readBy==='scan'?' Read from the scan in KomuzLab, so check it by ear.':sh.readBy?' Read from a photo, so check it by ear.':''}`};
-  const key=await saveSongData(data);return {title,key};
+    desc:`Transcribed in KomuzLab from ${sh.fileName||'sheet music'}${sh.range?' ('+sh.range+')':''}: ${plural(sh.notes.length,'note')}${secs.length?', '+plural(secs.length,'section'):''}${shifted}.${sh.readBy==='scan'?' Read from the scan in KomuzLab, so check it by ear.':sh.readBy?' Read from a photo, so check it by ear.':''}`};
+  const key=await saveSongData(data);return {title,key,oct:r.oct,tuning:r.tabTuning};
 }
 $('shSave').onclick=async()=>{if(!sheet)return;const b=$('shSave'),m=$('shSaveMsg');b.disabled=true;m.className='msg';m.textContent='Saving…';
-  try{const o={};const r=await addSheetAsSong({...sheet,title:$('shTitle').value||sheet.title},o);m.textContent=`Added “${r.title}” to your songs. It's on the shelf now.`}
+  try{const o={};const r=await addSheetAsSong({...sheet,title:$('shTitle').value||sheet.title},o);
+    const note=r.oct?` Moved ${octWords(r.oct)} to fit ${tuningName(r.tuning)}.`:'';
+    m.textContent=`Added “${r.title}” to your songs.${note} It's on the shelf now.`}
   catch(err){m.className='msg err';m.textContent=err.message||'Could not save.'}b.disabled=false};
 /* shelf: one-step add from a sheet photo or file */
 $('shelfFile').addEventListener('change',async e=>{
@@ -8604,7 +8631,17 @@ function showSheet(){
   const R=reachOf(tuning),reach=R.hi-R.lo;
   const box=$('shRange');
   const chordN=sheet.notes.filter(x=>Array.isArray(x[5])&&x[5].length>1).length;
-  box.innerHTML=span<=reach?`<div><b>Fits on the komuz</b><div class="meta">The melody spans ${plural(span,'half step')}; ${tuningName(tuning)} reaches ${reach} in positions 0.5–5. Every note is kept; only the whole tune moves by octaves.</div></div>`:`<div><b>Wider than ${tuningName(tuning)} reaches</b><div class="meta">The melody spans ${span} half steps; positions 0.5–5 reach ${reach}. Every note is kept, so it may not fit this tuning: the Tabs view will suggest tunings where it does.</div></div>`;
+  const mel=melOf(sheet.notes),fitHere=fitSong({mel},tuning,{fast:true});
+  const fitRec=!fitHere?recommendFor({mel},{limit:3}).find(x=>!x.misses):null;
+  if(fitHere){
+    const how=fitHere.oct?` (moved ${octWords(fitHere.oct)})`:' as written';
+    box.innerHTML=`<div><b>Fits in ${tuningName(tuning)}${how}</b><div class="meta">The melody spans ${plural(span,'half step')}; ${tuningName(tuning)} reaches ${reach}. Every note is kept — no individual notes are changed.</div></div>`;
+  }else if(fitRec){
+    const how=fitRec.oct?` (${octWords(fitRec.oct)})`:'';
+    box.innerHTML=`<div><b>Fits in ${tuningName(fitRec.t)}${how}</b><div class="meta">Too wide for ${tuningName(tuning)} (${span} half steps), even an octave lower, but every note fits in ${tuningName(fitRec.t)}.</div></div>`;
+  }else{
+    box.innerHTML=`<div><b>Doesn't fit on the komuz</b><div class="meta">This melody spans ${plural(span,'half step')}, which is wider than the komuz can play even an octave lower. Saving will be declined so notes aren't altered.</div></div>`;
+  }
   if(chordN)box.innerHTML+=`<div class="meta">${plural(chordN,'chord')} kept. In Tabs choose Melody only or Play together.</div>`;
   {  }
 }
@@ -11347,6 +11384,13 @@ function saveWrite(){
   const mel=KScore.toMel(s);
   if(!mel.length){wrSay('Write some notes first.',true);return}
   const tg=wrSaveTarget(wrFindDoc(wr.songId),wrByTitle(title));
+  const checkT=tg.ex?(tg.ex.tabTuning||tg.ex.tuning):tuning;
+  const checkCm=tg.ex?tg.ex.chordMode:(mel.some(x=>x[0].length>1)?'together':'melody');
+  const fitCheck=KCore.fitMelody(mel,normT(checkT),{chordMode:checkCm,fast:true});
+  if(!fitCheck.toks){
+    wrSay(`Cannot save: this song doesn't fit on the komuz in ${tuningName(normT(checkT))}, even an octave lower.`,true);
+    return;
+  }
   const into=(ex,title)=>{ // save over ex (null: as a new song), warning first when that replaces hand fingering
     const oldMel=ex?wrDocMel(ex):null;
     const changed=!ex||KScore.melPrint(mel)!==KScore.melPrint(oldMel);
