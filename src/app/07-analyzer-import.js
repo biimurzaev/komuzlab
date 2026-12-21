@@ -177,7 +177,8 @@ function finishNotes(raw){
     if(r.m==null){if(out.length)out[out.length-1][1]+=r.b;return}
     out.push([r.m,r.b,pendSec,!!r.sl,r.meas,r.ps&&r.ps.length>1?[...new Set(r.ps)].sort((a,b)=>b-a):undefined]);pendSec=null;
   });
-  out.forEach(x=>x[1]=qDur(x[1]));
+  // rounding carries over to the next note, so triplets (1/3 beat has no tab sign) still fill their beat and bars stay in place
+  let carry=0;out.forEach(x=>{const want=x[1]+carry,q=qDur(want);carry=Math.abs(want-q)<.2?want-q:0;x[1]=q});
   return out;
 }
 /* when a sheet has no named parts: split at double bars, else every 8 bars */
@@ -388,8 +389,20 @@ async function readScan(files,ui){
     let doc;try{doc=await pdfjsLib.getDocument({data:await f.arrayBuffer(),disableAutoFetch:true}).promise}catch(e){throw new Error(/password/i.test(e&&e.name||'')?'This PDF is password-protected. Remove the password and try again.':'This PDF could not be opened. It may be damaged; try downloading it again.')}
     ui.busy(null);
     if(!ui.live())throw {code:'cancelled'};const {a,b}=doc.numPages===1?{a:1,b:1}:await pickPages(f,doc);
-    for(let i=a;i<=b;i++){if(!ui.live())throw {code:'cancelled'};ui.busy(`Opening page ${i}…`);canvases.push(await pdfPageCanvas(doc,i,SCAN_H))}
     label=a===b?'page '+a:`pages ${a}–${b}`;lastScan={file:f,doc,a,b};
+    // Digital sheet music PDFs (MuseScore, SheetMusicGo, Dorico, Finale): read exact vector SMuFL symbols directly
+    if(window.KPdfScore){
+      const vPages=[];
+      for(let i=a;i<=b;i++){if(!ui.live())throw {code:'cancelled'};ui.busy(`Reading page ${i}…`);const pg=await doc.getPage(i);vPages.push(await KPdfScore.extractPdfPage(pg,pdfjsLib))}
+      if(KPdfScore.hasMusicGlyphs(vPages)){
+        const r=KPdfScore.readVectorPages(vPages,{part:omrPart});
+        if(r.notes.length){
+          const rows=autoSections(finishNotes(r.notes),r.sectionBars||[]);
+          return {title:'',tempo:r.tempo||null,ts:r.ts||null,notes:rows,chords:0,measures:r.notes[r.notes.length-1].meas,readBy:'pdf',pages:b-a+1,badBars:0,range:label+(omrPart==='lower'?', lower staff':'')};
+        }
+      }
+    }
+    for(let i=a;i<=b;i++){if(!ui.live())throw {code:'cancelled'};ui.busy(`Opening page ${i}…`);canvases.push(await pdfPageCanvas(doc,i,SCAN_H))}
   }else{
     for(const im of files.slice(0,10)){if(!ui.live())throw {code:'cancelled'};ui.busy('Opening the photo…');canvases.push(await imageCanvas(im))}
     label=files.length>1?'these photos':'this photo';lastScan={file:f,images:files.slice(0,10)};
@@ -429,7 +442,8 @@ async function readSheetFiles(files,ui){
   if(!res.notes.length)throw new Error('No melody notes found on this sheet.');
   return {...res,title:res.title||nm_,fileName:f.name};
 }
-const scanNote=sh=>sh.readBy==='scan'?` · ${sh.range||plural(sh.pages,'page')} read from the scan in KomuzLab — check by ear.${sh.badBars?' '+plural(sh.badBars,'bar')+' don\'t add up.':''}`
+const scanNote=sh=>sh.readBy==='pdf'?` · ${sh.range||plural(sh.pages,'page')} read directly from the PDF symbols.`
+  :sh.readBy==='scan'?` · ${sh.range||plural(sh.pages,'page')} read from the scan in KomuzLab — check by ear.${sh.badBars?' '+plural(sh.badBars,'bar')+' don\'t add up.':''}`
   :sh.readBy==='claude'?` · read by Claude from ${plural(sh.pages,'page')}${sh.skipped?` (first ${sh.pages} only)`:''}`:'';
 /* a KomuzLab songs file: added to the songs kept in this browser. Both lists are written or neither is (lsSet hides a full browser) */
 async function importSongsFile(f){
@@ -468,8 +482,8 @@ async function addSheetAsSong(sh,opts){
   const title=uniqueTitle(sh.title);const sg={title,n:sh.notes};
   const r=songTextFor(sg,opts);if(!r)throw new Error('Could not fit this melody on the komuz.');
   const secs=[...new Set(sh.notes.map(x=>x[2]).filter(Boolean))];
-  const data={title,tuning:{...r.tabTuning},chords:'',tab:r.tab,tabTuning:{...r.tabTuning},mel:melPack(r.mel),oct:null,chordMode:r.chordMode,updated:Date.now(),tempo:sh.tempo?Math.max(40,Math.min(160,Math.round(sh.tempo/5)*5)):null,
-    by:sh.readBy==='claude'?'From a sheet photo':sh.readBy==='scan'?'From a scanned page':'From '+(sh.fileName||'sheet music'),
+  const data={title,tuning:{...r.tabTuning},chords:'',tab:r.tab,tabTuning:{...r.tabTuning},mel:melPack(r.mel),ts:sh.ts||null,oct:null,chordMode:r.chordMode,updated:Date.now(),tempo:sh.tempo?Math.max(40,Math.min(160,Math.round(sh.tempo/5)*5)):null,
+    by:sh.readBy==='claude'?'From a sheet photo':sh.readBy==='pdf'?'From a PDF sheet':sh.readBy==='scan'?'From a scanned page':'From '+(sh.fileName||'sheet music'),
     desc:`Transcribed in KomuzLab from ${sh.fileName||'sheet music'}${sh.range?' ('+sh.range+')':''}: ${plural(sh.notes.length,'note')}${secs.length?', '+plural(secs.length,'section'):''}${r.folded?', '+plural(r.folded,'note')+' moved an octave to fit':''}.${sh.readBy==='scan'?' Read from the scan in KomuzLab, so check it by ear.':sh.readBy?' Read from a photo, so check it by ear.':''}`};
   const key=await saveSongData(data);return {title,key};
 }
@@ -512,7 +526,7 @@ $('shHear').onclick=()=>{if(!sheet)return;const spb=60/(sheet.tempo||90);let t=0
 $('shOpen').onclick=()=>{
   if(!sheet)return;const b=$('shOpen');b.textContent='Fitting…';b.disabled=true;
   setTimeout(()=>{
-    const sg={title:sheet.title.trim()||'Imported song',n:sheet.notes};
+    const sg={title:sheet.title.trim()||'Imported song',n:sheet.notes,ts:sheet.ts||null};
     if(sheet.tempo){const tv=Math.max(40,Math.min(160,Math.round(sheet.tempo/5)*5));$('tempo').value=tv;$('tempoVal').textContent=tv}
     let opts={keepKey:true};
     const ok=openLib(sg,opts);

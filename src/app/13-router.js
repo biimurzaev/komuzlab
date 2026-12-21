@@ -55,15 +55,15 @@ function launchPlay(i,strum){if(curScreen!=='launch')return;if(!Transport.is('la
 function launchUnmount(){const L=window.KLLaunch;if(L&&L.mounted)L.unmount()}
 /* Open the lab: the strum is let go (end, not stop) so it rings out under the songs; any other way off the launch cuts it */
 if(window.KLLaunch)KLLaunch.onOpen(()=>{if(curScreen!=='launch')return;if(Transport.is('launch'))Transport.end();setView(startScreen())});
-const SCREEN_TITLE={home:'Home',songs:'Books',play:'Tab',write:'Create',chords:'Chord finder',tune:'Tune',import:'Import'};
+const SCREEN_TITLE={home:'Home',songs:'Library',play:'Practice',write:'Create',chords:'Tune',tune:'Tune',import:'Import'};
 /* the page stops scrolling while any overlay is open: phone menu, song detail sheet, Play mode, the Hum window */
 function lockScroll(){const n=$('knav');document.documentElement.style.overflow=(curScreen==='launch'||pOpen||!$('detail').hidden||!$('humWin').hidden||(n&&n.classList.contains('open')))?'hidden':''}
-/* where the app starts: Home on phones, Songs on a laptop */
-function startScreen(){return matchMedia('(max-width:768px)').matches?'home':'songs'}
+/* where the app starts: Library on both phones and laptops */
+function startScreen(){return 'songs'}
 function showScreen(r,mode,init){
   const changed=r!==curScreen;
   if(changed){
-    Transport.stop();if(curScreen==='launch')launchUnmount();curScreen=r;dropDetail();
+    Transport.stop();lpClose(true);if(curScreen==='launch')launchUnmount();curScreen=r;dropDetail();
     const scr=document.querySelector(`[data-screen="${r}"]`);
     document.querySelectorAll('[data-screen]').forEach(s=>{s.hidden=s!==scr});
     document.body.classList.toggle('on-launch',r==='launch');
@@ -72,16 +72,16 @@ function showScreen(r,mode,init){
     const put=(id,slot)=>{const el=$(id),to=scr&&scr.querySelector(`[data-slot="${slot}"]`);if(el&&to&&el.parentNode!==to)to.appendChild(el)};
     put('songCtx','ctx');put('neckPanel','neck');
     document.querySelectorAll('[data-slot]').forEach(s=>{s.hidden=!s.children.length});
-    document.querySelectorAll('#tabBar a[data-route]').forEach(a=>{const on=a.dataset.route===r||(r==='chords'&&a.dataset.route==='tune');if(on)a.setAttribute('aria-current','page');else a.removeAttribute('aria-current');a.querySelector('use').setAttribute('href','#i-'+a.dataset.ic+(on?'-fill':''))});
+    document.querySelectorAll('#tabBar a[data-route]').forEach(a=>{const on=a.dataset.route===r||(r==='chords'&&a.dataset.route==='tune')||(r==='import'&&a.dataset.route==='write');if(on)a.setAttribute('aria-current','page');else a.removeAttribute('aria-current');a.querySelector('use').setAttribute('href','#i-'+a.dataset.ic+(on?'-fill':''))});
     tbMode(r);if(r!=='write'&&typeof wrFull==='function')wrFull(false);
-    document.querySelectorAll('#navMenu a[data-route]').forEach(a=>{if(a.dataset.route===r)a.setAttribute('aria-current','page');else a.removeAttribute('aria-current')});
+    document.querySelectorAll('#navMenu a[data-route]').forEach(a=>{const on=a.dataset.route===r||(r==='chords'&&a.dataset.route==='tune')||(r==='import'&&a.dataset.route==='write');if(on)a.setAttribute('aria-current','page');else a.removeAttribute('aria-current')});
     navMenu(false,false);lockScroll();
     // tell keyboard and screen reader users the page changed: focus the new screen's heading (not on the first load)
     const h1=scr&&scr.querySelector('h1');if(!init&&h1){h1.tabIndex=-1;try{h1.focus({preventScroll:true})}catch(e){}}
     document.title=(SCREEN_TITLE[r]&&r!=='songs'?SCREEN_TITLE[r]+' · ':'')+'KomuzLab';
     scrollTo(0,0);
   }
-  showView(routeToView(r));ctxUpdate();if(r==='home')hmStart();if(r==='write'&&typeof crRender==='function')crRender();
+  showView(routeToView(r));ctxUpdate();lpSync();if(r==='home')hmStart();if(r==='write'&&typeof crRender==='function')crRender();
   if(changed){menuClose();const tog=$('ctxSaveTog');tog.hidden=r==='write';if(r==='write'){$('ctxSave').hidden=true;tog.setAttribute('aria-expanded','false')}}
   if(mode)openPlayMode();else closePlayMode();
 }
@@ -103,7 +103,7 @@ function onRoute(init){
    their tab and fade. View transitions where the browser has them; never on weak phones or with reduced motion */
 let tapAt=null;
 addEventListener('pointerdown',e=>{tapAt={x:e.clientX,y:e.clientY,t:performance.now()}},{capture:true,passive:true});
-const TAB_ORDER=['songs','play','home','write','tune'];
+const TAB_ORDER=['songs','play','tune','write'];
 function tabAnimOk(from,to,mode){return !!document.startViewTransition&&!LITE&&!RM.matches&&!mode&&from&&from!==to&&from!=='launch'&&to!=='launch'&&!pOpen}
 function tabAnim(from,to,swap){
   const tap=tapAt&&performance.now()-tapAt.t<1200?tapAt:null,W=innerWidth,H=innerHeight;

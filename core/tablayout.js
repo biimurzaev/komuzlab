@@ -122,12 +122,119 @@ function perLineFor(width, setting) {
   return width < 520 ? 1 : width < 900 ? 2 : 4;
 }
 
+/* phones, Auto: two bars side by side while the notes keep at least 16 px between them, else one */
+function phonePer(bars, width) {
+  const cell = width / 2 - 34;
+  for (const b of bars) {
+    const at = b.events.filter(e => !e.cont).map(e => e.start);
+    for (let i = 1; i < at.length; i++) if ((at[i] - at[i - 1]) / b.cell * cell < 16 - EPS) return 1;
+  }
+  return 2;
+}
+
+/* the first and last note (ni) that start in each bar; a bar that only carries a held note takes the note it carries */
+function barNotes(bars) {
+  let last = 0;
+  return bars.map(b => {
+    const own = b.events.filter(e => !e.cont).map(e => e.ni);
+    const from = own.length ? own[0] : last, to = own.length ? own[own.length - 1] : last;
+    last = to;
+    return { from, to, held: !own.length };
+  });
+}
+
 function toLines(bars, per) {
   const lines = [];
   for (let i = 0; i < bars.length; i += per) lines.push(bars.slice(i, i + per));
   return lines;
 }
 
-const KTabLayout = { barsForSong, perLineFor, toLines };
+/* ---------- sheet music ABC engraving + 1-to-1 note-to-SVG-element map ----------
+   Respects time signature & pickup, beams 8th/16th notes within each beat, and returns:
+   { abc, partToNote: number[], noteToParts: number[][] } */
+const SH_FL = ['C', 'D', 'D', 'E', 'E', 'F', 'G', 'G', 'A', 'A', 'B', 'B'];
+const SH_FA = [0, -1, 0, -1, 0, 0, -1, 0, -1, 0, -1, 0];
+const SH_UNITS = [16, 12, 8, 6, 4, 3, 2, 1];
+const SH_SUP = ['', '¹', '²', '³'];
+
+function sheetABC(notes, opts) {
+  opts = opts || {};
+  const ts = opts.ts && opts.ts[0] && opts.ts[1] ? opts.ts : [4, 4];
+  const barU = Math.max(4, Math.round(tsBeats(ts) * 4));
+  const beamU = (ts[1] === 8 && ts[0] % 3 === 0) ? 6 : 4;
+  const pickRaw = Math.round((opts.pickup || 0) * 4);
+  const pickU = pickRaw > 0 && pickRaw < barU ? pickRaw : 0;
+  const sup = opts.sup || SH_SUP;
+  const fing = !!opts.fing;
+
+  // 1. Split every note into bar-respecting rhythmic units (in 1/16ths)
+  let inPickup = pickU > 0;
+  let posInBar = 0;
+  let barCap = inPickup ? pickU : barU;
+  const flat = [];
+  const noteToParts = [];
+
+  (notes || []).forEach((n, i) => {
+    let u = Math.max(1, Math.round((n.d || 1) * 4));
+    const parts = [];
+    while (u > 0) {
+      const room = barCap - posInBar;
+      const k = SH_UNITS.find(x => x <= Math.min(u, room)) || 1;
+      posInBar += k;
+      u -= k;
+      const barEnd = posInBar >= barCap;
+      if (barEnd) {
+        posInBar = 0;
+        if (inPickup) { inPickup = false; barCap = barU; }
+      }
+      parts.push({ u: k, barEnd, posAfter: posInBar });
+    }
+    const indices = [];
+    parts.forEach((p, j) => {
+      indices.push(flat.length);
+      flat.push({ n, i, j, partsLen: parts.length, u: p.u, barEnd: p.barEnd, posAfter: p.posAfter });
+    });
+    noteToParts.push(indices);
+  });
+
+  // 2. Emit ABC tokens with beat-grouped beaming and 1-to-1 partToNote mapping
+  let body = '', acc = {}, bars = 0;
+  const partToNote = [];
+  flat.forEach((p, idx) => {
+    const n = p.n;
+    partToNote.push(p.i);
+    const m = n.m + 12, pc = ((m % 12) + 12) % 12, o = Math.floor(m / 12) - 1;
+    const L = SH_FL[pc], a = SH_FA[pc];
+    const letter = o >= 5 ? L.toLowerCase() + "'".repeat(o - 5) : L + ','.repeat(Math.max(0, 4 - o));
+    let pre = '';
+    if (p.j === 0) {
+      if (n.sec) pre += `"^${String(n.sec).replace(/"/g, "'")}"`;
+      if (fing && !n.miss) pre += `"_${n.f}${sup[n.s] || ''}"`;
+      const pv = notes[p.i - 1];
+      if (pv && pv.sl && pv.s === n.s) pre += '!slide!';
+    }
+    const cur = acc[letter] ?? 0;
+    let ac = '';
+    if (a !== cur) { ac = a === -1 ? '_' : '='; acc[letter] = a; }
+    const tiedOut = p.j < p.partsLen - 1;
+    body += pre + ac + letter + (p.u === 1 ? '' : p.u) + (tiedOut ? '-' : '');
+    if (p.barEnd) {
+      bars++; acc = {};
+      body += bars % 4 === 0 ? ' |\n' : ' | ';
+    } else {
+      const next = flat[idx + 1];
+      const canBeam = !tiedOut && p.u <= 3 && next && next.u <= 3 && (p.posAfter % beamU !== 0);
+      body += canBeam ? '' : ' ';
+    }
+  });
+  body = body.trimEnd();
+  if (!/\|\s*$/.test(body)) body += ' |]'; else body = body.replace(/\|\s*$/, '|]');
+  const title = (opts.title || 'KomuzLab').replace(/\n/g, ' ');
+  const tempo = opts.tempo || 90;
+  const abc = `X:1\nT:${title}\nM:${ts[0]}/${ts[1]}\nL:1/16\nQ:${opts.swing ? '"Swing" ' : ''}1/4=${tempo}\nK:C clef=treble-8\n${body}\n`;
+  return { abc, partToNote, noteToParts };
+}
+
+const KTabLayout = { barsForSong, perLineFor, phonePer, barNotes, toLines, sheetABC };
 if (typeof module !== 'undefined' && module.exports) module.exports = KTabLayout; else root.KTabLayout = KTabLayout;
 })(typeof self !== 'undefined' ? self : this);

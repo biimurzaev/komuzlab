@@ -123,8 +123,11 @@ function tprevRun(){tprevT=0;const t0=performance.now();
   if(tprevQ.length)tprevT=setTimeout(tprevRun,16)}
 function tprevSvg(sg,t){
   let toks=tprevCache.get(sg);
-  if(!toks){toks=[];try{const tu=normT(t||sg.tuning)||tuning,mel=(melUnpack(sg.mel)||melOf(sg.n||[])).slice(0,9);
-    const f=fitSong({mel},tu,{partial:true});if(f)toks=f.r.toks.filter(x=>isNote(x)).slice(0,9).map(x=>({s:x.s,f:x.f}))}catch(e){}
+  if(!toks){toks=[];try{const tu=normT(t||sg.tuning)||tuning,tt=normT(sg.tabTuning||sg.tuning);let all=null;
+    // the fingers Learn will show: the song's own tab, else the whole song fingered (a few notes alone would finger differently)
+    if(sg.tab&&tt&&tuningKey(tt)===tuningKey(tu))all=parseTab(sg.tab).toks;
+    else{const f=fitSong({mel:melUnpack(sg.mel)||melOf(sg.n||[])},tu,{partial:true});if(f)all=f.r.toks}
+    if(all)toks=all.filter(x=>isNote(x)).slice(0,9).map(x=>({s:x.s,f:x.f}))}catch(e){}
     tprevCache.set(sg,toks)}
   if(!toks.length)return '';
   const cw=22,W=12+toks.length*cw,H=40,y=k=>8+(k-1)*12,FC=['var(--f1)','var(--f2)','var(--f3)','var(--f4)'];
@@ -270,11 +273,12 @@ function listInto(el,rows){el.innerHTML='';el.setAttribute('role','list');rows.f
 function emptyNote(text,act){const p=document.createElement('div');p.className='lib-empty';const s=document.createElement('p');s.textContent=text;p.appendChild(s);
   if(act){const b=document.createElement('button');b.type='button';b.className='btn ghost small';b.textContent=act.t;b.onclick=act.fn;p.appendChild(b)}return p}
 /* first visit: the 3 to 5 easiest built-in melodies */
-function firstPicks(){const all=libSongs().filter(x=>x.e.tuning).sort((a,b)=>a.e.score-b.e.score),easy=all.filter(x=>x.e.level==='easy');
+function firstPicks(list){const all=(list||libSongs()).filter(x=>x.e.tuning).sort((a,b)=>a.e.score-b.e.score),easy=all.filter(x=>x.e.level==='easy');
   return (easy.length>=3?easy:all).slice(0,5)}
 let shelfSig='';
 function renderShelves(){
   const el=$('shelfRows');if(!el||!shelves)return;
+  if(PHONE.matches){bkRender();return}
   const mine=myAll(),sig=JSON.stringify([shelves,mine.map(x=>[x.id,x.title,x.artist,x.by])]);if(sig===shelfSig&&!LB.ren&&el.children.length)return;shelfSig=sig;
   el.innerHTML='';const list=shelfList(),byId=new Map(mine.map(s=>[s.id,s]));
   list.forEach((s,si)=>{const ss=s.songIds.map(id=>byId.get(id)).filter(Boolean).reverse();
@@ -292,28 +296,13 @@ function renderShelves(){
         b.onclick=()=>{LB.shelfId=s.id;LB.limit=LIB_PAGE;renderAll();$('songList').closest('.lib-all').scrollIntoView({behavior:RM.matches?'auto':'smooth'})};row.appendChild(b)}}
     sec.appendChild(row);el.appendChild(sec);
     if(LB.ren&&LB.ren.id===s.id)shelfRenameField(sec,s)});
-  bookRow(el,'Recent',mine.slice().sort((a,b)=>(b.updated||0)-(a.updated||0)).slice(0,COV_MAX).map(sg=>({it:myItem(sg)})));
-  bookRow(el,'Easy to start',firstPicks().map(x=>({it:Object.assign(libItem(x),{_x:x})})));
-  if(SB){const row=bookRow(el,'Komuz songbook',sbAll?sbRows():sbRows().slice(0,COV_MAX));
-    if(row&&!sbAll&&SB.length>COV_MAX){const b=document.createElement('button');b.type='button';b.className='cov more';b.innerHTML='<span class="bk"><span>All '+SB.length+'</span></span><span class="ct">See the list</span>';
-      b.onclick=()=>{sbAll=true;shelfSig='';renderShelves()};row.appendChild(b)}
-    if(row&&sbAll)row.classList.add('covs-all')}
-  else sbLoad();
   $('shelfNew').hidden=list.length>=KLib.MAX_SHELVES}
-/* a row of books that is not one of your shelves (phones only, in CSS): opens the song page */
 /* the komuz songbook (songbook.json next to the page): traditional küüs read from the scanned book, not yet checked by ear */
-let SB=null,sbBusy=false,sbAll=false;
+let SB=null,sbBusy=false;
 function sbLoad(){if(SB||sbBusy)return;sbBusy=true;fetch('songbook.json').then(r=>r.ok?r.json():null).then(d=>{SB=(d&&d.songs||[]).map(s=>({...s,rights:{kind:'traditional',source:'Komuz songbook, page '+s.bookPage}}))})
   .catch(()=>{SB=[]}).finally(()=>{sbBusy=false;shelfSig='';if(SB.length){renderShelves();if(LB.tab==='shared')renderShared()}})}
 function sbItem(s){return {...savedItem(s),kind:'shared',key:'sb:'+s.id,by:'Komuz songbook · page '+s.bookPage,
   desc:'A traditional küü from the komuz songbook (page '+s.bookPage+'). KomuzLab read it from the scan and nobody has checked it by ear yet, so some notes may be off.'}}
-function sbRows(){return (SB||[]).map(s=>({it:sbItem(s)}))}
-function bookRow(el,name,rows){if(!rows.length)return;const sec=document.createElement('section');sec.className='shelf shelf-x';sec.setAttribute('aria-label',name);
-  sec.innerHTML='<div class="shelf-hd"><h2></h2></div>';sec.querySelector('h2').textContent=name;const row=document.createElement('div');row.className='covs';
-  rows.forEach(({it},i)=>{const b=document.createElement('button');b.type='button';b.className='cov';b.title=it.title||'Untitled';
-    b.innerHTML=`<span class="bk"><svg viewBox="0 0 120 170" aria-hidden="true">${coverArt(it,'x'+hashStr(name)%999+'_'+i+'_')}</svg></span><span class="ct"></span>`;
-    b.querySelector('.ct').textContent=it.title||'Untitled';b.onclick=()=>openDetail(it,b);row.appendChild(b)});
-  sec.appendChild(row);el.appendChild(sec);return row}
 function renderAll(){
   const el=$('songList');if(!el||!shelves)return;
   const songs=myAll(); // here "songs" are all of yours, the saved copies included
@@ -478,16 +467,15 @@ addEventListener('online',()=>{if(SH.err){SH.key=null;if(LB.tab==='shared')rende
 const renderLib=()=>{if(LB.tab==='shared')renderShared()};
 function renderSongs(){
   if(!shelves||!$('libMine'))return;
+  if(PHONE.matches){bkRender();return}
   if(LB.tab==='shared'){renderShared();return}
   const none=!myAll().length,first=none&&!LB.q;
   $('libFirst').hidden=!first;if(first)listInto($('firstList'),firstRows());
-  // phones hide the Recommended list, so an empty library still shows the book rows (Easy to start, Komuz songbook)
-  const rows=!none||PHONE.matches;
-  $('shelfRows').hidden=!rows;$('shelfNew').hidden=none;$('libMine').querySelector('.lib-all').hidden=first;
+  $('shelfRows').hidden=none;$('shelfNew').hidden=none;$('libMine').querySelector('.lib-all').hidden=first;
   $('libMine').querySelector('.lib-filt').hidden=none;
-  if(rows)renderShelves();renderAll()}
+  if(!none)renderShelves();renderAll()}
 const PHONE=matchMedia('(max-width:767px)');
-try{PHONE.addEventListener('change',()=>renderSongs())}catch(e){}
+try{PHONE.addEventListener('change',()=>{shelfSig='';lpClose(true);renderSongs();if(staffNotes.length)renderStaff();lpSync()})}catch(e){}
 function libTab(t){LB.tab=t;menuClose();const mine=t==='mine';
   [['tabMine',mine],['tabShared',!mine]].forEach(([id,on])=>{const b=$(id);b.setAttribute('aria-selected',on);b.tabIndex=on?0:-1});
   $('libMine').hidden=!mine;$('libShared').hidden=mine;
@@ -518,7 +506,7 @@ function openItem(it){if(!it||!it.src)return;Transport.stop();menuClose();
   if(it.kind==='lib'){if(openLib(it.src)===false)return}else openSaved(it.src,{stay:true});
   homeRemember(it);setView(openView(it.kind,it.src))}
 /* home (top of Songs): Continue learning = the last song opened, kept in komuz-last with the tuning it opened in */
-function homeRemember(it){lsSet('komuz-last',{kind:it.kind,title:it.title,by:it.by||'',src:it.src,tune:{...tuning}});homeRender()}
+function homeRemember(it){lsSet('komuz-last',{kind:it.kind,title:it.title,by:it.by||'',src:it.src,tune:{...tuning}});homeRender();if(PHONE.matches)bkRender()}
 function homeRender(){const L=lsGet('komuz-last'),c=$('homeCont');if(!c)return;c.hidden=$('hmCont').hidden=!(L&&L.src);if(c.hidden)return;
   $('homeTtl').textContent=$('hmTtl').textContent=L.title||'Untitled song';
   const bits=[L.by&&!/^Saved · /.test(L.by)?L.by:null,L.tune?tuningName(L.tune):null];$('homeMeta').textContent=$('hmMeta').textContent=bits.filter(Boolean).join(' · ')}

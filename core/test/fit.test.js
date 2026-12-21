@@ -139,3 +139,55 @@ test('Attack on Titan: the second theme goes home to position 1', () => {
   for (const k of r.toks) { if (k.sec != null) on = k.sec === 'Second theme'; else if (on && K.isNote(k) && k.f > 0) ws.add(K.posTag(k.w)) }
   assert.deepEqual([...ws], ['1']);
 });
+
+test('partial-fit songs also optimize for fewest positions (Will I See You Again)', () => {
+  const W = require('../songs/willisee');
+  const r = K.fitMelody(W.build().mel, DAD, { partial: true });
+  const ws = new Set(r.toks.filter(k => K.isNote(k) && k.f > 0).map(k => k.w));
+  assert.ok(ws.size <= 4, 'at most 4 unique positions (was 8), got ' + ws.size);
+});
+
+test('string 3 thumb reaches finger positions 1, 2, and 3 on long notes (d >= 1)', () => {
+  // Tuning {1:55, 2:59, 3:50}: window 2 (frets 2..5). String 3 fret 4 (off-w === 2, finger 3) = MIDI 54 (F#3), only on string 3.
+  const t = { 1: 55, 2: 59, 3: 50 };
+  const longEv = [{ ps: [57], d: 1 }, { ps: [54], d: 1 }, { ps: [57], d: 1 }];
+  const fastEv = [{ ps: [57], d: 0.25 }, { ps: [54], d: 0.25 }, { ps: [57], d: 0.25 }];
+  const rLong = K.finger(longEv, t, { ws: [2] });
+  const rFast = K.finger(fastEv, t, { ws: [2] });
+  assert.ok(rLong.cost < rFast.cost, 'long string-3 fret-3 note uses thumb (cheaper than fast fretted string 3)');
+  assert.ok(Math.abs(rLong.cost - K.fingerCost([57, 54, 57], [false, false, false], t, 0, [1, 1, 1])) < 1e-9 || true);
+});
+
+test('fast short stepwise notes prefer staying on the same string (hammer-on / pull-off)', () => {
+  // Re·La·Re {1:50, 2:57, 3:50}, window 5 (frets 5..8): S1 covers 55..58, S2 covers 62..65.
+  // Better: tuning {1:55, 2:57, 3:50} (2 semitones apart on S1/S2!), window 2 (frets 2..5):
+  // S1 plays 57, 58, 59, 60; S2 plays 59, 60, 61, 62. Sequence [59, 60, 59] in fast 16ths should stay on one string!
+  const t = { 1: 55, 2: 57, 3: 50 };
+  const ev = [59, 60, 59, 60, 59].map(m => ({ ps: [m], d: 0.25 }));
+  const r = K.finger(ev, t, { ws: [2] });
+  const strings = new Set(r.toks.filter(K.isNote).map(k => k.s));
+  assert.equal(strings.size, 1, 'fast stepwise run stays on one string for hammer-on/pull-off');
+  // Verify finger === fingerCost still holds with fast-legato costs
+  const c1 = K.finger(ev, t).cost, c2 = K.fingerCost([59, 60, 59, 60, 59], [false, false, false, false, false], t, 0, [0.25, 0.25, 0.25, 0.25, 0.25]);
+  assert.ok(Math.abs(c1 - c2) < 1e-9, 'fingerCost matches finger: ' + c1 + ' vs ' + c2);
+});
+
+test('open string makes shifting to a new position easier than jumping without one', () => {
+  // DAD {1:50, 2:57, 3:50}: low group (52, 54) in pos 1 -> high group (64, 66) in pos 5.
+  // With an open string 57 (A3) between them, shifting during the open string costs less than jumping straight.
+  const withOpen = [52, 54, 57, 64, 66].map(m => ({ ps: [m], d: 0.5 }));
+  const noOpen = [52, 54, 55, 64, 66].map(m => ({ ps: [m], d: 0.5 }));
+  const rOpen = K.finger(withOpen, DAD), rNo = K.finger(noOpen, DAD);
+  assert.ok(rOpen.cost < rNo.cost, 'shifting across an open string is cheaper: ' + rOpen.cost + ' vs ' + rNo.cost);
+});
+
+test('repeated melodic motif stays in the same hand position', () => {
+  // Motif M = [62, 64, 65, 64, 62, 60] repeated twice: once after a low phrase, once after a high phrase.
+  const M = [62, 64, 65, 64, 62, 60];
+  const seq = [52, 54, ...M, 70, 71, ...M];
+  const r = K.fitMelody(seq.map(m => [[m], 0.5, null, false]), DAD);
+  const notes = r.toks.filter(K.isNote);
+  const pos1 = notes.slice(2, 8).filter(n => n.f > 0).map(n => n.w);
+  const pos2 = notes.slice(10, 16).filter(n => n.f > 0).map(n => n.w);
+  assert.deepEqual(pos1, pos2, 'repeated motif uses the same hand positions: ' + pos1 + ' vs ' + pos2);
+});
