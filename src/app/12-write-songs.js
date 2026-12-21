@@ -144,6 +144,13 @@ function saveWrite(){
   const mel=KScore.toMel(s);
   if(!mel.length){wrSay('Write some notes first.',true);return}
   const tg=wrSaveTarget(wrFindDoc(wr.songId),wrByTitle(title));
+  const checkT=tg.ex?(tg.ex.tabTuning||tg.ex.tuning):tuning;
+  const checkCm=tg.ex?tg.ex.chordMode:(mel.some(x=>x[0].length>1)?'together':'melody');
+  const fitCheck=KCore.fitMelody(mel,normT(checkT),{chordMode:checkCm,fast:true});
+  if(!fitCheck.toks){
+    wrSay(`Cannot save: this song doesn't fit on the komuz in ${tuningName(normT(checkT))}, even an octave lower.`,true);
+    return;
+  }
   const into=(ex,title)=>{ // save over ex (null: as a new song), warning first when that replaces hand fingering
     const oldMel=ex?wrDocMel(ex):null;
     const changed=!ex||KScore.melPrint(mel)!==KScore.melPrint(oldMel);
