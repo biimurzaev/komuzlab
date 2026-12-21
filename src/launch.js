@@ -65,15 +65,6 @@ const MODELS=[
    nw0:.062,nw1:.058,hw:0,ht:.008,bend:0,tip:.07,
    peg:['#2a1a15','#3a251d','#1c110e','#4a3026'],bridge:['#8d4a30','#a55d3c','#703824','#b87049'],
    pegs:'left',tail:'leather'},
-  {id:'toktogul',name:{en:'Toktogul',ky:'Токтогул'},seed:88,tone:2700,
-   pts:[[0,0],[.006,.07],[.025,.15],[.07,.235],[.15,.29],[.25,.305],[.38,.272],[.52,.224],[.67,.176],[.82,.138],[.94,.118],[1,.11]],
-   rough:1,D:.112,hole:[.02,.5],
-   top:['#b59870','#c7ad84','#a38660','#d2bb95','#93775a','#bda27c'],grain:['#7d6248','#d9c6a2','#6b523c','#9a7f5e'],edge:'#3d281c',edgeW:44,edgeA:.34,edgeN:4,
-   back:['#5e3c28','#73492f','#472b1d','#84583a','#3a2318'],
-   neck:['#4a2a1e','#5e3626','#361d15','#6f4330','#2a1711','#553123'],head:['#2c1812','#3a2119','#20110d','#44281e'],
-   nw0:.08,nw1:.068,hw:.003,ht:.006,bend:.3,tip:.14,
-   peg:['#2b1b14','#3d281d','#1b100c','#4b3325'],bridge:['#3d281c','#553a28','#2a1a12','#6b4a33'],
-   pegs:'sides',tail:'button',aged:true},
   {id:'modern',name:{en:'Modern',ky:'Заманбап'},seed:133,tone:4300,
    pts:BODY_PTS,
    rough:0,D:.095,hole:[-.012,.6],
@@ -196,7 +187,7 @@ function mount(root,opts={}){
       <div class="kl-models" role="radiogroup">${MODELS.map((m,i)=>`<button type="button" class="kl-chip" role="radio" data-model="${i}" aria-checked="${i===0}"></button>`).join('')}</div>
       <h1 class="kl-h1"></h1>
       <p class="kl-sub"></p>
-      <div class="kl-row"><button class="kl-btn" type="button"></button><span class="kl-hint"></span></div>
+      <div class="kl-row"><span class="kl-hint"></span><button class="kl-btn" type="button"></button></div>
       ${typeof opts.onSkip==='function'?`<label class="kl-skip"><input type="checkbox"${opts.skip?' checked':''}><span></span></label>`:''}
     </div>
   </div>`;

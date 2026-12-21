@@ -196,14 +196,44 @@ $('playEmptyCont').onclick=()=>homeOpen('practice');
 /* phones: the bottom bar's More opens the same menu as the top bar's button */
 /* tuning pop-up: the Tune screen's tuning panel (strings, presets, sound) moves into a dialog over Play or Play mode and
    moves back when it closes; in Play mode the neck reloads in the new tuning */
-function openTuneDlg(){const d=$('tuneDlg');if(d.open)return;$('tuneDlgBody').appendChild($('tunePanel'));renderTuning();d.showModal()}
-$('tuneDlg').addEventListener('close',()=>{$('tunePanelHome').after($('tunePanel'));if(!$('play').hidden&&typeof nvLoad==='function')nvLoad()});
+function openTuneDlg(songOnly){
+  const d=$('tuneDlg'),body=$('tuneDlgBody');if(d.open)return;
+  body.innerHTML='';
+  if(songOnly){
+    $('tuneDlgTtl').textContent='Tune to '+tuningName(tuning);
+    $('tuneDlgTuner').hidden=true;
+    const p=document.createElement('p');p.className='sub';
+    p.textContent='This song is set for '+tuningName(tuning)+'. Tap a string to hear it, or use the microphone tuner below to match each string.';
+    body.appendChild(p);
+    body.appendChild($('micTuner'));
+    const row=document.createElement('div');row.className='tuner-strings';
+    [3,2,1].forEach(s=>{
+      const b=document.createElement('button');b.type='button';b.dataset.s=s;
+      b.innerHTML=`<span class="lbl">String ${s}${s===3?' · near':s===1?' · far':''}</span><b>${nm(tuning[s])}<small>${oct(tuning[s])}</small></b><span class="msg">${freq(tuning[s]).toFixed(1)} Hz</span>`;
+      b.onclick=()=>{if(typeof mic!=='undefined'&&mic){micLock=micLock===s?null:s;micLockMsg();row.querySelectorAll('button').forEach(x=>x.setAttribute('aria-pressed',Number(x.dataset.s)===micLock));return}pluck(tuning[s],0,s)};
+      row.appendChild(b);
+    });
+    body.appendChild(row);
+  }else{
+    $('tuneDlgTtl').textContent='Tuning';
+    $('tuneDlgTuner').hidden=false;
+    body.appendChild($('tunePanel'));renderTuning();
+  }
+  d.showModal();
+}
+$('tuneDlg').addEventListener('close',()=>{
+  if(typeof stopMic==='function')stopMic();
+  if($('micTunerHome')&&$('micTuner').parentNode!==$('v-tuner'))$('micTunerHome').after($('micTuner'));
+  if($('tunePanelHome')&&$('tunePanel').parentNode!==$('v-tuner'))$('tunePanelHome').after($('tunePanel'));
+  $('tuneDlgBody').innerHTML='';
+  if(!$('play').hidden&&typeof nvLoad==='function')nvLoad();
+});
 $('tuneDlgDone').onclick=()=>$('tuneDlg').close();
 $('tuneDlgTuner').onclick=()=>$('tuneDlg').close();
-$('ctxChange').onclick=openTuneDlg;
+$('ctxChange').onclick=()=>openTuneDlg(curScreen==='play');
 /* the heart: keeps the song in your Books (asks for a name first when it has none) */
 $('ctxHeart').onclick=()=>{if($('songTitle').value.trim()){$('saveSong').click();setTimeout(ctxUpdate,800)}else $('ctxSaveTog').click()};
-$('nvTune').onclick=openTuneDlg;
+$('nvTune').onclick=()=>openTuneDlg(false);
 $('privDlg').addEventListener('click',e=>{if(e.target===$('privDlg'))$('privDlg').close()});
 $('privDel').onclick=()=>{privState(true);$('privNo').focus()};$('privNo').onclick=()=>privState(false);
 $('privYes').onclick=async()=>{const b=$('privYes');b.disabled=true;

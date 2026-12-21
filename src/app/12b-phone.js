@@ -50,6 +50,7 @@ function bkRender(){
   const sig=JSON.stringify([bk.q,shelves,mine.map(x=>[x.id,x.title,x.artist,x.by,x.updated]),last&&[last.title,last.kind],!!(SB&&SB.length),LB.ren&&LB.ren.id]);
   if(sig===bk.sig&&el.children.length)return;bk.sig=sig;
   if(bk.io)bk.io.disconnect();el.innerHTML='';
+  const scr=document.querySelector('[data-screen="songs"]');if(scr)scr.classList.toggle('bk-searching',!!bk.q);
   if(bk.q){bkFind(el,mine);return}
   $('bkStat').textContent='';
   const easy=firstPicks(bkLib()).filter(x=>!last||x.src.title!==last.title);
@@ -122,8 +123,21 @@ function lpStart(){
   if(!lp.loop&&player.mode!=='whole'){const r=staffRows.findIndex(x=>lp.from>=x.from&&lp.from<=x.to);if(r>=0)player.line=r;lpOpen();startPlay();lpSync();return}
   lpGo(lp.from,true)}
 function lpToggle(){if(player.on){if(lp.cur!=null)lp.from=lp.cur;stopPlay();lpPaint()}else lpStart()}
-/* from markNow: note i sounds now */
-function lpMark(i){if(!lp||!player.on||!PHONE.matches)return;lp.cur=i;lp.count=false;const k=lpBarOf(i);if(k!==lp.bar){lp.bar=k;lpSync()}if(lp.open)lpPaint()}
+/* from markNow: note i sounds now; on the last note of a bar, smoothly glide to the next bar halfway through so eyes are ready early */
+function lpEarlyTurn(nextBar){
+  if(!lp||!lp.open||!player.on||!PHONE.matches||lp.loop||lp.bar>=nextBar)return;
+  lp.bar=nextBar;lpSync();lpPaint();
+}
+function lpMark(i){if(!lp||!player.on||!PHONE.matches)return;lp.cur=i;lp.count=false;const k=lpBarOf(i);if(k!==lp.bar){lp.bar=k;lpSync()}if(lp.open)lpPaint();
+  const curB=staffBars[k];
+  if(lp.open&&!lp.loop&&!tabWt&&curB&&i===curB.to){
+    const nxt=staffBars.findIndex((x,j)=>j>k&&!x.held);
+    if(nxt>=0&&staffNotes[i]){
+      const delay=Math.max(120,staffNotes[i].d*lpSpb()*550);
+      Transport.timer(()=>lpEarlyTurn(nxt),delay);
+    }
+  }
+}
 /* the song played to its end */
 function lpDone(){if(!lp||!PHONE.matches)return;lp.cur=null;lp.from=0;lp.bar=0;lpClose();lpSync()}
 function lpOpen(){if(lp.open||!PHONE.matches)return;lp.open=true;lp.drawn='';
@@ -210,7 +224,10 @@ function lpPaint(){
   if(key!==lp.drawn){const turn=lp.drawn!=='';lp.drawn=key;
     $('lpNow').innerHTML=`<span class="lp-no">Bar ${staffBars[k].b.n}</span>`+lpBarSvg(k,lp.sheet);
     $('lpNext').innerHTML=(next>=0?`<span class="lp-no">${lp.loop?'Again':'Next, bar '+staffBars[next].b.n}</span>`:'')+lpBarSvg(next<0?-1:next,lp.sheet);
-    if(turn&&!LITE&&!RM.matches)$('lpNow').animate([{transform:'translateY(36%)',opacity:.4},{transform:'none',opacity:1}],{duration:180,easing:'cubic-bezier(.22,1,.36,1)'});
+    if(turn&&!LITE&&!RM.matches){
+      $('lpNow').animate([{transform:'translateY(28%)',opacity:.35},{transform:'none',opacity:1}],{duration:320,easing:'cubic-bezier(.22,1,.36,1)'});
+      $('lpNext').animate([{transform:'translateY(18%)',opacity:.25},{transform:'none',opacity:1}],{duration:320,easing:'cubic-bezier(.22,1,.36,1)'});
+    }
     const n=8,a=Math.floor(k/n)*n;$('lpStrip').innerHTML=staffBars.slice(a,a+n).map((x,j)=>`<button type="button" data-bar="${a+j}" class="${a+j<k?'done':''}"${a+j===k?' aria-current="true"':''} aria-label="Bar ${x.b.n}">${x.b.n}</button>`).join('')}
   $('lpMode').textContent=lp.sheet?'Komuz tab':'Sheet music';
   $('lpNow').querySelectorAll('.lp-n').forEach(g=>g.classList.toggle('on',Number(g.dataset.i)===i));

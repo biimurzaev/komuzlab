@@ -95,11 +95,13 @@ function renderTuning(){
   $('tuningName').textContent=tuningName(tuning);ctxUpdate();
   const el=$('strings');el.innerHTML='';
   [3,2,1].forEach(s=>{
-    const d=document.createElement('div');d.className='str';
+    const d=document.createElement('div');d.className='str';d.dataset.s=s;
+    if(typeof mic!=='undefined'&&mic)d.setAttribute('aria-pressed',micLock===s);
     d.innerHTML=`<span class="lbl">String ${s}${s===3?' · near':s===1?' · far':''}</span>
       <span class="note">${nm(tuning[s])}<small>${oct(tuning[s])}</small></span>
       <span class="solf">${freq(tuning[s]).toFixed(1)} Hz</span>
       <div class="ctl"><button aria-label="Lower string ${s}" data-d="-1">−</button><button aria-label="Play string ${s}" data-p="1">♪</button><button aria-label="Raise string ${s}" data-d="1">+</button></div>`;
+    d.onclick=e=>{if(e.target.closest('button'))return;if(typeof mic!=='undefined'&&mic){micLock=micLock===s?null:s;micLockMsg();renderTuner();renderTuning()}};
     d.querySelectorAll('button').forEach(b=>b.onclick=()=>{
       if(b.dataset.p){pluck(tuning[s],0,s);return}
       const nv=tuning[s]+Number(b.dataset.d); if(nv<LO||nv>HI)return;

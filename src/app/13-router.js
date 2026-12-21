@@ -8,7 +8,7 @@ function playEmptySync(){const sc=document.querySelector('[data-screen="play"]')
   const empty=!$('tabInput').value.trim()&&!(songMel&&songMel.length)&&!songScore;
   sc.classList.toggle('is-empty',empty);$('playEmpty').hidden=!empty;const fp=$('tbPlay');if(fp&&fp.dataset.mode==='play')fp.hidden=empty;
   const L=lsGet('komuz-last'),c=$('playEmptyCont');c.hidden=!(L&&L.src);if(!c.hidden)c.textContent='Continue: '+(L.title||'Untitled song')}
-function showView(v){if(v==='tabs')playEmptySync();if(Transport.owner!=null&&Transport.owner!==v)Transport.stop();if(v!==view){const el=$('v-'+v);if(el){el.classList.remove('reveal');void el.offsetWidth;el.classList.add('reveal')}}view=v;['chords','tabs','write','analyze','tuner','songs'].forEach(k=>{$('v-'+k).hidden=k!==v});if(v!=='tuner'){stopTone();if(typeof stopMic==='function')stopMic()}if(v!=='tabs')stopPlay();if(v!=='write')wrPlayStop();wrPtrReset();if(v!=='analyze'&&typeof stopAn==='function'){stopAn();icoText($('anPlayClip'),'play','Hear this part')}refreshView()}
+function showView(v){if(v==='tabs')playEmptySync();if(Transport.owner!=null&&Transport.owner!==v)Transport.stop();if(v!==view){const el=$('v-'+v);if(el){el.classList.remove('reveal');void el.offsetWidth;el.classList.add('reveal')}}view=v;['chords','tabs','write','analyze','tuner','songs'].forEach(k=>{$('v-'+k).hidden=k!==v});if(v!=='tuner'){stopTone();if(typeof stopMic==='function')stopMic()}if(v!=='tabs'){stopPlay();if(typeof tabWaitOff==='function')tabWaitOff()}if(v!=='write')wrPlayStop();wrPtrReset();if(v!=='analyze'&&typeof stopAn==='function'){stopAn();icoText($('anPlayClip'),'play','Hear this part')}refreshView()}
 /* old call sites keep working: setView('tabs') goes to #/play, 'analyze' to #/import, 'tuner' to #/tune */
 function setView(v){const r=viewToRoute(v),h='#/'+r;
   if(location.hash!==h){routeSeen=h;try{history.pushState({kl:1},'',h)}catch(e){location.hash=h}}
@@ -41,8 +41,10 @@ var curScreen=null,routeSeen=null;
    its plucks run on the Transport as owner 'launch', so Esc and a route change silence them */
 const skipIntro=()=>{try{return localStorage.getItem('komuz-skip-intro')==='1'}catch(e){return false}};
 function setSkipIntro(on){try{on?localStorage.setItem('komuz-skip-intro','1'):localStorage.removeItem('komuz-skip-intro')}catch(e){}}
+if(/[?&]bg=1\b/.test(location.search))document.documentElement.classList.add('bg-only');
 function launchMount(){const L=window.KLLaunch,el=$('klLaunch');if(!L||!el)return;
-  L.mount(el,{model:0,skip:skipIntro(),onSkip:setSkipIntro,ac,play:launchPlay,
+  const m=/[?&]model=1\b/.test(location.search)?1:0;
+  L.mount(el,{model:m,skip:skipIntro(),onSkip:setSkipIntro,ac,play:launchPlay,
     track:(s,g)=>{if(curScreen!=='launch')return;if(!Transport.is('launch'))Transport.start('launch');const un=Transport.track(s,g);if(un)s.onended=un}})}
 /* launch screen songs: every string press plays the next note of the tune (Dracula, then Attack, then again), with the app's komuz sample */
 const LAUNCH_TUNES=[{"name":"Dracula","ev":[[54],[51],[54],[55],[57],[59],[57],[55],[54],[50],[52],[54],[51],[54],[55],[57],[59],[57],[55],[54],[50],[52],[59,54,50],[60,55,52],[59,54,50],[57,54,50],[60,55,52],[59,54,51],[60,55,52],[63,57,54],[63,57,54],[64,59,55],[47],[52],[52],[52],[55],[57],[57],[54],[54],[52],[52],[52],[54],[52],[47],[52],[52],[52],[55],[57],[57],[54],[54],[52],[52],[52],[54],[52],[47],[52],[52],[52],[55],[57],[57],[54],[54],[52],[52],[52],[54],[52],[62,55],[60],[59],[59],[59],[55],[55],[55],[54],[52],[54],[59]]},{"name":"Attack","ev":[[62],[62],[65],[64],[60],[60],[62],[62],[65],[64],[60],[69],[65],[67],[64],[65],[62],[64],[60],[69],[65],[67],[64],[65],[64],[62],[60]]}];
@@ -83,7 +85,7 @@ function showScreen(r,mode,init){
   }
   showView(routeToView(r));ctxUpdate();lpSync();if(r==='home')hmStart();if(r==='write'&&typeof crRender==='function')crRender();
   if(changed){menuClose();const tog=$('ctxSaveTog');tog.hidden=r==='write';if(r==='write'){$('ctxSave').hidden=true;tog.setAttribute('aria-expanded','false')}}
-  if(mode)openPlayMode();else closePlayMode();
+  if(mode)openPlayMode();else{closePlayMode();if(r==='play'&&typeof tutMaybeOpen==='function')setTimeout(tutMaybeOpen,250)}
 }
 function replaceRoute(h,kl){routeSeen=h;try{history.replaceState({kl},'',h)}catch(e){location.replace(h)}}
 /* a hash change from a link, back/forward, a reload or a typed address. Entries made inside the app are marked kl:1,
@@ -121,8 +123,8 @@ function tabAnim(from,to,swap){
 function leavePlayMode(){if(history.state&&history.state.kl===1&&location.hash==='#/play-mode')history.back();else{replaceRoute('#/play',history.state?history.state.kl:0);showScreen('play',false)}}
 /* the song bar on Play, Write and Chords */
 function ctxUpdate(){const t=$('ctxTitle');if(!t)return;const ti=$('songTitle').value.trim();t.textContent=ti||'Untitled song';$('ctxTune').textContent=tuningName(tuning);
-  // on Learn the tuning is one chip; a heart shows whether the song is in your Books
-  $('ctxChange').textContent=curScreen==='play'?'Tuning: '+tuningName(tuning)+' ▾':'Change tuning';
+  // on Practice the tuning is an informative chip that opens the exact song tuner
+  $('ctxChange').textContent=curScreen==='play'?'Tuning: '+tuningName(tuning):'Change tuning';
   const L=lsGet('komuz-last'),by=L&&L.title===ti&&L.by&&!/^Saved · /.test(L.by)?L.by:null,n=(staffNotes||[]).filter(x=>!x.miss).length;
   $('ctxMeta').textContent=[by,n?plural(n,'note'):null].filter(Boolean).join(' · ');
   const kept=!!ti&&myAll().some(s=>(s.title||'').trim()===ti),h=$('ctxHeart');h.setAttribute('aria-pressed',kept);h.setAttribute('aria-label',kept?'In your Books':'Keep in Books');h.querySelector('use').setAttribute('href',kept?'#i-heart-fill':'#i-heart')}

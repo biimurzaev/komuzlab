@@ -122,20 +122,38 @@ function tprevRun(){tprevT=0;const t0=performance.now();
   while(tprevQ.length&&performance.now()-t0<12){const [el,sg,t]=tprevQ.shift();if(el&&el.isConnected)el.innerHTML=tprevSvg(sg,t)}
   if(tprevQ.length)tprevT=setTimeout(tprevRun,16)}
 function tprevSvg(sg,t){
-  let toks=tprevCache.get(sg);
-  if(!toks){toks=[];try{const tu=normT(t||sg.tuning)||tuning,tt=normT(sg.tabTuning||sg.tuning);let all=null;
-    // the fingers Learn will show: the song's own tab, else the whole song fingered (a few notes alone would finger differently)
+  let map=tprevCache.get(sg);
+  if(!map){map={pts:[],max:0,lo:14,hi:0};try{const tu=normT(t||sg.tuning)||tuning,tt=normT(sg.tabTuning||sg.tuning);let all=null;
     if(sg.tab&&tt&&tuningKey(tt)===tuningKey(tu))all=parseTab(sg.tab).toks;
     else{const f=fitSong({mel:melUnpack(sg.mel)||melOf(sg.n||[])},tu,{partial:true});if(f)all=f.r.toks}
-    if(all)toks=all.filter(x=>isNote(x)).slice(0,9).map(x=>({s:x.s,f:x.f}))}catch(e){}
-    tprevCache.set(sg,toks)}
-  if(!toks.length)return '';
-  const cw=22,W=12+toks.length*cw,H=40,y=k=>8+(k-1)*12,FC=['var(--f1)','var(--f2)','var(--f3)','var(--f4)'];
-  let h='<svg class="tprev" viewBox="0 0 '+W+' '+H+'" width="'+W+'" height="'+H+'" aria-hidden="true">';
-  for(let k=1;k<=3;k++)h+='<rect x="0" y="'+(y(k)-.5)+'" width="'+W+'" height="1" fill="var(--line-strong)"/>';
-  toks.forEach((x,i)=>{const cx=12+i*cw+6,cy=y(x.s||1),open=!x.f;
-    h+='<circle cx="'+cx+'" cy="'+cy+'" r="6" fill="'+(open?'var(--surface)':FC[(x.f-1)%4])+'" stroke="'+(open?'var(--ink)':'none')+'" stroke-width="1"/>'+
-      '<text x="'+cx+'" y="'+(cy+3.4)+'" text-anchor="middle" font-size="9" font-weight="600" fill="'+(open?'var(--ink)':'#fff')+'" font-family="var(--mono)">'+(x.f||0)+'</text>'});
+    if(all){
+      const cnt=new Map();
+      all.forEach(x=>{if(!isNote(x))return;const off=x.f===0?0:Math.max(1,Math.min(14,(x.w||2)+x.f-1)),k=x.s+':'+off;
+        cnt.set(k,(cnt.get(k)||0)+1);if(off>0){if(off<map.lo)map.lo=off;if(off>map.hi)map.hi=off}});
+      cnt.forEach((n,k)=>{const [s,off]=k.split(':').map(Number);map.pts.push({s,off,n});if(n>map.max)map.max=n});
+    }}catch(e){}
+    tprevCache.set(sg,map)}
+  if(!map.pts.length)return '';
+  const W=216,H=38,padL=8,padR=6,cw=(W-padL-padR)/15,y=s=>9+(s-1)*10,xOf=off=>padL+(off+0.5)*cw;
+  let h=`<svg class="tprev fheat" viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" aria-hidden="true">`;
+  h+=`<rect x="0" y="0" width="${W}" height="${H}" rx="7" fill="#231914"/>`;
+  // Nut line + subtle fret bars
+  h+=`<rect x="${padL+cw-0.8}" y="3" width="1.6" height="${H-6}" fill="#C9B496" opacity=".65"/>`;
+  for(let f=1;f<=14;f++){const fx=padL+(f+1)*cw;h+=`<line x1="${fx.toFixed(1)}" y1="4" x2="${fx.toFixed(1)}" y2="${H-4}" stroke="#8A6238" stroke-opacity=".28" stroke-width="0.8"/>`}
+  // Highlight active fret span
+  if(map.lo<=map.hi){
+    const sx=padL+map.lo*cw,sw=(map.hi-map.lo+1)*cw;
+    h+=`<rect x="${sx.toFixed(1)}" y="3" width="${sw.toFixed(1)}" height="${H-6}" rx="3" fill="#D98A5F" opacity=".16"/>`;
+  }
+  // 3 strings
+  for(let s=1;s<=3;s++)h+=`<line x1="${padL}" y1="${y(s)}" x2="${W-padR}" y2="${y(s)}" stroke="#C9B496" stroke-opacity=".35" stroke-width="${s===2?1.2:0.9}"/>`;
+  // Neck reference dots
+  [2,4,5,7,9,12].forEach(f=>{h+=`<circle cx="${xOf(f).toFixed(1)}" cy="${H-4.5}" r="1" fill="#C9B496" opacity=".45"/>`});
+  // Heat dots (brighter & slightly larger where played more)
+  map.pts.forEach(p=>{
+    const ratio=map.max?p.n/map.max:1,op=(0.38+0.62*ratio).toFixed(2),r=(2.6+1.6*ratio).toFixed(1);
+    h+=`<circle cx="${xOf(p.off).toFixed(1)}" cy="${y(p.s)}" r="${r}" fill="${p.off===0?'#EFE4CE':'#E58A54'}" opacity="${op}"/>`;
+  });
   return h+'</svg>'}
 function stripOf(sg,t){if(stripCache.has(sg))return stripCache.get(sg);let r=null;try{r=KLib.strip(sg,t||sg.tuning,KCore)}catch(e){}stripCache.set(sg,r);return r}
 /* the mini neck: 15 columns from the lowest open string, light columns where the neck has its marks, the song's range shaded */
@@ -483,7 +501,7 @@ function libTab(t){LB.tab=t;menuClose();const mine=t==='mine';
   renderSongs();if(mine)favCheck()}
 $('tabMine').onclick=()=>libTab('mine');$('tabShared').onclick=()=>libTab('shared');
 document.querySelector('.lib-tabs').addEventListener('keydown',e=>{if(e.key!=='ArrowLeft'&&e.key!=='ArrowRight')return;e.preventDefault();const t=LB.tab==='mine'?'shared':'mine';libTab(t);$(t==='mine'?'tabMine':'tabShared').focus()});
-{let qT=0;$('libQ').addEventListener('input',()=>{clearTimeout(qT);qT=setTimeout(()=>{LB.q=$('libQ').value.trim();LB.limit=LIB_PAGE;renderSongs()},LB.tab==='shared'?250:150)})}
+{let qT=0;$('libQ').addEventListener('input',()=>{clearTimeout(qT);qT=setTimeout(()=>{LB.q=$('libQ').value.trim();LB.limit=LIB_PAGE;const sc=document.querySelector('[data-screen="songs"]');if(sc)sc.classList.toggle('lib-searching',!!LB.q);renderSongs()},LB.tab==='shared'?250:150)})}
 $('shTune').onchange=()=>{SH.tune=$('shTune').value;renderSongs()};
 $('shLevel').onchange=()=>{SH.level=$('shLevel').value;renderSongs()};
 $('shMore').onclick=()=>{if(!SH.busy)sharedLoad(true)};
@@ -509,7 +527,8 @@ function openItem(it){if(!it||!it.src)return;Transport.stop();menuClose();
 function homeRemember(it){lsSet('komuz-last',{kind:it.kind,title:it.title,by:it.by||'',src:it.src,tune:{...tuning}});homeRender();if(PHONE.matches)bkRender()}
 function homeRender(){const L=lsGet('komuz-last'),c=$('homeCont');if(!c)return;c.hidden=$('hmCont').hidden=!(L&&L.src);if(c.hidden)return;
   $('homeTtl').textContent=$('hmTtl').textContent=L.title||'Untitled song';
-  const bits=[L.by&&!/^Saved · /.test(L.by)?L.by:null,L.tune?tuningName(L.tune):null];$('homeMeta').textContent=$('hmMeta').textContent=bits.filter(Boolean).join(' · ')}
+  const bits=[L.by&&!/^Saved · /.test(L.by)?L.by:null,L.tune?tuningName(L.tune):null];$('homeMeta').textContent=$('hmMeta').textContent=bits.filter(Boolean).join(' · ');
+  const hh=$('homeHeat');if(hh&&L.src)tprevQueue(hh,L.src,L.tune)}
 function homeOpen(mode){const L=lsGet('komuz-last');if(!L||!L.src)return;Transport.stop();
   if(L.kind==='lib'){const was=tuning;if(L.tune&&tuningKey(L.tune)!==tuningKey(tuning)){tuning={...L.tune};renderTuning()}
     if(openLib(L.src,{stay:true})===false){if(tuning!==was){tuning=was;renderTuning()}return}}
