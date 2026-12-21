@@ -82,7 +82,49 @@ function renderTuner(){
 }
 
 /* ---------- listening tuner: YIN pitch from the microphone ---------- */
-var mic=null,micLock=null,micHist=[],micLast=0;
+var mic=null,micLock=null,micHist=[],micLast=0,micGraph=[];
+const MT_MAX=110;
+function drawMicGraph(){
+  const cv=$('mtGraph');if(!cv)return;
+  const g=cv.getContext('2d'),W=cv.width,H=cv.height,padL=64,padR=14,padY=14,plotW=W-padL-padR,plotH=H-padY*2;
+  const yOf=c=>padY+plotH*(0.5-Math.max(-100,Math.min(100,c))/200);
+  g.clearRect(0,0,W,H);
+  g.fillStyle='#1A1410';g.fillRect(0,0,W,H);
+  // Green target band (+10 to -10 cents)
+  const yHi=yOf(10),yLo=yOf(-10);
+  g.fillStyle='rgba(74, 189, 120, 0.22)';g.fillRect(padL,yHi,plotW,yLo-yHi);
+  // Center 0 line & +/-50 grid lines
+  g.strokeStyle='rgba(74, 189, 120, 0.7)';g.lineWidth=1.5;g.beginPath();g.moveTo(padL,yOf(0));g.lineTo(W-padR,yOf(0));g.stroke();
+  g.strokeStyle='rgba(239, 228, 206, 0.14)';g.lineWidth=1;
+  [50,-50].forEach(c=>{g.beginPath();g.moveTo(padL,yOf(c));g.lineTo(W-padR,yOf(c));g.stroke()});
+  // Left labels
+  g.font='500 11px Geist, system-ui, sans-serif';g.textAlign='right';g.textBaseline='middle';
+  g.fillStyle='#E8A87C';g.fillText('Too high',padL-8,yOf(65));
+  g.fillStyle='#72D99B';g.fillText('In tune',padL-8,yOf(0));
+  g.fillStyle='#E8A87C';g.fillText('Too low',padL-8,yOf(-65));
+  // Pitch history line + dots
+  if(!micGraph.length)return;
+  const step=plotW/(MT_MAX-1),x0=W-padR-(micGraph.length-1)*step;
+  g.lineWidth=2.5;g.lineCap='round';g.lineJoin='round';
+  let open=false;
+  for(let i=0;i<micGraph.length;i++){
+    const pt=micGraph[i];
+    if(!pt){if(open){g.stroke();open=false}continue}
+    const x=x0+i*step,y=yOf(pt.c);
+    if(!open){g.beginPath();g.strokeStyle=pt.ok?'#72D99B':'#F2A879';g.moveTo(x,y);open=true}
+    else g.lineTo(x,y);
+  }
+  if(open)g.stroke();
+  // Latest heard point glow
+  for(let i=micGraph.length-1;i>=0;i--){
+    const pt=micGraph[i];if(!pt)continue;
+    const x=x0+i*step,y=yOf(pt.c);
+    g.fillStyle=pt.ok?'#72D99B':'#F2A879';
+    g.beginPath();g.arc(x,y,5,0,Math.PI*2);g.fill();
+    g.strokeStyle='#1A1410';g.lineWidth=1.5;g.stroke();
+    break;
+  }
+}
 function pitchYIN(x,sr){ // x: mono frame. Returns Hz or null
   let e=0;for(let i=0;i<x.length;i++)e+=x[i]*x[i];if(Math.sqrt(e/x.length)<0.008)return null;
   const minLag=Math.floor(sr/700),maxLag=Math.ceil(sr/60),W=x.length-maxLag;if(W<64)return null;
@@ -104,20 +146,20 @@ async function startMic(){
   stopTone();
   const src=c.createMediaStreamSource(stream),an=c.createAnalyser();an.fftSize=4096;src.connect(an);
   const F=Math.max(1,Math.round(c.sampleRate/12000)),buf=new Float32Array(an.fftSize),x=new Float32Array(Math.floor(an.fftSize/F));
-  mic={stream,src,an,F,buf,x,sr:c.sampleRate/F,raf:0,tick:0};micHist=[];micLast=0;micLock=null;micLockMsg();
-  icoText($('micBtn'),'stop','Stop listening');$('micBtn').setAttribute('aria-pressed','true');$('mtRead').hidden=false;
-  m.textContent='Listening. Pluck one open string and let it ring.';renderTuner();
+  mic={stream,src,an,F,buf,x,sr:c.sampleRate/F,raf:0,tick:0};micHist=[];micGraph=[];micLast=0;micLock=null;micLockMsg();
+  icoText($('micBtn'),'stop','Stop Tuner');$('micBtn').setAttribute('aria-pressed','true');$('mtRead').hidden=false;drawMicGraph();
+  m.textContent='Listening — pluck one open string and watch the line on the graph.';renderTuner();
   const loop=()=>{if(!mic)return;mic.raf=requestAnimationFrame(loop);if(++mic.tick%2)return;micFrame()};loop();
 }
-function stopMic(){if(!mic)return;cancelAnimationFrame(mic.raf);try{mic.src.disconnect()}catch(e){}mic.stream.getTracks().forEach(t=>t.stop());mic=null;micLock=null;
-  icoText($('micBtn'),'microphone','Listen');$('micBtn').setAttribute('aria-pressed','false');$('mtRead').hidden=true;$('micMsg').className='msg';$('micMsg').textContent='Uses the microphone; nothing is recorded or sent';
-  document.querySelectorAll('#tunerStrings button.hit').forEach(b=>b.classList.remove('hit'));renderTuner()}
+function stopMic(){if(!mic)return;cancelAnimationFrame(mic.raf);try{mic.src.disconnect()}catch(e){}mic.stream.getTracks().forEach(t=>t.stop());mic=null;micLock=null;micGraph=[];
+  icoText($('micBtn'),'microphone','Start Microphone Tuner');$('micBtn').setAttribute('aria-pressed','false');$('mtRead').hidden=true;$('micMsg').className='msg';$('micMsg').textContent='Uses your microphone locally; nothing is recorded or sent';
+  document.querySelectorAll('#tunerStrings button.hit,#strings .str.hit,#tuneDlg .tuner-strings button.hit').forEach(b=>b.classList.remove('hit'));renderTuner();renderTuning()}
 function micHz(m){const {an,F,buf,x,sr}=m;an.getFloatTimeDomainData(buf);
   for(let i=0;i<x.length;i++){let v=0;for(let k=0;k<F;k++)v+=buf[i*F+k];x[i]=v/F}
   return pitchYIN(x,sr)}
 function micFrame(){
   const hz=micHz(mic),now=performance.now();
-  if(hz==null){if(now-micLast>1500){micHist=[];showReading(null)}return}
+  if(hz==null){micGraph.push(null);if(micGraph.length>MT_MAX)micGraph.shift();drawMicGraph();if(now-micLast>1500){micHist=[];showReading(null)}return}
   const mm=69+12*Math.log2(hz/440);
   if(micHist.length&&Math.abs(mm-micHist[micHist.length-1])>0.8)micHist=[]; // a new note: start fresh
   micHist.push(mm);if(micHist.length>7)micHist.shift();micLast=now;
@@ -128,17 +170,19 @@ function tunerTarget(mm){ // nearest string, or the one you picked
   [1,2,3].forEach(s=>{const d=Math.abs(mm-tuning[s]);if(best==null||d<best.d)best={s,d}});return best.d<=7?best.s:null}
 function showReading(mm,hz){
   const nd=$('mtNeedle'),say=$('mtSay');
-  document.querySelectorAll('#tunerStrings button').forEach(b=>b.classList.remove('hit'));
-  if(mm==null){$('mtNote').textContent='–';$('mtHz').textContent='pluck a string';nd.style.left='50%';nd.className='mt-needle';say.className='mt-say';say.innerHTML='&nbsp;';return}
+  document.querySelectorAll('#tunerStrings button,#strings .str,#tuneDlg .tuner-strings button').forEach(b=>b.classList.remove('hit'));
+  if(mm==null){$('mtNote').textContent='–';$('mtHz').textContent='pluck one open string';nd.style.left='50%';nd.className='mt-needle';say.className='mt-say';say.innerHTML='&nbsp;';return}
   const r=Math.round(mm);$('mtNote').textContent=nm(r)+oct(r);$('mtHz').textContent=hz.toFixed(1)+' Hz';
   const s=tunerTarget(mm);
-  if(s==null){nd.style.left='50%';nd.className='mt-needle';say.className='mt-say';say.textContent='Not near any string in '+tuningName(tuning)+'.';return}
-  const btn=document.querySelector('#tunerStrings button[data-s="'+s+'"]');if(btn)btn.classList.add('hit');
+  if(s==null){micGraph.push(null);if(micGraph.length>MT_MAX)micGraph.shift();drawMicGraph();nd.style.left='50%';nd.className='mt-needle';say.className='mt-say';say.textContent='Not near any string in '+tuningName(tuning)+'.';return}
+  document.querySelectorAll('#tunerStrings button[data-s="'+s+'"],#strings .str[data-s="'+s+'"],#tuneDlg .tuner-strings button[data-s="'+s+'"]').forEach(b=>b.classList.add('hit'));
   const cents=Math.round((mm-tuning[s])*100),shown=Math.max(-50,Math.min(50,cents));
-  nd.style.left=(50+shown)+'%';const ok=Math.abs(cents)<=5;nd.className='mt-needle '+(ok?'ok':'off');
+  const ok=Math.abs(cents)<=10;
+  micGraph.push({c:cents,ok});if(micGraph.length>MT_MAX)micGraph.shift();drawMicGraph();
+  nd.style.left=(50+shown)+'%';nd.className='mt-needle '+(ok?'ok':'off');
   say.className='mt-say '+(ok?'ok':'off');
   const tgt=nm(tuning[s])+oct(tuning[s]);
-  say.textContent=ok?`String ${s} is in tune (${tgt})`:Math.abs(cents)>=100?`String ${s}: ${Math.abs(cents/100).toFixed(1)} half steps ${cents<0?'low, tune up':'high, tune down'} to ${tgt}`:`String ${s}: ${Math.abs(cents)} cents ${cents<0?'flat, tune up':'sharp, tune down'} to ${tgt}`;
+  say.textContent=ok?`String ${s} is in tune (${tgt})`:Math.abs(cents)>=100?`String ${s}: ${Math.abs(cents/100).toFixed(1)} half steps ${cents<0?'too low — tighten peg ↑':'too high — loosen peg ↓'} (${tgt})`:`String ${s}: ${Math.abs(cents)} cents ${cents<0?'too low — tighten peg ↑':'too high — loosen peg ↓'} (${tgt})`;
 }
 $('micBtn').onclick=()=>{mic?stopMic():startMic()};
 $('toneHold').onclick=()=>{toneMode='hold';$('toneHold').setAttribute('aria-pressed','true');$('tonePluck').setAttribute('aria-pressed','false');if(holdStr)startTone(holdStr)};

@@ -432,6 +432,77 @@ function stopPlay(){if(Transport.is('tabs'))Transport.stop();else tabsReset()}
 function tabsEnd(){sheetSel=null;if(Transport.is('tabs'))Transport.end();else tabsReset();renderTabs();lpDone()}
 function tabsReset(){tabMapCur=-1;sheetScrollY=-1;try{tabMapPaint()}catch(e){}player.on=false;player.row=null;icoText($('playTab'),'play','Play');
   staffRows.forEach(r=>{r.el.classList.remove('active');r.el.querySelector('.rp').innerHTML=ICO('play')});if(!$('sheetView').hidden)markSheet(sheetSel,false);updateLineUI();lpSync()}
+
+/* ---------- Wait for me in Tabs: listens to the real komuz and advances note by note ---------- */
+var tabWt=null,tabWtIdx=0,tabWtEnd=0;
+function tabWaitSay(t){const e=$('tabWaitSay');if(!e)return;e.textContent=t||'';e.hidden=!t}
+function tabWaitSyncUI(){
+  const on=!!tabWt;
+  ['tabWait','lpWait'].forEach(id=>{const b=$(id);if(b)b.setAttribute('aria-pressed',on)});
+}
+async function tabWaitSet(on){
+  if(!on){tabWaitOff();return}
+  if(player.on)stopPlay();
+  const c=ac();
+  if(!c||!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia){tabWaitSay('This browser cannot use the microphone here.');tabWaitSyncUI();return}
+  if(typeof stopMic==='function')stopMic();
+  if(typeof nvWaitOff==='function')nvWaitOff();
+  tabWaitSay('Asking for microphone…');
+  let stream;
+  try{stream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:false,noiseSuppression:false,autoGainControl:false}})}
+  catch(err){tabWaitSay(err&&err.name==='NotAllowedError'?'Microphone blocked — allow it in browser settings, then tap Wait for me again.':'No microphone found.');tabWaitSyncUI();return}
+  const src=c.createMediaStreamSource(stream),an=c.createAnalyser();an.fftSize=4096;src.connect(an);
+  const F=Math.max(1,Math.round(c.sampleRate/12000));
+  tabWt={stream,src,an,F,buf:new Float32Array(an.fftSize),x:new Float32Array(Math.floor(an.fftSize/F)),sr:c.sampleRate/F,st:null,k:-1};
+  tabWaitSyncUI();
+  tabWaitSay('Wait for me is on — press Play, then play each highlighted note on your komuz.');
+}
+function tabWaitOff(){
+  const w=tabWt;tabWt=null;
+  if(w){try{w.src.disconnect()}catch(e){}w.stream.getTracks().forEach(t=>t.stop())}
+  tabWaitSyncUI();tabWaitSay('');
+}
+function tabWaitTick(){
+  if(!tabWt||!player.on||!Transport.is('tabs'))return;
+  const i=tabWtIdx,n=staffNotes[i];
+  if(!n||i>tabWtEnd){tabWaitSay('Well played!');tabsEnd();return}
+  if(tabWt.k!==i){
+    tabWt.k=i;markNow(i);
+    const want=[n.m,...(n.ex||[]).map(x=>x.m)];
+    const prev=[staffNotes[i-1],staffNotes[i-2]].filter(Boolean).flatMap(p=>[p.m,...(p.ex||[]).map(x=>x.m)]);
+    tabWt.st=KNeck.waitStart(want,prev);
+  }
+  const hz=micHz(tabWt);let en=0;for(const v of tabWt.x)en+=v*v;
+  tabWt.st=KNeck.waitHear(tabWt.st,hz,Math.sqrt(en/tabWt.x.length),performance.now());
+  const wantNm=nm(n.m)+oct(n.m),heardNm=tabWt.st.heard!=null?nm(tabWt.st.heard)+oct(tabWt.st.heard):null;
+  tabWaitSay((heardNm?'Heard '+heardNm+' · ':'')+'Play '+wantNm+(n.f!=null?' ('+(n.f===0?'open':('finger '+n.f))+' on S'+n.s+')':''));
+  if(tabWt.st.done){
+    tabWtIdx++;
+    if(tabWtIdx>tabWtEnd){tabWaitSay('Well played!');tabsEnd();return}
+  }
+  Transport.timer(tabWaitTick,40);
+}
+if($('tabWait'))$('tabWait').onclick=()=>tabWaitSet(!tabWt);
+if($('lpWait'))$('lpWait').onclick=()=>tabWaitSet(!tabWt);
+document.addEventListener('visibilitychange',()=>{if(document.hidden&&tabWt)tabWaitOff()});
+
+/* ---------- First-time "How to read tabs" tutorial ---------- */
+let tutStep=0;
+function tutShow(step){
+  const dlg=$('tabTut');if(!dlg)return;
+  tutStep=Math.max(0,Math.min(2,step));
+  dlg.querySelectorAll('.tut-slide').forEach(s=>{s.hidden=Number(s.dataset.slide)!==tutStep});
+  $('tutStepLbl').textContent=`Step ${tutStep+1} of 3`;
+  $('tutPrev').hidden=tutStep===0;
+  $('tutNext').textContent=tutStep===2?'Got it':'Next';
+}
+function tutOpen(){const dlg=$('tabTut');if(!dlg||dlg.open)return;tutShow(0);try{dlg.showModal()}catch(e){dlg.setAttribute('open','')}}
+function tutDone(){const dlg=$('tabTut');try{localStorage.setItem('komuz-tut-seen','1')}catch(e){}if(dlg&&dlg.open)dlg.close()}
+if($('tabTutBtn'))$('tabTutBtn').onclick=tutOpen;
+if($('tutClose'))$('tutClose').onclick=tutDone;
+if($('tutPrev'))$('tutPrev').onclick=()=>tutShow(tutStep-1);
+if($('tutNext'))$('tutNext').onclick=()=>tutStep>=2?tutDone():tutShow(tutStep+1);
+function tutMaybeOpen(){try{if(!localStorage.getItem('komuz-tut-seen')&&staffNotes.length)tutOpen()}catch(e){}}
 /* lead: seconds of silence first (the count-in); tail: when `after` runs, in ms past the last note (a loop goes round early to keep time) */
 function playRange(from,to,row,after,lead=0,tail=120){
   const c=ac();if(!c||!staffNotes.length)return;
@@ -439,6 +510,7 @@ function playRange(from,to,row,after,lead=0,tail=120){
   player.on=true;player.row=row;icoText($('playTab'),'stop','Stop');
   staffRows.forEach((r,i)=>r.el.querySelector('.rp').innerHTML=ICO(row===i?'stop':'play'));
   updateLineUI();
+  if(tabWt){tabWtIdx=from;tabWtEnd=to;tabWt.k=-1;tabWaitTick();return}
   const spb=60/Number($('tempo').value);const pos=[];let acc=0;staffNotes.forEach(n=>{pos.push(acc);acc+=n.d});
   const map=b=>player.swing?swT(b):b,tOf=b=>(map(b)-map(pos[from]))*spb+0.05+lead;
   const grid=strumGrid(staffNotes.map(n=>n.d));

@@ -61,7 +61,10 @@
   <div class="lp-ctl">
     <button type="button" id="lpLoop" aria-pressed="false"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 11.5V10a4 4 0 0 1 4-4h11.5M16.5 2.8 19.7 6l-3.2 3.2M20 12.5V14a4 4 0 0 1-4 4H4.5M7.5 21.2 4.3 18l3.2-3.2" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"/></svg><span id="lpLoopT">Loop bar 1</span></button>
     <button type="button" class="lp-disc" id="lpPlay" aria-label="Play"><svg class="ic" aria-hidden="true"><use href="#i-play"/></svg></button>
-    <div class="lp-tempo"><button type="button" id="lpSlow" aria-label="Slower"><svg class="ic" aria-hidden="true"><use href="#i-minus"/></svg></button><button type="button" id="lpBpm" aria-expanded="false" aria-controls="lpRangeBox"><b id="lpBpmV">90</b><small>tempo</small></button><button type="button" id="lpFast" aria-label="Faster"><svg class="ic" aria-hidden="true"><use href="#i-plus"/></svg></button></div>
+    <div class="lp-right">
+      <button type="button" id="lpWait" class="lp-wait" aria-pressed="false" title="Wait for me: listens to your komuz note by note"><svg class="ic" aria-hidden="true"><use href="#i-microphone"/></svg><span>Wait</span></button>
+      <div class="lp-tempo"><button type="button" id="lpSlow" aria-label="Slower"><svg class="ic" aria-hidden="true"><use href="#i-minus"/></svg></button><button type="button" id="lpBpm" aria-expanded="false" aria-controls="lpRangeBox"><b id="lpBpmV">90</b><small>tempo</small></button><button type="button" id="lpFast" aria-label="Faster"><svg class="ic" aria-hidden="true"><use href="#i-plus"/></svg></button></div>
+    </div>
   </div>
 </div>
 <header class="topbar">
@@ -119,12 +122,27 @@
     <div class="bk-top"><span class="bk-h1" aria-hidden="true">Library</span>
       <div class="bk-q"><svg class="ic" aria-hidden="true"><use href="#i-search"/></svg><input type="search" id="bkQ" placeholder="Search songs" autocomplete="off" enterkeyhint="search" aria-label="Search songs by title or composer"><button type="button" id="bkClr" aria-label="Clear search" hidden><svg class="ic" aria-hidden="true"><use href="#i-x"/></svg></button></div></div>
     <p class="sr-only" id="bkStat" role="status"></p>
+    <div class="hero-3d hero-3d-m" aria-label="Interactive 3D Komuz">
+      <div class="hero-3d-t"><span class="hero-3d-k">Interactive 3D Mode</span><b>Play on a 3D Komuz</b><p>Tap strings, watch fingers move in real time, or practice with your real komuz.</p></div>
+      <a class="btn hero-3d-btn" href="#/play-mode">Open 3D</a>
+    </div>
     <div id="bkBody"></div>
   </div>
+  <section class="hero-3d hero-3d-d" id="lib3dHero" aria-label="Interactive 3D Komuz">
+    <div class="hero-3d-t">
+      <span class="hero-3d-k">Interactive 3D Komuz</span>
+      <h2>Play along on a real 3D komuz neck</h2>
+      <p>Don’t just listen—watch every finger move in real time, pluck the strings yourself, or turn on Wait for me to play note by note.</p>
+    </div>
+    <a class="btn hero-3d-btn" href="#/play-mode"><svg class="ic" aria-hidden="true"><use href="#i-play"/></svg><span>Open 3D Mode</span></a>
+  </section>
   <section class="home-cont" id="homeCont" aria-labelledby="homeTtl" hidden>
-    <span class="lbl">Continue learning</span>
-    <h2 id="homeTtl"></h2>
-    <p class="sub" id="homeMeta"></p>
+    <div class="home-info">
+      <span class="lbl">Continue learning</span>
+      <h2 id="homeTtl"></h2>
+      <p class="sub" id="homeMeta"></p>
+      <span class="home-heat" id="homeHeat"></span>
+    </div>
     <div class="home-acts">
       <button type="button" class="btn" id="homePractice"><svg class="ic" aria-hidden="true"><use href="#i-play"/></svg><span>Practice</span></button>
       <button type="button" class="btn ghost" id="homePlay3d">Play in 3D</button>
@@ -224,7 +242,9 @@
     <div class="player">
       <button class="btn" id="playTab" aria-label="Play"><svg class="ic" aria-hidden="true"><use href="#i-play"/></svg><span>Play</span></button>
       <label class="tempo"><span class="lbl">Tempo</span><input type="range" id="tempo" min="40" max="160" step="5" value="90"><span id="tempoVal" class="mono">90</span></label>
+      <button type="button" class="chip tab-wait" id="tabWait" aria-pressed="false" title="Listens to your real komuz and waits for each note"><svg class="ic" aria-hidden="true"><use href="#i-microphone"/></svg><span>Wait for me</span></button>
     </div>
+    <p class="msg tab-wait-say" id="tabWaitSay" role="status" aria-live="polite" hidden></p>
     <details class="fold" id="pracFold"><summary>Practice options <span class="fold-hint">loops, swing, octave, sections</span></summary>
     <div class="row" id="modeRow"><span class="lbl">Practice</span>
       <button class="chip" data-mode="whole" aria-pressed="true">Whole song</button>
@@ -258,11 +278,12 @@
       <button class="chip" data-rep="4" aria-pressed="false">×4</button>
     </div>
     <div class="vw-bar">
-      <div class="seg" role="tablist" aria-label="Show as">
-        <button role="tab" id="vw-tab" aria-selected="true">Komuz tab</button>
-        <button role="tab" id="vw-sheet" aria-selected="false">Sheet music</button>
+      <div class="seg vw-pill" role="tablist" aria-label="Show as">
+        <button role="tab" id="vw-tab" aria-selected="true">Tab</button>
+        <button role="tab" id="vw-sheet" aria-selected="false">Sheet</button>
       </div>
       <button class="btn ghost small vw-btn" id="viewBtn" aria-expanded="false" aria-controls="viewPop"><svg class="ic" aria-hidden="true"><use href="#i-sliders-horizontal"/></svg><span>View</span></button>
+      <button class="tut-ico" id="tabTutBtn" type="button" aria-label="How to read komuz tabs" title="How to read komuz tabs">i</button>
       <div class="vw-pop" id="viewPop" role="dialog" aria-label="View options" hidden>
         <div class="lbl">Bars per line</div>
         <div class="seg" id="vwPer"><button data-v="auto">Auto</button><button data-v="1">1</button><button data-v="2">2</button><button data-v="4">4</button></div>
@@ -463,39 +484,48 @@
   <!-- TUNER -->
   <section class="panel" id="v-tuner" hidden>
     <div>
-      <h2>Tuner</h2>
-      <p class="sub">Tap Listen and pluck one open string, or tap a string below to tune by ear (La♭2 to Si3)</p>
+      <h2>Microphone Tuner</h2>
+      <p class="sub">1. Tap <b>Start Microphone Tuner</b> · 2. Pluck one open string · 3. Turn the peg until your pitch line sits in the green band</p>
     </div>
-    <div class="mic-tuner" id="micTuner">
-      <div class="row"><button class="btn" id="micBtn" aria-pressed="false"><svg class="ic" aria-hidden="true"><use href="#i-microphone"/></svg><span>Listen</span></button><span class="msg" id="micMsg">Uses the microphone; nothing is recorded or sent</span></div>
+    <span id="micTunerHome" hidden></span><div class="mic-tuner" id="micTuner">
+      <div class="row"><button class="btn" id="micBtn" aria-pressed="false"><svg class="ic" aria-hidden="true"><use href="#i-microphone"/></svg><span>Start Microphone Tuner</span></button><span class="msg" id="micMsg">Uses your microphone locally; nothing is recorded or sent</span></div>
       <div class="mt-read" id="mtRead" hidden>
-        <div class="mt-note"><b id="mtNote">–</b><span id="mtHz">pluck a string</span></div>
-        <div class="mt-meter" aria-hidden="true"><span class="mt-zone"></span><span class="mt-tick" style="left:0">−50</span><span class="mt-tick" style="left:50%">0</span><span class="mt-tick" style="left:100%">+50</span><span class="mt-needle" id="mtNeedle"></span></div>
+        <div class="mt-note"><b id="mtNote">–</b><span id="mtHz">pluck one open string</span></div>
         <div class="mt-say" id="mtSay" aria-live="polite">&nbsp;</div>
-        <p class="msg" id="mtLock">Picks the nearest string; tap one below to tune only that one</p>
+        <canvas id="mtGraph" class="mt-graph" width="560" height="140" role="img" aria-label="Live pitch history graph: high at top, in tune in the green center band, low at bottom"></canvas>
+        <div class="mt-meter" aria-hidden="true"><span class="mt-zone"></span><span class="mt-tick" style="left:0">−50</span><span class="mt-tick" style="left:50%">0</span><span class="mt-tick" style="left:100%">+50</span><span class="mt-needle" id="mtNeedle"></span></div>
+        <p class="msg" id="mtLock">Auto-picks the nearest string · tap a string below to lock onto just that one</p>
       </div>
     </div>
     <div class="tuner-strings" id="tunerStrings"></div>
+    <span id="tunePanelHome" hidden></span><section class="panel" id="tunePanel" aria-label="Tuning">
+      <div class="row" style="justify-content:space-between">
+        <div>
+          <div class="lbl">Tuning (string 3 · 2 · 1)</div>
+          <div class="tuning-name" id="tuningName">Re · La · Mi</div>
+        </div>
+        <button class="btn ghost small" id="strumOpen">Strum open</button>
+      </div>
+      <div class="strings" id="strings"></div>
+      <div class="row" id="presets"></div>
+      <div class="row" hidden><span class="lbl">Sound</span>
+        <button class="chip" id="sndKomuz" aria-pressed="true">Your komuz</button>
+        <button class="chip" id="sndSimple" aria-pressed="false">Simple</button>
+      </div>
+    </section>
     <div class="row" hidden>
       <span class="lbl">Sound</span>
       <button class="chip" id="toneHold" aria-pressed="false">Steady tone</button>
       <button class="chip" id="tonePluck" aria-pressed="true">Repeated pluck</button>
     </div>
   </section>
-  <span id="tunePanelHome" hidden></span><section class="panel" id="tunePanel" aria-label="Tuning">
-    <div class="row" style="justify-content:space-between">
-      <div>
-        <div class="lbl">Tuning (string 3 · 2 · 1)</div>
-        <div class="tuning-name" id="tuningName">Re · La · Mi</div>
-      </div>
-      <button class="btn ghost small" id="strumOpen">Strum open</button>
+  <section class="hero-3d tune-3d" id="tune3d" aria-label="Interactive 3D Komuz">
+    <div class="hero-3d-t">
+      <span class="hero-3d-k">Interactive 3D Komuz</span>
+      <h2>Play along on a real 3D komuz neck</h2>
+      <p>Watch every finger move in real time, pluck the strings yourself, or turn on Wait for me to play note by note.</p>
     </div>
-    <div class="strings" id="strings"></div>
-    <div class="row" id="presets"></div>
-    <div class="row" hidden><span class="lbl">Sound</span>
-      <button class="chip" id="sndKomuz" aria-pressed="true">Your komuz</button>
-      <button class="chip" id="sndSimple" aria-pressed="false">Simple</button>
-    </div>
+    <a class="btn hero-3d-btn" href="#/play-mode"><svg class="ic" aria-hidden="true"><use href="#i-play"/></svg><span>Play in 3D</span></a>
   </section>
   <div data-slot="neck">
   <section class="panel" id="neckPanel" aria-label="Neck" style="gap:8px">
@@ -694,6 +724,42 @@
   <div class="pdlg-in" id="wrDraftSure" hidden><p>Delete this sheet for good? It cannot be brought back.</p>
     <div class="pdlg-act"><button type="button" class="btn ghost small" id="wrDraftNo">Keep it</button><button type="button" class="btn ghost small del" id="wrDraftYes">Delete</button></div></div>
 </div></dialog>
+<dialog class="pdlg tut-dlg" id="tabTut" aria-labelledby="tabTutTtl">
+  <div class="pdlg-in">
+    <div class="tut-hd"><span class="lbl" id="tutStepLbl">Step 1 of 3</span><button type="button" class="wr-x" id="tutClose" aria-label="Close tutorial"><svg class="ic" aria-hidden="true"><use href="#i-x"/></svg></button></div>
+    <h2 id="tabTutTtl">How to read Komuz tabs</h2>
+    <div class="tut-slide" data-slide="0">
+      <p><b>Each color &amp; number is a finger</b> on your left hand:</p>
+      <div class="tut-fingers">
+        <span><i style="background:var(--f1)">1</i>Index</span>
+        <span><i style="background:var(--f2)">2</i>Middle</span>
+        <span><i style="background:var(--f3)">3</i>Ring</span>
+        <span><i style="background:var(--f4)">4</i>Pinkie</span>
+        <span><i class="open">0</i>Open string</span>
+      </div>
+    </div>
+    <div class="tut-slide" data-slide="1" hidden>
+      <p><b>The 3 lines are the 3 strings</b> of your komuz:</p>
+      <ul class="tut-list">
+        <li><b>S1 (top line)</b> — farthest from your face</li>
+        <li><b>S2 (middle line)</b> — middle string</li>
+        <li><b>S3 (bottom line)</b> — closest to your face (use your thumb on long notes!)</li>
+      </ul>
+    </div>
+    <div class="tut-slide" data-slide="2" hidden>
+      <p><b>[Position] + 3D Mode + Wait for me:</b></p>
+      <ul class="tut-list">
+        <li>A bracket like <b>[1]</b> or <b>[4]</b> shows where to place your index finger on the neck.</li>
+        <li>Tap <b>Play in 3D</b> anytime to watch the exact hand &amp; finger movements on a 3D komuz.</li>
+        <li>Turn on <b>Wait for me</b> to play note by note—the app listens to your komuz and waits for you.</li>
+      </ul>
+    </div>
+    <div class="pdlg-act">
+      <button type="button" class="btn ghost small" id="tutPrev" hidden>Back</button>
+      <button type="button" class="btn small" id="tutNext">Next</button>
+    </div>
+  </div>
+</dialog>
 <dialog class="pdlg" id="tuneDlg" aria-labelledby="tuneDlgTtl"><div class="pdlg-in">
   <h2 id="tuneDlgTtl">Tuning</h2>
   <div id="tuneDlgBody"></div>
