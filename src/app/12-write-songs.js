@@ -146,16 +146,12 @@ function saveWrite(){
   const tg=wrSaveTarget(wrFindDoc(wr.songId),wrByTitle(title));
   const checkT=tg.ex?(tg.ex.tabTuning||tg.ex.tuning):tuning;
   const checkCm=tg.ex?tg.ex.chordMode:(mel.some(x=>x[0].length>1)?'together':'melody');
-  const fitCheck=KCore.fitMelody(mel,normT(checkT),{chordMode:checkCm,fast:true});
-  if(!fitCheck.toks){
-    wrSay(`Cannot save: this song doesn't fit on the komuz in ${tuningName(normT(checkT))}, even an octave lower.`,true);
-    return;
-  }
+  const partialWarn=!KCore.fitMelody(mel,normT(checkT),{chordMode:checkCm,fast:true}).toks;
   const into=(ex,title)=>{ // save over ex (null: as a new song), warning first when that replaces hand fingering
     const oldMel=ex?wrDocMel(ex):null;
     const changed=!ex||KScore.melPrint(mel)!==KScore.melPrint(oldMel);
     const hand=ex&&changed&&oldMel.length&&wrHandMade(ex.tab,wrEngineTab(oldMel,ex.tabTuning||ex.tuning,ex));
-    const go=()=>wrSaveNow(s,mel,ex,oldMel,title);
+    const go=()=>wrSaveNow(s,mel,ex,oldMel,title,partialWarn);
     if(hand)wrAsk('Your own fingering in Tabs will be replaced.',null,[{t:'Replace and save',fn:go},{t:'Cancel',ghost:true}]);
     else go();
   };
@@ -165,7 +161,7 @@ function saveWrite(){
     {t:'Cancel',ghost:true}]);
   else into(tg.ex,title);
 }
-async function wrSaveNow(s,mel,ex,oldMel,title){
+async function wrSaveNow(s,mel,ex,oldMel,title,partialWarn){
   const data=wrSongDoc(ex,structuredClone(s),mel,{title,tuning,oldMel,now:Date.now(),melPrint:KScore.melPrint,melPack,fitTab:wrEngineTab});
   if(!ex&&!store)data.id='s'+Date.now();
   const was=ex?String(ex.title||''):title;
@@ -174,7 +170,8 @@ async function wrSaveNow(s,mel,ex,oldMel,title){
     const key=await saveSongData(data,ex);
     const id=store?String(key).slice(2):(ex&&ex.id)||data.id,saved=id?{...data,id}:{...data};
     wr.songId=wrDocKey(saved);if(wr.score===s)wr.dirty=false;wrSaveDraft();
-    wrSay((ex?'Updated “':'Saved “')+title+'”'+(store||acct?'.':' in this browser.'));
+    if(partialWarn)wrSay(`Saved “${title}” — warning: some notes are out of reach on the komuz (even an octave lower), so you won't be able to play the whole song.`,true);
+    else wrSay((ex?'Updated “':'Saved “')+title+'”'+(store||acct?'.':' in this browser.'));
     const open=$('songTitle').value.trim().toLowerCase();
     if(open&&(open===was.toLowerCase()||open===title.toLowerCase()))openSaved(saved,{stay:true});
   }catch(e){wrSay('Could not save to your account ('+((e&&e.code)||'error')+'). Try again in a moment.',true)}
