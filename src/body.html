@@ -41,29 +41,44 @@
 
 <a class="skip" href="#main">Skip to content</a>
 <nav class="tabbar" id="tabBar" aria-label="Main, bottom">
-  <a href="#/songs" data-route="songs" data-ic="books"><svg class="ic" aria-hidden="true"><use href="#i-books"/></svg><span>Books</span></a>
-  <a href="#/play" data-route="play" data-ic="music-notes"><svg class="ic" aria-hidden="true"><use href="#i-music-notes"/></svg><span>Learn</span></a>
-  <a href="#/home" data-route="home" data-ic="komuz"><svg class="ic" aria-hidden="true"><use href="#i-komuz"/></svg><span>Home</span></a>
-  <a href="#/write" data-route="write" data-ic="pencil-simple-line"><svg class="ic" aria-hidden="true"><use href="#i-pencil-simple-line"/></svg><span>Create</span></a>
+  <a href="#/songs" data-route="songs" data-ic="books"><svg class="ic" aria-hidden="true"><use href="#i-books"/></svg><span>Library</span></a>
+  <a href="#/play" data-route="play" data-ic="music-notes"><svg class="ic" aria-hidden="true"><use href="#i-music-notes"/></svg><span>Practice</span></a>
   <a href="#/tune" data-route="tune" data-ic="waveform"><svg class="ic" aria-hidden="true"><use href="#i-waveform"/></svg><span>Tune</span></a>
+  <a href="#/write" data-route="write" data-ic="pencil-simple-line"><svg class="ic" aria-hidden="true"><use href="#i-pencil-simple-line"/></svg><span>Create</span></a>
 </nav>
 <button type="button" class="fab-play" id="tbPlay" aria-label="Play" hidden><svg class="ic" aria-hidden="true"><use href="#i-play"/></svg><span class="sr-only" id="tbPlayL">Learn</span></button>
+<!-- phones, Learn: the play bar, and the big view while playing (12b-phone.js) -->
+<div class="lp-view" id="lpView" role="region" aria-label="Playing" hidden>
+  <div class="lp-top"><button type="button" id="lpAll"><svg class="ic" aria-hidden="true"><use href="#i-arrow-left"/></svg><span>All bars</span></button><b id="lpTtl"></b>
+    <button type="button" id="lpMode">Sheet music</button></div>
+  <div class="lp-strip" id="lpStrip" role="group" aria-label="Go to a bar"></div>
+  <div class="lp-stage"><div class="lp-row now" id="lpNow"></div><div class="lp-row" id="lpNext"></div></div>
+  <p class="lp-cap" id="lpCap"></p>
+  <div class="lp-neck" id="lpNeck"></div>
+</div>
+<div class="lp-dock" id="lpDock" role="group" aria-label="Player" hidden>
+  <div class="lp-range" id="lpRangeBox" hidden><input type="range" id="lpRange" min="40" max="160" step="5" aria-label="Tempo, beats per minute"></div>
+  <div class="lp-ctl">
+    <button type="button" id="lpLoop" aria-pressed="false"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 11.5V10a4 4 0 0 1 4-4h11.5M16.5 2.8 19.7 6l-3.2 3.2M20 12.5V14a4 4 0 0 1-4 4H4.5M7.5 21.2 4.3 18l3.2-3.2" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"/></svg><span id="lpLoopT">Loop bar 1</span></button>
+    <button type="button" class="lp-disc" id="lpPlay" aria-label="Play"><svg class="ic" aria-hidden="true"><use href="#i-play"/></svg></button>
+    <div class="lp-tempo"><button type="button" id="lpSlow" aria-label="Slower"><svg class="ic" aria-hidden="true"><use href="#i-minus"/></svg></button><button type="button" id="lpBpm" aria-expanded="false" aria-controls="lpRangeBox"><b id="lpBpmV">90</b><small>tempo</small></button><button type="button" id="lpFast" aria-label="Faster"><svg class="ic" aria-hidden="true"><use href="#i-plus"/></svg></button></div>
+  </div>
+</div>
 <header class="topbar">
   <nav class="knav" id="knav" aria-label="Main">
     <a class="knav-brand" href="#/songs" aria-label="KomuzLab, songs"><svg viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="8" fill="#8A3B2E"/><path d="M23.6 5.2l3.2 3.2-1.4 1.4-1-1-6.7 6.7c1.5 2.6 1.3 5.6-.7 7.6-2.6 2.6-7.2 2.2-10.3-.9s-3.5-7.7-.9-10.3c2-2 5-2.2 7.6-.7l6.7-6.7-1-1z" fill="#FBF7F1"/><circle cx="11.2" cy="20.8" r="1.8" fill="#8A3B2E"/></svg>KomuzLab</a>
     <button type="button" class="knav-tog" id="navTog" aria-expanded="false" aria-controls="navMenu" aria-label="Open menu"><svg class="knav-ico" viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path class="l1" d="M4 8h16"/><path class="l2" d="M4 16h16"/></svg></button>
     <ul class="knav-list" id="navMenu">
-      <li style="--i:0"><a href="#/songs" data-route="songs"><svg class="ic" aria-hidden="true"><use href="#i-books"/></svg>Songs</a></li>
-      <li style="--i:1"><a href="#/play" data-route="play"><svg class="ic" aria-hidden="true"><use href="#i-play"/></svg>Tab</a></li>
-      <li style="--i:2"><a href="#/write" data-route="write"><svg class="ic" aria-hidden="true"><use href="#i-pencil-simple-line"/></svg>Create</a></li>
-      <li style="--i:3"><a href="#/chords" data-route="chords"><svg class="ic" aria-hidden="true"><use href="#i-music-notes"/></svg>Chord finder</a></li>
-      <li style="--i:4"><a href="#/tune" data-route="tune"><svg class="ic" aria-hidden="true"><use href="#i-waveform"/></svg>Tune</a></li>
-      <li style="--i:5"><a href="#/import" data-route="import"><svg class="ic" aria-hidden="true"><use href="#i-tray-arrow-down"/></svg>Import</a></li>
-      <li style="--i:6" class="knav-intro"><a href="#/" data-route="launch"><svg class="ic" aria-hidden="true"><use href="#i-play-circle"/></svg>Show intro</a></li>
-      <li style="--i:7" class="knav-ac" id="acPhone" hidden></li>
+      <li style="--i:0"><a href="#/songs" data-route="songs"><svg class="ic" aria-hidden="true"><use href="#i-books"/></svg>Library</a></li>
+      <li style="--i:1"><a href="#/play" data-route="play"><svg class="ic" aria-hidden="true"><use href="#i-music-notes"/></svg>Practice</a></li>
+      <li style="--i:2"><a href="#/tune" data-route="tune"><svg class="ic" aria-hidden="true"><use href="#i-waveform"/></svg>Tune</a></li>
+      <li style="--i:3"><a href="#/write" data-route="write"><svg class="ic" aria-hidden="true"><use href="#i-pencil-simple-line"/></svg>Create</a></li>
+      <li style="--i:4" class="knav-intro"><a href="#/import" data-route="import"><svg class="ic" aria-hidden="true"><use href="#i-tray-arrow-down"/></svg>Import file or audio</a></li>
+      <li style="--i:5" class="knav-intro"><a href="#/" data-route="launch"><svg class="ic" aria-hidden="true"><use href="#i-play-circle"/></svg>Show intro</a></li>
+      <li style="--i:6" class="knav-ac" id="acPhone" hidden></li>
     </ul>
     <div class="knav-more"><button type="button" id="navMore" aria-expanded="false" aria-controls="navMorePop" aria-haspopup="true" aria-label="More"><svg class="ic" viewBox="0 0 256 256" aria-hidden="true"><circle cx="60" cy="128" r="14"/><circle cx="128" cy="128" r="14"/><circle cx="196" cy="128" r="14"/></svg></button>
-      <div class="knav-pop" id="navMorePop" hidden><a href="#/"><svg class="ic" aria-hidden="true"><use href="#i-play-circle"/></svg>Show intro</a><div class="knav-ac" id="acPop" hidden></div></div></div>
+      <div class="knav-pop" id="navMorePop" hidden><a href="#/import"><svg class="ic" aria-hidden="true"><use href="#i-tray-arrow-down"/></svg>Import file or audio</a><a href="#/"><svg class="ic" aria-hidden="true"><use href="#i-play-circle"/></svg>Show intro</a><div class="knav-ac" id="acPop" hidden></div></div></div>
   </nav>
 </header>
 <main id="main" tabindex="-1">
@@ -89,7 +104,7 @@
 <section data-screen="songs" aria-label="Songs" hidden>
 <div class="wrap lib-wrap">
   <div class="scr-head lib-head">
-    <h1 class="scr-ttl">Songs</h1>
+    <h1 class="scr-ttl">Library</h1>
     <label class="btn ghost small" for="shelfFile" id="shAddBtn" hidden title="A PDF or photo of printed music, a MusicXML or a MIDI file"><svg class="ic" aria-hidden="true"><use href="#i-plus"/></svg><span>Add song</span></label>
     <input type="file" id="shelfFile" accept="image/*,.heic,.pdf,application/pdf,.musicxml,.xml,.mxl,.mid,.midi" multiple hidden>
   </div>
@@ -99,6 +114,12 @@
   <div class="lib-tabs" role="tablist" aria-label="Library">
     <button type="button" role="tab" id="tabMine" aria-selected="true" aria-controls="libMine">My library</button>
     <button type="button" role="tab" id="tabShared" aria-selected="false" aria-controls="libShared" tabindex="-1">Shared library</button>
+  </div>
+  <div class="bk" id="bkPhone">
+    <div class="bk-top"><span class="bk-h1" aria-hidden="true">Library</span>
+      <div class="bk-q"><svg class="ic" aria-hidden="true"><use href="#i-search"/></svg><input type="search" id="bkQ" placeholder="Search songs" autocomplete="off" enterkeyhint="search" aria-label="Search songs by title or composer"><button type="button" id="bkClr" aria-label="Clear search" hidden><svg class="ic" aria-hidden="true"><use href="#i-x"/></svg></button></div></div>
+    <p class="sr-only" id="bkStat" role="status"></p>
+    <div id="bkBody"></div>
   </div>
   <section class="home-cont" id="homeCont" aria-labelledby="homeTtl" hidden>
     <span class="lbl">Continue learning</span>
@@ -148,13 +169,13 @@
 <div class="lmenu" id="libMenu" role="menu" hidden></div>
 </section>
 
-<section data-screen="play" class="wrap" aria-label="Play" hidden>
-  <div class="scr-head"><h1 class="scr-ttl">Tab</h1></div>
+<section data-screen="play" class="wrap" aria-label="Practice" hidden>
+  <div class="scr-head"><h1 class="scr-ttl">Practice</h1></div>
   <section class="panel pick-empty" id="playEmpty" hidden>
-    <h2>Choose a song</h2>
-    <p class="sub">Open a song from your library to read its tab.</p>
+    <h2>Pick a song to practice</h2>
+    <p class="sub">Open any melody from your library to study its komuz tabs or play along in 3D.</p>
     <div class="pick-acts">
-      <a class="btn" href="#/songs"><svg class="ic" aria-hidden="true"><use href="#i-books"/></svg><span>Choose a song</span></a>
+      <a class="btn" href="#/songs"><svg class="ic" aria-hidden="true"><use href="#i-books"/></svg><span>Browse library</span></a>
       <button type="button" class="btn ghost" id="playEmptyCont" hidden></button>
     </div>
   </section>
@@ -164,6 +185,7 @@
     <div class="sc-it"><span class="lbl">Tuning</span><b id="ctxTune"></b></div>
     <button type="button" class="btn ghost small" id="ctxSaveTog" aria-expanded="false" aria-controls="ctxSave">Save song</button>
     <button type="button" class="btn ghost small" id="ctxChange" aria-haspopup="dialog">Change tuning</button>
+    <a class="btn ghost small" id="lp3d" href="#/play-mode">Play in 3D</a>
     <div class="sc-save" id="ctxSave" hidden>
       <p class="sub" id="saveWhere">Saves the tuning, chords and tab you have now.</p>
       <div class="row">
@@ -175,6 +197,7 @@
   </div></div>
   <section class="tab-map" id="tabMap" hidden aria-label="The song on the neck">
     <span class="tm-ttl">Where your fingers go</span>
+    <p class="lp-rest" id="lpRestT"></p><div class="lp-rest" id="lpRest"></div>
     <svg id="tabMapSvg" viewBox="0 0 320 66" role="img" aria-label="Where the song's notes sit on the neck, open string to 14. Opens Play mode"></svg>
     <div class="tm-row"><p class="tm-sub" id="tmSub"></p><button type="button" class="tm-go" id="tabMapGo">Play in 3D</button></div>
   </section>
@@ -264,7 +287,7 @@
       <span><i style="background:var(--f1)">1</i>index</span><span><i style="background:var(--f2)">2</i>middle</span><span><i style="background:var(--f3)">3</i>ring</span><span><i style="background:var(--f4)">4</i>pinkie</span><span><i class="open">0</i>open</span>
     </div>
     <div id="staff" class="staff"></div>
-    <p class="msg">Tap play beside a line to start from it</p>
+    <p class="msg" id="staffHint">Tap play beside a line to start from it</p>
 
     <div class="row"><button class="btn ghost small" id="tabToWrite">Open in Write</button><span class="msg">Edit this melody as a sheet</span></div>
     <details class="edit" id="editBox">
@@ -291,14 +314,15 @@
 <section data-screen="write" class="wrap" aria-label="Create" hidden>
   <div class="scr-head"><h1 class="scr-ttl">Create</h1></div>
   <div class="cr-home">
-    <div class="cr-acts">
-      <button type="button" class="btn" id="crNew"><svg class="ic" aria-hidden="true"><use href="#i-plus"/></svg><span>New song</span></button>
-      <button type="button" class="btn ghost small" id="crHum"><svg class="ic" aria-hidden="true"><use href="#i-microphone"/></svg><span>Hum a tune</span></button>
-      <button type="button" class="btn ghost small" id="crImport"><svg class="ic" aria-hidden="true"><use href="#i-tray-arrow-down"/></svg><span>Import sheet</span></button>
+    <div class="cr-acts cr-tiles">
+      <button type="button" class="cr-tile cr-primary" id="crNew"><svg class="ic" aria-hidden="true"><use href="#i-pencil-simple-line"/></svg><b>Write a sheet</b><small>Start a blank komuz score</small></button>
+      <button type="button" class="cr-tile" id="crHum"><svg class="ic" aria-hidden="true"><use href="#i-microphone"/></svg><b>Hum a tune</b><small>Turn your voice into notes</small></button>
+      <button type="button" class="cr-tile" id="crImport"><svg class="ic" aria-hidden="true"><use href="#i-tray-arrow-down"/></svg><b>Import sheet</b><small>PDF, photo, MIDI or XML</small></button>
     </div>
+    <p class="cr-alt"><a href="#/import">Analyze an audio recording or import a KomuzLab songs file →</a></p>
     <h2 class="cr-h">Your songs</h2>
     <div class="cr-songs" id="crSongs"></div>
-    <p class="sub" id="crEmpty" hidden>Songs you write, hum or import show here. New song starts a blank page.</p>
+    <p class="sub" id="crEmpty" hidden>Songs you write, hum or import show here. Pick any option above to start.</p>
   </div>
   <div data-slot="ctx"></div>
   <!-- WRITE -->

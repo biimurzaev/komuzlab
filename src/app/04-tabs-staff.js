@@ -35,7 +35,7 @@ const octWords=k=>(Math.abs(k)>1?'two octaves ':'an octave ')+(k<0?'lower':'high
 /* each row says at a glance what changes: which pegs to turn (up = tighter, down = looser, in half steps), whether the
    tune plays as written or an octave away (or misses notes), and how much the hand moves; badges mark the easiest to
    play and the least retuning */
-function recRows(el,recs,onPick){el.innerHTML='';
+function recRows(el,recs,onPick){el.innerHTML='';if(!recs.length)return;
   if(el.id==='tabRecOpts'&&$('tabRecSum')&&!/fit/.test($('tabRecSum').textContent))$('tabRecSum').textContent=plural(recs.length,'tuning')+' fit this song better';
   const info=recs.map(x=>({x,d:dist(x.t,tuning),mv:moves(x.f.r)})),full=(f=>f.length?f:info.filter(o=>!o.x.misses))(info.filter(o=>!o.x.misses&&!o.x.oct)); // easiest among those that play it as written
   const maxMv=Math.max(1,...info.map(o=>o.mv)),easy=full.length?full.reduce((a,b)=>b.mv<a.mv?b:a):null,least=info.reduce((a,b)=>b.d<a.d?b:a);
@@ -90,6 +90,10 @@ function renderSecOctRow(){
     b.setAttribute('aria-label',k+' moved '+octWords(v)+'. Put it back');
     b.onclick=()=>{const o={...songSecOct};delete o[k];songSecOct=o;renderTabs();saveDraft()};row.appendChild(b)});
 }
+/* fingering a long song takes seconds and one opening asks for it several times: the last results are kept */
+const fitMemo=new Map();
+function fitOnce(mel,t,o){const k=JSON.stringify([mel,tuningKey(t),o]);let r=fitMemo.get(k);if(r)fitMemo.delete(k);else r=KCore.fitMelody(mel,t,o);
+  fitMemo.set(k,r);if(fitMemo.size>12)fitMemo.delete(fitMemo.keys().next().value);return r}
 function renderTabs(){
   if(!tabTuning)tabTuning={...tuning};
   const {toks,errs}=parseTab($('tabInput').value);
@@ -100,7 +104,7 @@ function renderTabs(){
   const moved=Object.keys(songSecOct).some(k=>songSecOct[k]);
   const asWritten=!songMel&&songOct==null&&!moved&&tuningKey(tabTuning)===tuningKey(tuning);shownAsWritten=asWritten;
   // never refused: notes out of reach stay in the tab as red miss tokens (played at their written pitch)
-  const fit=asWritten?{toks,oct:0,missing:[]}:(mel.length?KCore.fitMelody(mel,tuning,{oct:songOct,chordMode,secOct:songSecOct,partial:true}):{toks:null,oct:0,missing:[]});
+  const fit=asWritten?{toks,oct:0,missing:[]}:(mel.length?fitOnce(mel,tuning,{oct:songOct,chordMode,secOct:songSecOct,partial:true}):{toks:null,oct:0,missing:[]});
   const missing=fit.missing||[];octMiss=false;
   if(fit.toks&&!asWritten){curOct=fit.oct;if(!missing.length){lastGood=fit.toks;lastGoodKey=tuningKey(tuning)}}
   renderOctRow(mel);renderSecOctRow();
@@ -140,20 +144,9 @@ function noteChunks(notes){ // split each note into bar-respecting pieces
   return res;
 }
 function toABC(notes,title,tempo,fing){
-  const ch=noteChunks(notes);let body='',acc={},bars=0;
-  ch.forEach(({n,i,parts},k)=>{
-    const m=n.m+12,pc=((m%12)+12)%12,o=Math.floor(m/12)-1,L=FL[pc],a=FA[pc]; // written an octave up, like guitar music
-    const letter=o>=5?L.toLowerCase()+"'".repeat(o-5):L+','.repeat(Math.max(0,4-o));
-    parts.forEach((p,j)=>{
-      let pre='';
-      if(j===0){if(n.sec)pre+=`"^${n.sec.replace(/"/g,"'")}"`;if(fing&&!n.miss)pre+=`"_${n.f}${SUP[n.s]}"`;const pv=notes[i-1];if(pv&&pv.sl&&pv.s===n.s)pre+='!slide!'}
-      const key=letter;const cur=acc[key]??0;let ac_='';if(a!==cur){ac_=a===-1?'_':'=';acc[key]=a}
-      body+=pre+ac_+letter+(p.u===1?'':p.u)+(j<parts.length-1?'-':'');
-      if(p.bar){bars++;acc={};body+=bars%4===0?' |\n':' | '}else body+=' ';
-    });
-  });
-  if(!/\|\s*$/.test(body))body+=' |]';else body=body.replace(/\|\s*$/,'|]');
-  return `X:1\nT:${(title||'KomuzLab').replace(/\n/g,' ')}\nM:4/4\nL:1/16\nQ:${player.swing?'"Swing" ':''}1/4=${tempo}\nK:C clef=treble-8\n${body}\n`;
+  const ts=(songScore&&songScore.bars&&songScore.bars[0]&&songScore.bars[0].ts)||songTs||[4,4];
+  const pickup=(songScore&&songScore.pickup)||songPickup||0;
+  return KTabLayout.sheetABC(notes,{title,tempo,fing,swing:player.swing,ts,pickup,sup:SUP}).abc;
 }
 const XTYPE={1:['16th',0],2:['eighth',0],3:['eighth',1],4:['quarter',0],6:['quarter',1],8:['half',0],12:['half',1],16:['whole',0]};
 function toMusicXML(notes,title,tempo){
@@ -178,14 +171,64 @@ function toMusicXML(notes,title,tempo){
   if(cur!==`<measure number="${mno}">`){const used=ch.reduce((a,c)=>a+c.parts.reduce((x,y)=>x+y.u,0),0)%16;if(used)cur+=`<note><rest/><duration>${16-used}</duration><voice>1</voice></note>`;meas.push(cur+'<barline location="right"><bar-style>light-heavy</bar-style></barline></measure>')}
   return `<?xml version="1.0" encoding="UTF-8"?>\n<!DOCTYPE score-partwise PUBLIC "-//Recordare//DTD MusicXML 4.0 Partwise//EN" "http://www.musicxml.org/dtds/partwise.dtd">\n<score-partwise version="4.0"><work><work-title>${esc(title||'KomuzLab song')}</work-title></work><identification><encoding><software>KomuzLab</software></encoding></identification><part-list><score-part id="P1"><part-name>Komuz</part-name></score-part></part-list><part id="P1">${meas.join('')}</part></score-partwise>\n`;
 }
-let abcReady=null;
+let abcReady=null,sheetMap=null,sheetSel=null,sheetScrollY=-1,sheetSongKey='';
 function getABC(){if(window.ABCJS)return Promise.resolve(window.ABCJS);if(!abcReady)abcReady=loadScript('https://cdn.jsdelivr.net/npm/abcjs@6.4.4/dist/abcjs-basic-min.js').then(()=>window.ABCJS);return abcReady}
 function songTitle(){return $('songTitle').value.trim()||'KomuzLab song'}
+function markSheet(i,scroll){
+  if(!sheetMap||$('sheetView').hidden)return;
+  const {noteToParts,svgNotes,cursor}=sheetMap;
+  svgNotes.forEach(g=>g.classList.remove('sh-now'));
+  const parts=i!=null?noteToParts[i]:null;
+  if(!parts||!parts.length){if(cursor)cursor.setAttribute('hidden','');return}
+  parts.forEach(idx=>{if(svgNotes[idx])svgNotes[idx].classList.add('sh-now')});
+  const el=svgNotes[parts[0]];
+  if(el&&cursor){
+    try{
+      const b=el.getBBox(),padX=6,padTop=6,padBot=4,w=Math.max(b.width+padX*2,22),x=b.x+b.width/2-w/2;
+      cursor.setAttribute('x',x.toFixed(1));cursor.setAttribute('y',(b.y-padTop).toFixed(1));
+      cursor.setAttribute('width',w.toFixed(1));cursor.setAttribute('height',(b.height+padTop+padBot).toFixed(1));
+      cursor.removeAttribute('hidden');
+    }catch(e){}
+  }
+  if(scroll&&el){
+    try{
+      const r=el.getBoundingClientRect();
+      if(Math.abs(r.top-sheetScrollY)>24&&(r.top<110||r.bottom>innerHeight-130)){
+        sheetScrollY=r.top;
+        el.scrollIntoView({block:'center',behavior:RM.matches?'auto':'smooth'});
+      }
+    }catch(e){}
+  }
+}
 async function drawSheet(){
-  const out=$('sheetOut');
+  const out=$('sheetOut');sheetMap=null;
+  const sk=songTitle()+'|'+staffNotes.length;if(sk!==sheetSongKey){sheetSongKey=sk;sheetSel=null}
   if(!staffNotes.length){out.innerHTML='<p class="msg" style="padding:8px">No notes yet.</p>';return}
+  const ts=(songScore&&songScore.bars&&songScore.bars[0]&&songScore.bars[0].ts)||songTs||[4,4];
+  const pickup=(songScore&&songScore.pickup)||songPickup||0;
+  const built=KTabLayout.sheetABC(staffNotes,{title:songTitle(),tempo:Number($('tempo').value),fing:$('shFing').checked,swing:player.swing,ts,pickup,sup:SUP});
+  const sm=$('sheetMsg');if(sm)sm.textContent=`Click any note to hear it or start playing from there · Treble clef with an 8 below, in ${ts[0]}/${ts[1]}`;
   try{const A=await getABC();const w=Math.max(280,out.clientWidth-16);
-    A.renderAbc(out,toABC(staffNotes,songTitle(),Number($('tempo').value),$('shFing').checked),{staffwidth:Math.max(300,w),paddingleft:4,paddingright:4,paddingbottom:24,add_classes:true,responsive:'resize'});
+    A.renderAbc(out,built.abc,{staffwidth:Math.max(300,w),paddingleft:6,paddingright:6,paddingbottom:24,add_classes:true,responsive:'resize'});
+    const svg=out.querySelector('svg');
+    if(svg){
+      const ns='http://www.w3.org/2000/svg',cursor=document.createElementNS(ns,'rect');
+      cursor.setAttribute('class','sh-cur');cursor.setAttribute('rx','5');cursor.setAttribute('ry','5');cursor.setAttribute('hidden','');
+      svg.insertBefore(cursor,svg.firstChild);
+      const svgNotes=[...svg.querySelectorAll('.abcjs-note')];
+      svgNotes.forEach((el,idx)=>{
+        const ni=built.partToNote[idx];if(ni==null)return;
+        el.classList.add('sh-nt');el.dataset.ni=ni;
+        el.addEventListener('click',()=>{
+          const n=staffNotes[ni];if(!n)return;
+          sheetSel=ni;sheetScrollY=-1;
+          if(player.on){stopPlay();playRange(ni,staffNotes.length-1,null,tabsEnd)}
+          else{pluck(n.m,0,n.s);(n.ex||[]).forEach(x=>pluck(x.m,0,x.s));markNow(ni)}
+        });
+      });
+      sheetMap={partToNote:built.partToNote,noteToParts:built.noteToParts,svgNotes,cursor};
+      if(sheetSel!=null&&staffNotes[sheetSel])markSheet(sheetSel,false);
+    }
   }catch(e){out.innerHTML='<p class="msg err" style="padding:8px">Could not load the music engraver. Check your connection and try again.</p>'}
 }
 function viewAs(k){const sh=k==='sheet';$('sheetView').hidden=!sh;$('staff').hidden=sh;$('tabLegend').hidden=sh;$('vw-tab').setAttribute('aria-selected',!sh);$('vw-sheet').setAttribute('aria-selected',sh);if(sh)drawSheet()}
@@ -196,13 +239,14 @@ async function saveFile(name,data){const m=$('dlMsg');m.className='msg';
   try{await dls.save({filename:name,data});m.textContent='Saved '+name+'.'}catch(e){if(e.code==='declined')m.textContent='Download cancelled.';else{m.className='msg err';m.textContent='Could not save the file ('+(e.code||'error')+').'}}}
 const safeName=x=>x.replace(/[\\/:*?"<>|]+/g,' ').trim().slice(0,80)||'KomuzLab song';
 $('dlSvg').onclick=async()=>{await drawSheet();const svgs=[...$('sheetOut').querySelectorAll('svg')];if(!svgs.length)return;
-  const c=svgs[0].cloneNode(true);c.setAttribute('xmlns','http://www.w3.org/2000/svg');c.querySelectorAll('path,text').forEach(e=>{if(!e.getAttribute('fill')||e.getAttribute('fill')==='currentColor')e.setAttribute('fill','#000')});
+  const c=svgs[0].cloneNode(true);c.querySelectorAll('.sh-cur').forEach(e=>e.remove());c.querySelectorAll('.sh-now').forEach(e=>e.classList.remove('sh-now'));c.setAttribute('xmlns','http://www.w3.org/2000/svg');c.querySelectorAll('path,text').forEach(e=>{if(!e.getAttribute('fill')||e.getAttribute('fill')==='currentColor')e.setAttribute('fill','#000')});
   c.querySelectorAll('[stroke="currentColor"]').forEach(e=>e.setAttribute('stroke','#000'));
   const xml='<?xml version="1.0" encoding="UTF-8"?>\n'+c.outerHTML.replace(/currentColor/g,'#000').replace('<svg','<svg style="background:#fff"');saveFile(safeName(songTitle())+'.svg',xml)};
 $('dlXml').onclick=async()=>{if(!staffNotes.length)return;const m=$('dlMsg');m.className='msg';m.textContent='Preparing…';
   try{const Z=await getZip();const z=new Z();const nmx=safeName(songTitle());z.file(nmx+'.musicxml',toMusicXML(staffNotes,songTitle(),Number($('tempo').value)));
     const blob=await z.generateAsync({type:'blob',compression:'DEFLATE'});saveFile(nmx+' (MusicXML).zip',blob)}catch(e){m.className='msg err';m.textContent='Could not prepare the MusicXML file.'}};
 /* ---------- staff & player ---------- */
+let staffBars=[]; // the bars on the page: {b (KTabLayout bar), from, to (notes that start in it), held}
 let staffNotes=[]; // {s,f,w,d,off,m,row}
 let staffRows=[];
 function buildStaffNotes(userToks,useUser){
@@ -267,20 +311,26 @@ function renderStaff(){queueMicrotask(tabMapPaint);
   const el=$('staff');el.innerHTML='';staffRows=[];
   if(!staffNotes.length){el.innerHTML='<p class="msg">No notes yet. Open a melody from Songs, or write one under Edit the tab.</p>';return}
   const boxW=Math.round(el.clientWidth)||staffW||Math.min(1100,Math.max(320,innerWidth-48));staffW=Math.round(el.clientWidth)||staffW;
-  const per=KTabLayout.perLineFor(boxW,viewOpt.per),sc=VIEW_SCALE[viewOpt.size]||1;
+  const ph=PHONE.matches,sc=VIEW_SCALE[viewOpt.size]||1;
   let bars;
   try{bars=KTabLayout.barsForSong({score:songMel?songScore:null,toks:staffToks||[],ts:songTs,pickup:songPickup})}catch(e){bars=KTabLayout.barsForSong({toks:staffToks||[]})}
+  const per=ph&&viewOpt.per==='auto'?KTabLayout.phonePer(bars,boxW/sc):KTabLayout.perLineFor(boxW,viewOpt.per);
+  staffBars=KTabLayout.barNotes(bars).map((x,i)=>({...x,b:bars[i]}));
   const lines=KTabLayout.toLines(bars,per);
-  const W=Math.max(200,boxW-36)/sc,L=24,PAD=14,bw=(W-L-3)/per,sheet=!!viewOpt.sheet,names=!!viewOpt.names,dots=viewOpt.dots!==false;{const lg=$('tabLegend').querySelector('.lg-dot');if(lg)lg.hidden=!dots}
-  const top=16,sTop=top,sBot=sTop+58,tabTop=top+(sheet?84:0),posY=tabTop+11,lineY=s=>tabTop+28+(s-1)*25;
+  const W=Math.max(200,boxW-(ph?0:36))/sc,L=ph?18:24,PAD=14,bw=(W-L-3)/per,sheet=!!viewOpt.sheet,names=!!viewOpt.names,dots=viewOpt.dots!==false;{const lg=$('tabLegend').querySelector('.lg-dot');if(lg)lg.hidden=!dots}
+  const top=ph&&!bars.some(b=>b.marks.some(m=>m.sec!=null))?2:16,sTop=top,sBot=sTop+58,tabTop=top+(sheet?84:0),posY=tabTop+11,lineY=s=>tabTop+(ph?26:28)+(s-1)*(ph?22:25);
   const H=lineY(3)+16+(names?16:0);
   const ink='var(--fg)',noteX=[];let lastSec=null;
+  // phones: one note size for the whole song, set by its closest notes
+  let phR=12;if(ph)bars.forEach(b=>{const t=b.events.filter(e=>!e.cont).map(e=>e.start);for(let k=1;k<t.length;k++)phR=Math.min(phR,(t[k]-t[k-1])/b.cell*(bw-2*PAD)/2-1)});phR=Math.max(10,phR);
   lines.forEach((line,li)=>{
     const bx=j=>L+j*bw,xIn=(b,j,t)=>bx(j)+PAD+((b.offset+t)/b.cell)*(bw-2*PAD);
     let gap=Infinity;line.forEach((b,j)=>{const xs=b.events.filter(e=>!e.cont).map(e=>xIn(b,j,e.start));for(let k=1;k<xs.length;k++)gap=Math.min(gap,xs[k]-xs[k-1])});
-    const R=Math.max(8,Math.min(12,gap/2-1)),FS=Math.max(11,R+1);
+    const R=ph?phR:Math.max(8,Math.min(12,gap/2-1)),FS=Math.max(11,R+1);
     const endX=bx(line.length),lastLine=li===lines.length-1;
-    let h=`<svg viewBox="0 0 ${W.toFixed(1)} ${H}" role="img" aria-label="${line.length>1?'Bars '+line[0].n+' to '+line[line.length-1].n:'Bar '+line[0].n}">`;
+    let h=`<svg viewBox="0 0 ${W.toFixed(1)} ${H}" role="${ph?'group':'img'}" aria-label="${line.length>1?'Bars '+line[0].n+' to '+line[line.length-1].n:'Bar '+line[0].n}">`;
+    // phones: tap a bar to start from it (and to loop it)
+    if(ph)line.forEach((b,j)=>{h+=`<rect class="lp-bar" data-bar="${b.i}" role="button" tabindex="0" aria-label="Start from bar ${b.n}" x="${bx(j)+1}" y="1" width="${bw-2}" height="${H-2}" rx="8"/>`});
     // grid: strings, staff, bar lines, bar number
     for(let s=1;s<=3;s++)h+=`<text x="2" y="${lineY(s)+4}" font-size="11" fill="var(--muted)">S${s}</text><line x1="${L}" y1="${lineY(s)}" x2="${endX}" y2="${lineY(s)}" stroke="var(--muted)" stroke-opacity=".55" stroke-width="${s===2?1.6:1.1}"/>`;
     if(sheet){for(let k=0;k<5;k++)h+=`<line x1="${L}" y1="${sTop+30+k*7}" x2="${endX}" y2="${sTop+30+k*7}" stroke="${ink}" stroke-opacity=".55" stroke-width="1"/>`;
@@ -290,7 +340,7 @@ function renderStaff(){queueMicrotask(tabMapPaint);
       if(sheet)h+=`<line x1="${x}" y1="${sTop+30}" x2="${x}" y2="${sBot}" stroke="${ink}" stroke-opacity=".7" stroke-width="1"/>`});
     const fin=lastLine&&line[line.length-1]===bars[bars.length-1];
     [[lineY(1),lineY(3)]].concat(sheet?[[sTop+30,sBot]]:[]).forEach(([y1,y2])=>{h+=`<line class="bl" x1="${endX}" y1="${y1}" x2="${endX}" y2="${y2}" stroke="var(--muted)" stroke-width="1.2"/>`;if(fin)h+=`<line x1="${endX-4}" y1="${y1}" x2="${endX-4}" y2="${y2}" stroke="var(--muted)" stroke-width="1.2"/>`});
-    h+=`<text class="bn" x="2" y="${posY}">${line[0].n}</text>`;
+    if(ph)line.forEach((b,j)=>{h+=`<text class="bn" x="${bx(j)+5}" y="${posY}">${b.n}</text>`});else h+=`<text class="bn" x="2" y="${posY}">${line[0].n}</text>`;
     // marks: sections over the bar where they start
     line.forEach((b,j)=>b.marks.forEach(m=>{if(m.sec!=null)h+=`<text class="secl" x="${Math.max(bx(j)+2,xIn(b,j,m.start)-R)}" y="11" font-size="11">${escH(String(m.sec))}</text>`}));
     // notes
@@ -307,7 +357,7 @@ function renderStaff(){queueMicrotask(tabMapPaint);
       }else{
         if(from<0)from=e.ni;to=e.ni;noteX[e.ni]={li,x};
         const y=lineY(n.s),col=n.f?`var(--f${n.f})`:'var(--surface)';
-        if(n.showPos)h+=`<text x="${x}" y="${posY}" text-anchor="middle" font-size="11" fill="var(--accent)" font-weight="600">[${posTag(n.w)}]</text>`;
+        if(n.showPos)h+=`<text x="${ph?Math.max(x,bx(j)+29):x}" y="${posY}" text-anchor="middle" font-size="${ph?12:11}" fill="var(--accent)" font-weight="600">[${posTag(n.w)}]</text>`;
         if(e.dur>1||e.tieOut)all.forEach(a=>{const ey=lineY(a.s);if(xe>x+8)h+=`<line x1="${x+8}" y1="${ey}" x2="${xe}" y2="${ey}" stroke="${a.f?`var(--f${a.f})`:'var(--muted)'}" stroke-width="5" stroke-linecap="round" opacity=".45"/>`});
         const ex=n.ex||[];
         if(ex.length){const ys=all.map(a=>lineY(a.s));h+=`<line x1="${x}" y1="${Math.min(...ys)}" x2="${x}" y2="${Math.max(...ys)}" stroke="var(--muted)" stroke-width="2.5" stroke-linecap="round"/>`}
@@ -344,16 +394,17 @@ function renderStaff(){queueMicrotask(tabMapPaint);
     for(let i=0;i<=from;i++)if(staffNotes[i]&&staffNotes[i].sec)lastSec=staffNotes[i].sec;
     staffRows.push({el:wrap,from,to,sec:lastSec});
   });
-  buildSections();updateLineUI();
+  buildSections();updateLineUI();lpSync();
   el.querySelectorAll('.nt').forEach(g=>g.addEventListener('click',()=>{const n=staffNotes[Number(g.dataset.i)];pluck(n.m,0,n.s);(n.ex||[]).forEach(x=>pluck(x.m,0,x.s));markNow(Number(g.dataset.i))}));
 }
 const player={on:false,timers:[],row:null,line:0,mode:'whole',reps:2,count:0,swing:false};
 const swT=b=>{b=Math.round(b*1e6)/1e6;const w=Math.floor(b),f=b-w;return w+(f<0.5?f*4/3:2/3+(f-0.5)*2/3)};
 function setSwing(on){player.swing=!!on;const b=$('swingBtn');if(b)b.setAttribute('aria-pressed',player.swing)}
-function markNow(i){
+function markNow(i){lpMark(i);
   $('staff').querySelectorAll('.nt.now').forEach(g=>g.classList.remove('now'));
   const g=$('staff').querySelector('.nt[data-i="'+i+'"]');if(g)g.classList.add('now');
   staffRows.forEach(r=>r.el.classList.toggle('active',i>=r.from&&i<=r.to));
+  if(!$('sheetView').hidden)markSheet(i,player.on);
 }
 let sections=[];
 function buildSections(){
@@ -378,23 +429,24 @@ function updateLineUI(){
 }
 /* Tabs playback runs on the Transport as owner 'tabs': stopPlay() silences it, tabsEnd() closes a run that finished (last note rings) */
 function stopPlay(){if(Transport.is('tabs'))Transport.stop();else tabsReset()}
-function tabsEnd(){if(Transport.is('tabs'))Transport.end();else tabsReset();renderTabs()}
-function tabsReset(){tabMapCur=-1;try{tabMapPaint()}catch(e){}player.on=false;player.row=null;icoText($('playTab'),'play','Play');
-  staffRows.forEach(r=>{r.el.classList.remove('active');r.el.querySelector('.rp').innerHTML=ICO('play')});updateLineUI()}
-function playRange(from,to,row,after){
+function tabsEnd(){sheetSel=null;if(Transport.is('tabs'))Transport.end();else tabsReset();renderTabs();lpDone()}
+function tabsReset(){tabMapCur=-1;sheetScrollY=-1;try{tabMapPaint()}catch(e){}player.on=false;player.row=null;icoText($('playTab'),'play','Play');
+  staffRows.forEach(r=>{r.el.classList.remove('active');r.el.querySelector('.rp').innerHTML=ICO('play')});if(!$('sheetView').hidden)markSheet(sheetSel,false);updateLineUI();lpSync()}
+/* lead: seconds of silence first (the count-in); tail: when `after` runs, in ms past the last note (a loop goes round early to keep time) */
+function playRange(from,to,row,after,lead=0,tail=120){
   const c=ac();if(!c||!staffNotes.length)return;
   if(!Transport.is('tabs'))Transport.start('tabs',T=>T.onStop(tabsReset));
   player.on=true;player.row=row;icoText($('playTab'),'stop','Stop');
   staffRows.forEach((r,i)=>r.el.querySelector('.rp').innerHTML=ICO(row===i?'stop':'play'));
   updateLineUI();
   const spb=60/Number($('tempo').value);const pos=[];let acc=0;staffNotes.forEach(n=>{pos.push(acc);acc+=n.d});
-  const map=b=>player.swing?swT(b):b,tOf=b=>(map(b)-map(pos[from]))*spb+0.05;
+  const map=b=>player.swing?swT(b):b,tOf=b=>(map(b)-map(pos[from]))*spb+0.05+lead;
   const grid=strumGrid(staffNotes.map(n=>n.d));
   for(let i=from;i<=to;i++){const n=staffNotes[i],p=staffNotes[i-1],t=tOf(pos[i]),sl=i>from&&p&&p.sl&&p.s===n.s?dt=>glide(n.m,dt,n.s,Math.min(0.12,p.d*spb*0.5)):null;
     if(strumMode!=='pluck')stroke(n,t,pos[i],grid,sl);
     else{if(sl)sl(t);else pluck(n.m,t,n.s);(n.ex||[]).forEach(x=>pluck(x.m,t,x.s))}
     Transport.timer(()=>markNow(i),t*1000)}
-  Transport.timer(after,tOf(pos[to]+staffNotes[to].d)*1000+120);
+  Transport.timer(after,tOf(pos[to]+staffNotes[to].d)*1000+tail);
 }
 function playLine(ri){
   const r=staffRows[ri];if(!r)return stopPlay();
@@ -407,8 +459,8 @@ function playLine(ri){
   });
 }
 function startPlay(){
-  stopPlay();player.count=0;
-  if(player.mode==='whole')playRange(0,staffNotes.length-1,null,tabsEnd);
+  stopPlay();player.count=0;sheetScrollY=-1;
+  if(player.mode==='whole'){const from=!$('sheetView').hidden&&sheetSel!=null&&sheetSel>0&&sheetSel<staffNotes.length?sheetSel:0;playRange(from,staffNotes.length-1,null,tabsEnd)}
   else playLine(player.line);
 }
 function rowClicked(ri){

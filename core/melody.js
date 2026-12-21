@@ -8,14 +8,16 @@ const NAMEPOS={'0.5':1,'1':2,'1.5':3,'2':4,'3':5,'4':7,'5':9};
 const MAXW=11;         // window 11 = frets 11–14 above the open string: the user reaches 8–9 steps past the first-position pinky (13, 14 squeezed); above position 5 costs more
 const NECK_DOTS=[2,4,5,7,9,13]; // painted dots on the fingerboard, semitones above the open string (same on all three strings)
 const onDot=off=>NECK_DOTS.includes(off);
-const S3_COST=2,S3_THUMB=0.5; // the thumb reaches string 3 where fingers 1 and 2 would press, but only on a long note (a quarter or more), never in a fast run     // string 3 is the hardest: a fretted note there costs more than on 1 or 2, still less than moving the hand
+const S3_COST=2,S3_THUMB=0.5,S3_THUMB3=0.9; // the thumb reaches string 3 on frets 1-3 of the window on long notes (quarter+), never in a fast run
 // a position change inside a run of 16ths costs half again more
 // a high position is hard to reach, not to stay in: its full cost on arrival, a little per note while the hand stays
 const STAY=0.5;
 // position 1 is home: the hand is easiest near the nut, so every fretted note pays a little for each step away from it
 const HOME=0.1;
-// every jump costs about the same, whatever its size: one big jump beats several small ones
-const JUMP=10,JUMP_STEP=0.1;
+// every jump costs about the same, whatever its size: one big jump beats several small ones; shifting after an open string is easier
+const JUMP=10,JUMP_STEP=0.1,OPEN_SHIFT=0.85;
+// fast short stepwise notes (8ths/16ths, 1-3 semitones) prefer the same string for hammer-on / pull-off (legato)
+const FAST_CROSS=0.75,MOTIF_PEN=11;
 const brk=d=>d!=null&&d<0.5?1.5:1;
 const SUP={1:'¹',2:'²',3:'³'};
 const posTag=w=>POSNAME[w]||('+'+w);
@@ -63,14 +65,50 @@ const pitchOf=(t,n,w)=>t[n.s]+(n.f===0?0:w+n.f-1);
    inside every set of up to 4 positions (fewer than the free fingering uses) and the cheapest total wins */
 const POS_PEN=8;
 const posCount=toks=>new Set(toks.filter(k=>isNote(k)&&k.f>0).map(k=>k.w)).size;
+/* motif consistency: repeated melodic phrases (4+ identical pitches) should land in the same hand position */
+function consistentMotifs(events,t,opts,r){
+  if(!r.toks||events.length<8)return r;
+  const mel=events.map(e=>Math.max(...e.ps));
+  const noteW=[];let ni=0;
+  for(const k of r.toks){if(k.miss){noteW.push(null);ni++}else if(isNote(k)){noteW.push(k.f>0?k.w:0);ni++}}
+  if(noteW.length!==events.length)return r;
+  const pref=new Int8Array(events.length);
+  let anyDiff=false;
+  const L=6;
+  const map=new Map();
+  for(let i=0;i<=mel.length-L;i++){
+    const key=mel.slice(i,i+L).join(',');
+    if(!map.has(key))map.set(key,[]);
+    const arr=map.get(key);
+    if(!arr.length||i-arr[arr.length-1]>=L)arr.push(i);
+  }
+  for(const starts of map.values()){
+    if(starts.length<2)continue;
+    for(let off=0;off<L;off++){
+      const counts=new Map();
+      for(const st of starts){const w=noteW[st+off];if(w>0)counts.set(w,(counts.get(w)||0)+1)}
+      if(counts.size<=1)continue;
+      anyDiff=true;
+      let bestW=0,bestC=-1;
+      for(const [w,cnt] of counts){if(cnt>bestC||(cnt===bestC&&w<bestW)){bestC=cnt;bestW=w}}
+      for(const st of starts)if(!pref[st+off])pref[st+off]=bestW;
+    }
+  }
+  if(!anyDiff)return r;
+  const ws=[...new Set(noteW.filter(w=>w>0))];
+  const q=finger(events,t,{...opts,ws:ws.length?ws:undefined,pref});
+  if(!q.toks)return r;
+  const rJ=r.toks.filter(k=>k.pos!=null).length,qJ=q.toks.filter(k=>k.pos!=null).length;
+  return qJ<=rJ+2?q:r;
+}
 function fewPositions(events,t,opts,r){
-  if(!r.toks)return r;const k0=posCount(r.toks);let best=r,bs=r.cost+POS_PEN*k0;if(k0<2)return r;
+  if(!r.toks)return r;const pen=Math.max(POS_PEN,events.length*0.09),k0=posCount(r.toks);let best=r,bs=r.cost+pen*k0;if(k0<2)return consistentMotifs(events,t,opts,r);
   const cand=[];for(let w=1;w<=MAXW;w++)cand.push(w);
   const sets=[];const pick=(i,cur,k)=>{if(cur.length===k){sets.push(cur.slice());return}for(let j=i;j<cand.length;j++){cur.push(cand[j]);pick(j+1,cur,k);cur.pop()}};
   for(let k=1;k<Math.min(k0,5);k++)pick(0,[],k);
-  for(const ws of sets){if(POS_PEN*ws.length>=bs)continue;const q=finger(events,t,{...opts,ws,abort:bs-POS_PEN*ws.length});if(!q.toks)continue;
-    const sc=q.cost+POS_PEN*posCount(q.toks);if(sc<bs){bs=sc;best=q}}
-  return best}
+  for(const ws of sets){if(pen*ws.length>=bs)continue;const q=finger(events,t,{...opts,ws,abort:bs-pen*ws.length});if(!q.toks)continue;
+    const sc=q.cost+pen*posCount(q.toks);if(sc<bs){bs=sc;best=q}}
+  return consistentMotifs(events,t,opts,best)}
 /* ---------- fingering ----------
    events: [{ps:[pitches], d, sl}], melody note = highest pitch. Returns {cost, toks|null}.
    opts.partial: a note no string reaches becomes a miss token {miss:true,m,d} (its time kept) instead of failing; miss = event indices.
@@ -86,19 +124,22 @@ function finger(events,t,opts){
   if(miss.length&&!partial)return {cost:INF,toks:null,miss};
   const lim=opts.abort||INF;
   const high=w=>(w>5?0.8:0)+(w>7?1.5:0)+(w>9?3:0)+(w>10?3:0); // windows 10–11 only when nothing lower fits
+  const pref=opts.pref||null;
   let prev=W.map(w=>({c:Math.abs(w-2)*0.15+(POSNAME[w]?0:0.4),bk:null}));const trail=[];
   for(let i=0;i<n;i++){
     if(!opt[i].length){const cur=prev.map((p,wi)=>({c:p.c,bk:wi,op:null}));trail.push(cur);prev=cur;continue} // a miss: the hand stays where it was
     const cur=W.map(()=>({c:INF,bk:null,op:null}));
+    const fastStep=i>0&&events[i-1].d<=0.5&&events[i].d<=0.5&&Math.abs(mel[i]-mel[i-1])<=3&&mel[i]!==mel[i-1];
     W.forEach((w,wi)=>{opt[i].forEach(op=>{
       if(op.off>0&&(op.off<w||op.off>w+3))return;
       W.forEach((pw,pwi)=>{
         if(prev[pwi].c>=INF)return;let c=prev[pwi].c;
+        const pop=i>0?trail[i-1][pwi].op:null;
         if(op.off===0){if(pw!==w)return}
-        else if(pw!==w)c+=(JUMP+Math.abs(pw-w)*JUMP_STEP)*brk(i>0?events[i-1].d:null)+(POSNAME[w]?0:0.4);
-        if(i>0){const pop=trail[i-1][pwi].op;if(pop&&pop.s!==op.s)c+=(events[i-1].sl)?2.5:0.25;if(events[i-1].sl&&op.off===0)c+=1.5}
-        if(op.s===3)c+=op.off===0?S3_COST*0.4:op.off-w<2&&events[i].d>=1?S3_THUMB:S3_COST; // an open string 3 is easier than fretting it
-        if(op.off>0){c+=high(w)*(pw===w?STAY:1)+HOME*Math.abs(w-2);if(op.off-w+1===4)c+=0.1}
+        else if(pw!==w){const mul=pop&&pop.off===0?OPEN_SHIFT:brk(i>0?events[i-1].d:null);c+=(JUMP+Math.abs(pw-w)*JUMP_STEP)*mul+(POSNAME[w]?0:0.4)}
+        if(i>0){if(pop&&pop.s!==op.s)c+=(events[i-1].sl)?2.5:(fastStep?FAST_CROSS:0.25);if(events[i-1].sl&&op.off===0)c+=1.5}
+        if(op.s===3)c+=op.off===0?S3_COST*0.4:(events[i].d>=1&&op.off-w<=2?(op.off-w<2?S3_THUMB:S3_THUMB3):S3_COST);
+        if(op.off>0){c+=high(w)*(pw===w?STAY:1)+HOME*Math.abs(w-2);if(op.off-w+1===4)c+=0.1;if(pref&&pref[i]&&pref[i]!==w)c+=MOTIF_PEN}
         if(c<cur[wi].c)cur[wi]={c,bk:pwi,op};
       })})});
     trail.push(cur);prev=cur;
@@ -171,7 +212,8 @@ function fitMelody(mel,t,opts){
   if(!opts.partial||!src.length)return {toks:null,oct:opts.oct!=null?opts.oct:null,cost:Infinity,reason};
   let bk=ks[0],bn=Infinity;
   for(const k of ks){const n=top.filter(m=>!reachable(m+12*k,t)).length;if(n<bn){bn=n;bk=k}}
-  const r=finger(evAt(bk),t,{chords,partial:true}),secs=secsOf(src);
+  const ev=evAt(bk);
+  const r=fewPositions(ev,t,{chords,partial:true},finger(ev,t,{chords,partial:true})),secs=secsOf(src);
   return {toks:r.toks,oct:bk,cost:r.cost,reason,missing:r.miss.map(i=>({i,sec:secs[i],m:top[i]+12*bk}))};
 }
 
@@ -189,22 +231,23 @@ const HIGHW=new Float64Array(MAXW+1),PENW=new Float64Array(MAXW+1);
 for(let w=1;w<=MAXW;w++){HIGHW[w]=(w>5?0.8:0)+(w>7?1.5:0)+(w>9?3:0)+(w>10?3:0);PENW[w]=POSNAME[w]?0:0.4}
 function fingerCost(top,sl,t,lim,du){
   const n=top.length,INF=1e9;if(!n)return 0;lim=lim||INF;
-  let pc=new Float64Array(MAXW+1),ps=new Int8Array(MAXW+1),cc=new Float64Array(MAXW+1),cs=new Int8Array(MAXW+1);
+  let pc=new Float64Array(MAXW+1),ps=new Int8Array(MAXW+1),po=new Int8Array(MAXW+1),cc=new Float64Array(MAXW+1),cs=new Int8Array(MAXW+1),co=new Int8Array(MAXW+1);
   for(let w=1;w<=MAXW;w++)pc[w]=Math.abs(w-2)*0.15+PENW[w];
   for(let i=0;i<n;i++){
-    const m=top[i],psl=i>0&&sl[i-1];let any=false,mn=INF;
-    for(let w=1;w<=MAXW;w++){let best=INF,bs=0;
+    const m=top[i],psl=i>0&&sl[i-1];let mn=INF;
+    const fastStep=i>0&&du&&du[i-1]<=0.5&&du[i]<=0.5&&Math.abs(m-top[i-1])<=3&&m!==top[i-1];
+    for(let w=1;w<=MAXW;w++){let best=INF,bs=0,bo=0;
       for(let s=1;s<=3;s++){const off=m-t[s];if(off<0||off>REACH)continue;if(off>0&&(off<w||off>w+3))continue;
         for(let pw=1;pw<=MAXW;pw++){let c=pc[pw];if(c>=INF)continue;
-          if(off===0){if(pw!==w)continue}else if(pw!==w)c+=(JUMP+Math.abs(pw-w)*JUMP_STEP)*brk(i>0&&du?du[i-1]:null)+PENW[w];
-          if(i>0){const pop=ps[pw];if(pop&&pop!==s)c+=psl?2.5:0.25;if(psl&&off===0)c+=1.5}
-          if(s===3)c+=off===0?S3_COST*0.4:off-w<2&&du&&du[i]>=1?S3_THUMB:S3_COST;
+          if(off===0){if(pw!==w)continue}else if(pw!==w){const mul=i>0&&po[pw]===1?OPEN_SHIFT:brk(i>0&&du?du[i-1]:null);c+=(JUMP+Math.abs(pw-w)*JUMP_STEP)*mul+PENW[w]}
+          if(i>0){const pop=ps[pw];if(pop&&pop!==s)c+=psl?2.5:(fastStep?FAST_CROSS:0.25);if(psl&&off===0)c+=1.5}
+          if(s===3)c+=off===0?S3_COST*0.4:(du&&du[i]>=1&&off-w<=2?(off-w<2?S3_THUMB:S3_THUMB3):S3_COST);
           if(off>0){c+=HIGHW[w]*(pw===w?STAY:1)+HOME*Math.abs(w-2);if(off-w+1===4)c+=0.1}
-          if(c<best){best=c;bs=s}}}
-      cc[w]=best;cs[w]=bs;if(best<mn)mn=best}
+          if(c<best){best=c;bs=s;bo=off===0?1:0}}}
+      cc[w]=best;cs[w]=bs;co[w]=bo;if(best<mn)mn=best}
     if(mn>=INF)return INF;
     if(mn>=lim)return -1; // past the bound: costs only grow
-    let x=pc;pc=cc;cc=x;const y=ps;ps=cs;cs=y;
+    let x=pc;pc=cc;cc=x;let y=ps;ps=cs;cs=y;let z=po;po=co;co=z;
   }
   let b=INF;for(let w=1;w<=MAXW;w++)if(pc[w]<b)b=pc[w];return b;
 }

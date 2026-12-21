@@ -144,3 +144,62 @@ test('lines: bars chunked by perLine', () => {
   assert.deepEqual(L.toLines(bars, 2).map(l => l.map(b => b.i)), [[0, 1], [2, 3], [4]]);
   assert.deepEqual(L.toLines(bars, 4).map(l => l.length), [4, 1]);
 });
+
+test('phonePer: two bars a line while notes have room, one when they are dense', () => {
+  const bar = d => L.barsForSong({ toks: Array.from({ length: 4 / d }, () => ({ f: 1, s: 2, d })) });
+  assert.equal(L.phonePer(bar(1), 343), 2);
+  assert.equal(L.phonePer(bar(0.25), 343), 1);
+  assert.equal(L.phonePer(bar(0.5), 343), 2);
+});
+
+test('barNotes: the notes that start in each bar, and bars that only hold one', () => {
+  const bars = L.barsForSong({ toks: [{ f: 1, s: 1, d: 3 }, { f: 2, s: 1, d: 9 }, { f: 3, s: 1, d: 4 }] });
+  assert.deepEqual(L.barNotes(bars), [
+    { from: 0, to: 1, held: false }, { from: 1, to: 1, held: true }, { from: 1, to: 1, held: true }, { from: 2, to: 2, held: false }]);
+});
+
+test('sheetABC: uses song time signature and pickup instead of forcing 4/4', () => {
+  const notes = [
+    { m: 59, d: 1, f: 0, s: 2 },   // pickup (1 beat)
+    { m: 64, d: 1.5, f: 1, s: 1 }, // bar 1: 1.5 + 0.5 + 1 = 3 beats
+    { m: 67, d: 0.5, f: 4, s: 1 },
+    { m: 66, d: 1, f: 3, s: 1 },
+    { m: 64, d: 2, f: 1, s: 1 },   // bar 2: 2 + 1 = 3 beats
+    { m: 71, d: 1, f: 4, s: 2 },
+  ];
+  const r = L.sheetABC(notes, { title: 'Waltz', tempo: 140, ts: [3, 4], pickup: 1, fing: true });
+  assert.match(r.abc, /M:3\/4/);
+  assert.match(r.abc, /Q:1\/4=140/);
+  const body = r.abc.split('K:C clef=treble-8\n')[1].trim();
+  const barLines = body.split('|').filter(s => s.trim() && s.trim() !== ']');
+  assert.equal(barLines.length, 3, 'pickup + 2 full 3/4 bars');
+  assert.equal(r.partToNote.length, notes.length);
+  assert.deepEqual(r.partToNote, [0, 1, 2, 3, 4, 5]);
+});
+
+test('sheetABC: beams consecutive 8th/16th notes within a beat and breaks across beats', () => {
+  const notes = [
+    { m: 60, d: 0.5, f: 1, s: 2 },
+    { m: 62, d: 0.5, f: 2, s: 2 },
+    { m: 64, d: 0.5, f: 3, s: 2 },
+    { m: 65, d: 0.5, f: 4, s: 2 },
+  ];
+  const r = L.sheetABC(notes, { title: 'Beam', tempo: 100, ts: [4, 4], fing: false });
+  const body = r.abc.split('K:C clef=treble-8\n')[1].trim();
+  // c2d2 e2f2 |] -> beamed in pairs per beat (written an octave up: C4 -> c)
+  assert.match(body, /c2d2 e2f2/);
+});
+
+test('sheetABC: tied notes crossing a barline map all parts back to the same note index', () => {
+  const notes = [
+    { m: 60, d: 3, f: 1, s: 2, sec: 'Part A' },
+    { m: 62, d: 3, f: 2, s: 2 }, // crosses bar 1 -> bar 2 (1 beat + 2 beats)
+    { m: 64, d: 2, f: 3, s: 2 },
+  ];
+  const r = L.sheetABC(notes, { title: 'Tied', tempo: 90, ts: [4, 4], fing: true });
+  // note 0 -> 1 part, note 1 -> 2 tied parts, note 2 -> 1 part => 4 SVG notes total
+  assert.deepEqual(r.partToNote, [0, 1, 1, 2]);
+  assert.deepEqual(r.noteToParts, [[0], [1, 2], [3]]);
+  assert.match(r.abc, /"\^Part A"/);
+  assert.match(r.abc, /"_1²"/);
+});
