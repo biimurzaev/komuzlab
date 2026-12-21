@@ -7774,7 +7774,7 @@ async function startMic(){
 }
 function stopMic(){if(!mic)return;cancelAnimationFrame(mic.raf);try{mic.src.disconnect()}catch(e){}mic.stream.getTracks().forEach(t=>t.stop());mic=null;micLock=null;micGraph=[];
   icoText($('micBtn'),'microphone','Start Microphone Tuner');$('micBtn').setAttribute('aria-pressed','false');$('mtRead').hidden=true;$('micMsg').className='msg';$('micMsg').textContent='Uses your microphone locally; nothing is recorded or sent';
-  document.querySelectorAll('#tunerStrings button.hit,#strings .str.hit,#tuneDlg .tuner-strings button.hit').forEach(b=>b.classList.remove('hit'));renderTuner();renderTuning()}
+  document.querySelectorAll('#tunerStrings button.hit,#strings .str.hit,#tuneDlg .str.hit').forEach(b=>b.classList.remove('hit'));renderTuner();renderTuning()}
 function micHz(m){const {an,F,buf,x,sr}=m;an.getFloatTimeDomainData(buf);
   for(let i=0;i<x.length;i++){let v=0;for(let k=0;k<F;k++)v+=buf[i*F+k];x[i]=v/F}
   return pitchYIN(x,sr)}
@@ -7791,12 +7791,12 @@ function tunerTarget(mm){ // nearest string, or the one you picked
   [1,2,3].forEach(s=>{const d=Math.abs(mm-tuning[s]);if(best==null||d<best.d)best={s,d}});return best.d<=7?best.s:null}
 function showReading(mm,hz){
   const nd=$('mtNeedle'),say=$('mtSay');
-  document.querySelectorAll('#tunerStrings button,#strings .str,#tuneDlg .tuner-strings button').forEach(b=>b.classList.remove('hit'));
+  document.querySelectorAll('#tunerStrings button,#strings .str,#tuneDlg .str').forEach(b=>b.classList.remove('hit'));
   if(mm==null){$('mtNote').textContent='–';$('mtHz').textContent='pluck one open string';nd.style.left='50%';nd.className='mt-needle';say.className='mt-say';say.innerHTML='&nbsp;';return}
   const r=Math.round(mm);$('mtNote').textContent=nm(r)+oct(r);$('mtHz').textContent=hz.toFixed(1)+' Hz';
   const s=tunerTarget(mm);
   if(s==null){micGraph.push(null);if(micGraph.length>MT_MAX)micGraph.shift();drawMicGraph();nd.style.left='50%';nd.className='mt-needle';say.className='mt-say';say.textContent='Not near any string in '+tuningName(tuning)+'.';return}
-  document.querySelectorAll('#tunerStrings button[data-s="'+s+'"],#strings .str[data-s="'+s+'"],#tuneDlg .tuner-strings button[data-s="'+s+'"]').forEach(b=>b.classList.add('hit'));
+  document.querySelectorAll('#tunerStrings button[data-s="'+s+'"],#strings .str[data-s="'+s+'"],#tuneDlg .str[data-s="'+s+'"]').forEach(b=>b.classList.add('hit'));
   const cents=Math.round((mm-tuning[s])*100),shown=Math.max(-50,Math.min(50,cents));
   const ok=Math.abs(cents)<=10;
   micGraph.push({c:cents,ok});if(micGraph.length>MT_MAX)micGraph.shift();drawMicGraph();
@@ -8011,20 +8011,39 @@ function openTuneDlg(songOnly){
   const d=$('tuneDlg'),body=$('tuneDlgBody');if(d.open)return;
   body.innerHTML='';
   if(songOnly){
-    $('tuneDlgTtl').textContent='Tune to '+tuningName(tuning);
+    const origT={...tuning};
+    $('tuneDlgTtl').textContent='Tuning: '+tuningName(tuning);
     $('tuneDlgTuner').hidden=true;
     const p=document.createElement('p');p.className='sub';
-    p.textContent='This song is set for '+tuningName(tuning)+'. Tap a string to hear it, or use the microphone tuner below to match each string.';
+    p.textContent='Tune your komuz to these notes with the mic, or use − / + to set your own custom tuning for this song.';
     body.appendChild(p);
     body.appendChild($('micTuner'));
-    const row=document.createElement('div');row.className='tuner-strings';
-    [3,2,1].forEach(s=>{
-      const b=document.createElement('button');b.type='button';b.dataset.s=s;
-      b.innerHTML=`<span class="lbl">String ${s}${s===3?' · near':s===1?' · far':''}</span><b>${nm(tuning[s])}<small>${oct(tuning[s])}</small></b><span class="msg">${freq(tuning[s]).toFixed(1)} Hz</span>`;
-      b.onclick=()=>{if(typeof mic!=='undefined'&&mic){micLock=micLock===s?null:s;micLockMsg();row.querySelectorAll('button').forEach(x=>x.setAttribute('aria-pressed',Number(x.dataset.s)===micLock));return}pluck(tuning[s],0,s)};
-      row.appendChild(b);
-    });
+    const row=document.createElement('div');row.className='strings';
+    const paintRow=()=>{
+      $('tuneDlgTtl').textContent='Tuning: '+tuningName(tuning);
+      row.innerHTML='';
+      [3,2,1].forEach(s=>{
+        const card=document.createElement('div');card.className='str';card.dataset.s=s;
+        if(typeof mic!=='undefined'&&mic)card.setAttribute('aria-pressed',micLock===s);
+        card.innerHTML=`<span class="lbl">String ${s}${s===3?' · near':s===1?' · far':''}</span>`+
+          `<span class="note">${nm(tuning[s])}<small>${oct(tuning[s])}</small></span>`+
+          `<span class="solf">${freq(tuning[s]).toFixed(1)} Hz</span>`+
+          `<div class="ctl"><button type="button" aria-label="Lower string ${s}" data-d="-1">−</button><button type="button" aria-label="Play string ${s}" data-p="1">♪</button><button type="button" aria-label="Raise string ${s}" data-d="1">+</button></div>`;
+        card.onclick=e=>{if(e.target.closest('button'))return;if(typeof mic!=='undefined'&&mic){micLock=micLock===s?null:s;micLockMsg();paintRow()}};
+        card.querySelectorAll('button').forEach(b=>b.onclick=()=>{
+          if(b.dataset.p){pluck(tuning[s],0,s);return}
+          const nv=tuning[s]+Number(b.dataset.d);if(nv<LO||nv>HI)return;
+          tuning={...tuning,[s]:nv};pluck(nv,0,s);refresh();paintRow();
+        });
+        row.appendChild(card);
+      });
+      rst.hidden=tuningKey(tuning)===tuningKey(origT);
+    };
+    const rst=document.createElement('button');rst.type='button';rst.className='btn ghost small';rst.textContent='Reset to '+tuningName(origT);rst.hidden=true;
+    rst.onclick=()=>{tuning={...origT};refresh();strum([tuning[3],tuning[2],tuning[1]]);paintRow()};
     body.appendChild(row);
+    body.appendChild(rst);
+    paintRow();
   }else{
     $('tuneDlgTtl').textContent='Tuning';
     $('tuneDlgTuner').hidden=false;

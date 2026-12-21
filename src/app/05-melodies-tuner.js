@@ -153,7 +153,7 @@ async function startMic(){
 }
 function stopMic(){if(!mic)return;cancelAnimationFrame(mic.raf);try{mic.src.disconnect()}catch(e){}mic.stream.getTracks().forEach(t=>t.stop());mic=null;micLock=null;micGraph=[];
   icoText($('micBtn'),'microphone','Start Microphone Tuner');$('micBtn').setAttribute('aria-pressed','false');$('mtRead').hidden=true;$('micMsg').className='msg';$('micMsg').textContent='Uses your microphone locally; nothing is recorded or sent';
-  document.querySelectorAll('#tunerStrings button.hit,#strings .str.hit,#tuneDlg .tuner-strings button.hit').forEach(b=>b.classList.remove('hit'));renderTuner();renderTuning()}
+  document.querySelectorAll('#tunerStrings button.hit,#strings .str.hit,#tuneDlg .str.hit').forEach(b=>b.classList.remove('hit'));renderTuner();renderTuning()}
 function micHz(m){const {an,F,buf,x,sr}=m;an.getFloatTimeDomainData(buf);
   for(let i=0;i<x.length;i++){let v=0;for(let k=0;k<F;k++)v+=buf[i*F+k];x[i]=v/F}
   return pitchYIN(x,sr)}
@@ -170,12 +170,12 @@ function tunerTarget(mm){ // nearest string, or the one you picked
   [1,2,3].forEach(s=>{const d=Math.abs(mm-tuning[s]);if(best==null||d<best.d)best={s,d}});return best.d<=7?best.s:null}
 function showReading(mm,hz){
   const nd=$('mtNeedle'),say=$('mtSay');
-  document.querySelectorAll('#tunerStrings button,#strings .str,#tuneDlg .tuner-strings button').forEach(b=>b.classList.remove('hit'));
+  document.querySelectorAll('#tunerStrings button,#strings .str,#tuneDlg .str').forEach(b=>b.classList.remove('hit'));
   if(mm==null){$('mtNote').textContent='–';$('mtHz').textContent='pluck one open string';nd.style.left='50%';nd.className='mt-needle';say.className='mt-say';say.innerHTML='&nbsp;';return}
   const r=Math.round(mm);$('mtNote').textContent=nm(r)+oct(r);$('mtHz').textContent=hz.toFixed(1)+' Hz';
   const s=tunerTarget(mm);
   if(s==null){micGraph.push(null);if(micGraph.length>MT_MAX)micGraph.shift();drawMicGraph();nd.style.left='50%';nd.className='mt-needle';say.className='mt-say';say.textContent='Not near any string in '+tuningName(tuning)+'.';return}
-  document.querySelectorAll('#tunerStrings button[data-s="'+s+'"],#strings .str[data-s="'+s+'"],#tuneDlg .tuner-strings button[data-s="'+s+'"]').forEach(b=>b.classList.add('hit'));
+  document.querySelectorAll('#tunerStrings button[data-s="'+s+'"],#strings .str[data-s="'+s+'"],#tuneDlg .str[data-s="'+s+'"]').forEach(b=>b.classList.add('hit'));
   const cents=Math.round((mm-tuning[s])*100),shown=Math.max(-50,Math.min(50,cents));
   const ok=Math.abs(cents)<=10;
   micGraph.push({c:cents,ok});if(micGraph.length>MT_MAX)micGraph.shift();drawMicGraph();
