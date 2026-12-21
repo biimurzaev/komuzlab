@@ -41,7 +41,8 @@ var curScreen=null,routeSeen=null;
    its plucks run on the Transport as owner 'launch', so Esc and a route change silence them */
 const skipIntro=()=>{try{return localStorage.getItem('komuz-skip-intro')==='1'}catch(e){return false}};
 function setSkipIntro(on){try{on?localStorage.setItem('komuz-skip-intro','1'):localStorage.removeItem('komuz-skip-intro')}catch(e){}}
-if(/[?&]bg=1\b/.test(location.search))document.documentElement.classList.add('bg-only');
+if(/[?&]bg=(1|only|komuz)\b/.test(location.search))document.documentElement.classList.add('bg-only');
+if(/[?&]bg=only\b/.test(location.search))document.documentElement.classList.add('bg-only-scene');
 function launchMount(){const L=window.KLLaunch,el=$('klLaunch');if(!L||!el)return;
   const m=/[?&]model=1\b/.test(location.search)?1:0;
   L.mount(el,{model:m,skip:skipIntro(),onSkip:setSkipIntro,ac,play:launchPlay,
