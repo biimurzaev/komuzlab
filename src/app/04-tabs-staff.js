@@ -68,7 +68,7 @@ function renderMissBox(mel,fit){
     :`${plural(n,'note')} ${are} out of reach in ${tn}${named.length?': '+secs.map(x=>miss.filter(y=>y.sec===x).length+' in '+(x==null?'the opening':x)).join(', '):''}.`;
   $('missText').textContent=txt+' They show in red and play at their written pitch.';
   const opts=$('missOpts');opts.innerHTML='';
-  const fewer=(o)=>{try{const r=KCore.fitMelody(mel,tuning,{chordMode,partial:true,...o});return r.toks&&r.missing.length<n}catch(e){return false}};
+  const fewer=(o)=>{try{const r=KCore.fitMelody(mel,tuning,{chordMode,partial:true,fast:true,...o});return r.toks&&r.missing.length<n}catch(e){return false}};
   named.forEach(sec=>[-1,1].forEach(d=>{const so2={...songSecOct,[sec]:(songSecOct[sec]|0)+d};if(!so2[sec])delete so2[sec];
     if(Math.abs(so2[sec]|0)>2||!fewer({oct:fit.oct,secOct:so2}))return;
     const b=document.createElement('button');b.className='btn ghost small';b.textContent=sec+' an octave '+(d<0?'lower':'higher');

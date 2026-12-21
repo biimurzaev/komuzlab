@@ -195,14 +195,15 @@ function shiftSections(mel,secOct){
 }
 const reachable=(m,t)=>{for(let s=1;s<=3;s++){const off=m-t[s];if(off>=0&&off<=REACH)return true}return false};
 function fitMelody(mel,t,opts){
-  opts=opts||{};const chords=opts.chordMode==='together';
+  opts=opts||{};const chords=opts.chordMode==='together',fast=!!opts.fast;
   const src=shiftSections(mel,opts.secOct),top=tops(src);
   const evAt=k=>src.map(x=>({ps:x[0].map(p=>p+12*k),d:x[1],sec:x[2]||null,sl:!!x[3]}));
   const ks=opts.oct!=null?[opts.oct]:[0,-1,1,-2,2,-3,3];
   let best=null;
   for(const k of ks){
     if(!top.every(m=>reachable(m+12*k,t)))continue;
-    const r=fewPositions(evAt(k),t,{chords},finger(evAt(k),t,{chords}));if(!r.toks)continue;
+    const ev=evAt(k),f0=finger(ev,t,{chords});
+    const r=fast?f0:fewPositions(ev,t,{chords},f0);if(!r.toks)continue;
     if(opts.oct==null&&k===0&&!opts.cheapest){best={toks:r.toks,oct:0,cost:r.cost};break} // as written whenever it fits
     const sc=r.cost+Math.abs(k)*0.05;
     if(!best||sc<best.sc)best={sc,toks:r.toks,oct:k,cost:r.cost};
@@ -212,8 +213,8 @@ function fitMelody(mel,t,opts){
   if(!opts.partial||!src.length)return {toks:null,oct:opts.oct!=null?opts.oct:null,cost:Infinity,reason};
   let bk=ks[0],bn=Infinity;
   for(const k of ks){const n=top.filter(m=>!reachable(m+12*k,t)).length;if(n<bn){bn=n;bk=k}}
-  const ev=evAt(bk);
-  const r=fewPositions(ev,t,{chords,partial:true},finger(ev,t,{chords,partial:true})),secs=secsOf(src);
+  const ev=evAt(bk),f0=finger(ev,t,{chords,partial:true});
+  const r=fast?f0:fewPositions(ev,t,{chords,partial:true},f0),secs=secsOf(src);
   return {toks:r.toks,oct:bk,cost:r.cost,reason,missing:r.miss.map(i=>({i,sec:secs[i],m:top[i]+12*bk}))};
 }
 
