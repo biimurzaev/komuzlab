@@ -514,7 +514,11 @@ function mount(root,opts={}){
     try{THREE=await import('https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js')}catch(e){return false}
     if(!I.alive)return false;
     let renderer;
-    try{renderer=new THREE.WebGLRenderer({canvas:glc,alpha:true,antialias:!LITE,powerPreference:'high-performance'})}catch(e){return false}
+    const exportPng=/[?&]bg=komuz\b/.test(location.search);
+    try{renderer=new THREE.WebGLRenderer({canvas:glc,alpha:true,antialias:!LITE,preserveDrawingBuffer:exportPng,powerPreference:'high-performance'})}catch(e){return false}
+    if(exportPng){
+      setTimeout(()=>{if(!I.alive)return;try{const a=document.createElement('a');a.download='komuz-'+MODELS[cur].id+'-transparent.png';a.href=glc.toDataURL('image/png');document.body.appendChild(a);a.click();a.remove()}catch(e){}},1200);
+    }
     if(!renderer.getContext()){try{renderer.dispose()}catch(e){}return false}
     /* a throw while building the scene must not leave a live WebGL context behind */
     try{return build3D(THREE,renderer)}catch(e){console.warn('KomuzLab launch: 3D scene failed',e);try{renderer.dispose();renderer.forceContextLoss()}catch(_){}return false}
