@@ -1,0 +1,10 @@
+{
+  "f1": 100.0,
+  "params": {
+    "onset_threshold": 0.45,
+    "frame_threshold": 0.3,
+    "minimum_note_length": 80.0,
+    "min_vel": 0.25
+  },
+  "pyin_f1": 100.0
+}

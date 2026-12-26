@@ -491,6 +491,7 @@ function fromMel(mel, opts) {
       if (!vals) throw bad(i, 'no note values for ' + take / U + ' beats at a bar line');
       for (const v of vals) {
         const ev = { base: v.base, dots: v.dots, ps: spelt.map(p => ({ m: p.m, dia: p.dia })) };
+        if (!spelt.length) ev.rest = true;
         if (v.tup) ev.tup = 3;
         if (sec != null && !pieces.length) { if (b.ev.length) ev.sec = sec; else b.sec = sec; }
         b.ev.push(ev);

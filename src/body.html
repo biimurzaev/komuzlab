@@ -339,6 +339,7 @@
       <button type="button" class="cr-tile cr-primary" id="crNew"><svg class="ic" aria-hidden="true"><use href="#i-pencil-simple-line"/></svg><b>Write a sheet</b><small>Start a blank komuz score</small></button>
       <button type="button" class="cr-tile" id="crHum"><svg class="ic" aria-hidden="true"><use href="#i-microphone"/></svg><b>Hum a tune</b><small>Turn your voice into notes</small></button>
       <button type="button" class="cr-tile" id="crImport"><svg class="ic" aria-hidden="true"><use href="#i-tray-arrow-down"/></svg><b>Import sheet</b><small>PDF, photo, MIDI or XML</small></button>
+      <button type="button" class="cr-tile" id="crSong"><svg class="ic" aria-hidden="true"><use href="#i-music"/></svg><b>Song or Link</b><small>Paste a link or audio → Mix &amp; Match</small></button>
     </div>
     <p class="cr-alt"><a href="#/import">Analyze an audio recording or import a KomuzLab songs file →</a></p>
     <h2 class="cr-h">Your songs</h2>
@@ -544,11 +545,11 @@
   <!-- ANALYZE -->
   <section class="panel" id="v-analyze" hidden>
     <div class="seg" role="tablist" aria-label="Import from">
-      <button role="tab" id="im-sheet" aria-selected="true">Sheet music</button>
-      <button role="tab" id="im-audio" aria-selected="false">Recording</button>
+      <button role="tab" id="im-audio" aria-selected="true">Song or Link</button>
+      <button role="tab" id="im-sheet" aria-selected="false">Sheet music</button>
     </div>
 
-    <div id="imSheet" style="display:flex;flex-direction:column;gap:12px">
+    <div id="imSheet" hidden style="display:flex;flex-direction:column;gap:12px">
       <div>
         <h2>Import sheet music</h2>
         <p class="sub">MusicXML, MIDI, a PDF or a photo of printed music, fingered for your tuning</p>
@@ -590,7 +591,56 @@
       </div>
     </div>
 
-    <div id="imAudio" hidden style="display:flex;flex-direction:column;gap:12px">
+    <div id="imAudio" style="display:flex;flex-direction:column;gap:12px">
+    <div id="aiMixCard" style="display:flex;flex-direction:column;gap:10px;padding:12px;border:1px solid var(--line);border-radius:10px;background:var(--soft)">
+      <div>
+        <h2>Full song or link (Mix &amp; Match — HandSplit 6-Model Arena)</h2>
+        <p class="sub">Pick a neural model, paste a YouTube/audio link, or import any finished HandSplit Studio score</p>
+      </div>
+      <div class="row" style="gap:8px;flex-wrap:wrap">
+        <select id="aiModel" style="padding:7px 10px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink)" aria-label="Transcription model">
+          <option value="nocturne">NOCTURNE — Robin Dual-Detector</option>
+          <option value="atlas">ATLAS — Balanced Hybrid</option>
+          <option value="metronome">METRONOME — Cleanest Timing</option>
+          <option value="lyra">LYRA — Vocal Sniper (Swift-F0)</option>
+          <option value="swagger">SWAGGER — Groove &amp; Bounce (TorchFCPE)</option>
+          <option value="virtuoso">VIRTUOSO — Grand Harmony</option>
+          <option value="solo_piano">Solo Piano</option>
+        </select>
+        <select id="aiMaxSec" style="padding:7px 10px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink)" aria-label="Song length">
+          <option value="35">35s preview</option>
+          <option value="60">60s clip</option>
+          <option value="0">Full song</option>
+        </select>
+        <select id="aiLibSelect" hidden style="flex:1;min-width:190px;padding:7px 10px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink)" aria-label="Import from HandSplit Studio">
+          <option value="">Import from HandSplit Studio…</option>
+        </select>
+      </div>
+      <div class="row" style="gap:8px;flex-wrap:wrap">
+        <input type="url" id="aiUrl" placeholder="https://www.youtube.com/watch?v=..." style="flex:1;min-width:200px;padding:8px 10px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink)">
+        <button class="btn small" id="aiRunUrl">Transcribe link</button>
+        <button class="btn ghost small" id="aiRunFile" hidden>Transcribe uploaded file</button>
+      </div>
+      <p class="msg" id="aiMsg">Requires local engine (run engine/start-engine.bat)</p>
+      <div id="aiMixBox" hidden style="display:flex;flex-direction:column;gap:10px">
+        <div class="row" style="gap:12px;flex-wrap:wrap">
+          <label><input type="checkbox" id="mxVocal" checked> Vocal</label>
+          <label><input type="checkbox" id="mxLead" checked> Lead melody</label>
+          <label><input type="checkbox" id="mxBass"> Bassline</label>
+          <label><input type="checkbox" id="mxChords" checked> Chords</label>
+          <label><input type="checkbox" id="mxLyrics" checked> Lyrics</label>
+          <label><input type="checkbox" id="mxChordNotes"> Dissect chords (arpeggio)</label>
+        </div>
+        <div class="lbl" id="mxSummary"></div>
+        <p class="msg" id="mxTuningHint"></p>
+        <div class="row" style="gap:8px;flex-wrap:wrap">
+          <button class="btn ghost small" id="mxPlay"><svg class="ic" aria-hidden="true"><use href="#i-play"/></svg><span>Hear mix</span></button>
+          <button class="btn small" id="mxTabsBest" hidden>Open in Best Tuning</button>
+          <button class="btn small" id="mxTabs">Open in Tabs</button>
+          <button class="btn small" id="mxWrite">Open in Write (Sheet)</button>
+        </div>
+      </div>
+    </div>
     <div>
       <h2>Analyze a recording</h2>
       <p class="sub">One instrument or voice works best; full band recordings come out rough</p>

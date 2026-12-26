@@ -105,6 +105,156 @@ $('anOpen').onclick=()=>{if(!an.notes||!an.notes.length)return;$('tempo').value=
   const b=$('anOpen');b.textContent='Fitting…';setTimeout(()=>{openLib({title:an.name||'My recording',n:an.notes.map(x=>[x[0],x[1]])});b.textContent='Open in Tabs'},20)};
 addEventListener('resize',()=>{drawWave();drawRoll()});
 
+/* ---------- Full song / link Mix & Match (HandSplit 6-Model Arena at 127.0.0.1:8765) ---------- */
+const ENGINE_URL='http://127.0.0.1:8765';
+const ai={bundle:null,mixed:null,file:null,bestRec:null};
+function aiOpts(){
+  return{
+    vocal:$('mxVocal').checked,
+    lead:$('mxLead').checked,
+    bass:$('mxBass')?$('mxBass').checked:false,
+    chords:$('mxChords').checked,
+    lyrics:$('mxLyrics').checked,
+    chordNotes:$('mxChordNotes').checked,
+  };
+}
+function aiRefreshMix(){
+  if(!ai.bundle||typeof KTranscribe==='undefined')return;
+  ai.mixed=KTranscribe.mixTracks(ai.bundle,aiOpts(),typeof KScore!=='undefined'?KScore:null);
+  const m=ai.mixed;
+  const lyrCount=m.events.filter(e=>e.lyric).length;
+  const chCount=m.events.filter(e=>e.chord).length;
+  const metaParts=[m.title||'Song'];
+  if(m.model)metaParts.push('['+m.model+']');
+  if(m.key)metaParts.push(m.key);
+  metaParts.push(m.bpm+' BPM',m.mel.length+' events',chCount+' chords',lyrCount+' lyric cues');
+  $('mxSummary').textContent=metaParts.join(' · ');
+
+  // Recommend the best Komuz tuning via Toom so notes fit cleanly without jumps/misses
+  ai.bestRec=null;
+  const hint=$('mxTuningHint'),bestBtn=$('mxTabsBest');
+  const playable=m.mel.filter(x=>x[0]&&x[0].length>0);
+  if(typeof KCore!=='undefined'&&playable.length){
+    try{
+      const recs=KCore.recommendTunings(playable,{limit:3,closest:true,cur:tuning});
+      if(recs&&recs.length){
+        ai.bestRec=recs[0];
+        const missTxt=recs[0].misses?(recs[0].misses+' out of reach'):'0 missed notes';
+        const octTxt=recs[0].oct?(' · '+(recs[0].oct>0?'+':'')+recs[0].oct+' oct'):'';
+        if(hint)hint.textContent='Best komuz tuning: '+tuningName(recs[0].t)+' ('+missTxt+octTxt+')';
+        if(bestBtn){bestBtn.hidden=false;bestBtn.textContent='Open in '+tuningName(recs[0].t)}
+      }else{
+        if(hint)hint.textContent='';
+        if(bestBtn)bestBtn.hidden=true;
+      }
+    }catch(e){
+      if(hint)hint.textContent='';
+      if(bestBtn)bestBtn.hidden=true;
+    }
+  }else{
+    if(hint)hint.textContent='';
+    if(bestBtn)bestBtn.hidden=true;
+  }
+}
+['mxVocal','mxLead','mxBass','mxChords','mxLyrics','mxChordNotes'].forEach(id=>{
+  const el=$(id);if(el)el.addEventListener('change',aiRefreshMix);
+});
+$('audioFile').addEventListener('change',e=>{
+  const f=e.target.files&&e.target.files[0];
+  ai.file=f||null;
+  if($('aiRunFile'))$('aiRunFile').hidden=!ai.file;
+});
+async function aiLoadLibrary(){
+  const sel=$('aiLibSelect');
+  if(!sel)return;
+  try{
+    const res=await fetch(ENGINE_URL+'/library/handsplit');
+    if(!res.ok)return;
+    const items=await res.json();
+    if(!Array.isArray(items)||!items.length)return;
+    sel.innerHTML='<option value="">Import from HandSplit Studio ('+items.length+')…</option>'+
+      items.map(it=>'<option value="'+escH(it.job_id)+'">'+escH(it.title)+' · '+escH(it.key)+' · '+it.bpm+' BPM</option>').join('');
+    sel.hidden=false;
+  }catch(e){/* offline PWA mode — stay quiet */}
+}
+if($('aiLibSelect'))$('aiLibSelect').addEventListener('change',async e=>{
+  const jid=e.target.value;if(!jid)return;
+  const msg=$('aiMsg');
+  msg.className='msg';msg.textContent='Importing from HandSplit Studio…';
+  try{
+    const res=await fetch(ENGINE_URL+'/library/handsplit/'+encodeURIComponent(jid));
+    const data=await res.json();
+    if(!res.ok)throw new Error(data.detail||'Could not import song');
+    ai.bundle=data;
+    aiRefreshMix();
+    $('aiMixBox').hidden=false;
+    msg.textContent='Imported instantly! Toggle parts below or open in the best komuz tuning.';
+  }catch(err){
+    msg.className='msg err';msg.textContent=(err&&err.message)||'Import failed';
+  }
+});
+aiLoadLibrary();
+async function aiRunRequest(endpoint,fetchOpts){
+  const msg=$('aiMsg');
+  const model=$('aiModel')?$('aiModel').value:'nocturne';
+  msg.className='msg';msg.textContent='Running '+model.toUpperCase()+' engine (stems, chords, lyrics & consensus — 1–3 min on CPU)…';
+  $('aiMixBox').hidden=true;
+  $('aiRunUrl').disabled=true;if($('aiRunFile'))$('aiRunFile').disabled=true;
+  try{
+    const res=await fetch(ENGINE_URL+endpoint,fetchOpts);
+    const data=await res.json();
+    if(!res.ok)throw new Error(data.detail||'Engine error');
+    ai.bundle=data;
+    aiRefreshMix();
+    $('aiMixBox').hidden=false;
+    msg.textContent='Ready! Toggle parts below to mix & match.';
+  }catch(err){
+    msg.className='msg err';
+    msg.textContent=(err&&err.message&&err.message!=='Failed to fetch')?err.message:'Could not reach local engine at '+ENGINE_URL+'. Run engine/start-engine.bat first.';
+  }finally{
+    $('aiRunUrl').disabled=false;if($('aiRunFile'))$('aiRunFile').disabled=false;
+  }
+}
+if($('aiRunUrl'))$('aiRunUrl').onclick=()=>{
+  const url=($('aiUrl').value||'').trim();
+  if(!url){$('aiMsg').className='msg err';$('aiMsg').textContent='Paste a song link first.';return}
+  const model=$('aiModel')?$('aiModel').value:'nocturne';
+  const maxSec=$('aiMaxSec')?Number($('aiMaxSec').value):35;
+  aiRunRequest('/transcribe/url',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({url,model,max_sec:maxSec})});
+};
+if($('aiRunFile'))$('aiRunFile').onclick=()=>{
+  if(!ai.file)return;
+  const fd=new FormData();
+  fd.append('file',ai.file);
+  fd.append('model',$('aiModel')?$('aiModel').value:'nocturne');
+  fd.append('max_sec',$('aiMaxSec')?$('aiMaxSec').value:'35');
+  aiRunRequest('/transcribe/file',{method:'POST',body:fd});
+};
+if($('mxPlay'))$('mxPlay').onclick=()=>{
+  if(!ai.mixed||!ai.mixed.mel.length)return;
+  const spb=60/ai.mixed.bpm;let t=0.05;
+  ai.mixed.mel.slice(0,64).forEach(([ps,b])=>{ps.forEach(p=>pluck(p,t,'an'));t+=b*spb});
+};
+if($('mxTabsBest'))$('mxTabsBest').onclick=()=>{
+  if(!ai.mixed||!ai.mixed.mel.length||!ai.bestRec)return;
+  const playable=ai.mixed.mel.filter(x=>x[0]&&x[0].length>0);
+  if(!playable.length)return;
+  $('tempo').value=ai.mixed.bpm;$('tempoVal').textContent=ai.mixed.bpm;
+  openLib({title:ai.mixed.title,tempo:ai.mixed.bpm,ts:ai.mixed.ts,tuning:ai.bestRec.t,score:ai.mixed.score,n:playable.map(x=>[x[0],x[1]])});
+};
+if($('mxTabs'))$('mxTabs').onclick=()=>{
+  if(!ai.mixed||!ai.mixed.mel.length)return;
+  const playable=ai.mixed.mel.filter(x=>x[0]&&x[0].length>0);
+  if(!playable.length)return;
+  $('tempo').value=ai.mixed.bpm;$('tempoVal').textContent=ai.mixed.bpm;
+  openLib({title:ai.mixed.title,tempo:ai.mixed.bpm,ts:ai.mixed.ts,score:ai.mixed.score,n:playable.map(x=>[x[0],x[1]])});
+};
+if($('mxWrite'))$('mxWrite').onclick=()=>{
+  if(!ai.mixed||!ai.mixed.score)return;
+  setView('write');
+  wrLoad(ai.mixed.score,{title:ai.mixed.title,dirty:true});
+};
+
 /* ---------- computer keyboard: rows = strings, columns = half steps ---------- */
 const KROWS={1:['KeyQ','KeyW','KeyE','KeyR','KeyT','KeyY','KeyU','KeyI','KeyO','KeyP','BracketLeft','BracketRight'],
  2:['KeyA','KeyS','KeyD','KeyF','KeyG','KeyH','KeyJ','KeyK','KeyL','Semicolon','Quote'],
