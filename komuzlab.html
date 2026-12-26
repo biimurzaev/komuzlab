@@ -1713,6 +1713,7 @@ body:not(.wr-full) .fab-play[data-mode="write"]{display:none!important}
       <button type="button" class="cr-tile cr-primary" id="crNew"><svg class="ic" aria-hidden="true"><use href="#i-pencil-simple-line"/></svg><b>Write a sheet</b><small>Start a blank komuz score</small></button>
       <button type="button" class="cr-tile" id="crHum"><svg class="ic" aria-hidden="true"><use href="#i-microphone"/></svg><b>Hum a tune</b><small>Turn your voice into notes</small></button>
       <button type="button" class="cr-tile" id="crImport"><svg class="ic" aria-hidden="true"><use href="#i-tray-arrow-down"/></svg><b>Import sheet</b><small>PDF, photo, MIDI or XML</small></button>
+      <button type="button" class="cr-tile" id="crSong"><svg class="ic" aria-hidden="true"><use href="#i-music"/></svg><b>Song or Link</b><small>Paste a link or audio → Mix &amp; Match</small></button>
     </div>
     <p class="cr-alt"><a href="#/import">Analyze an audio recording or import a KomuzLab songs file →</a></p>
     <h2 class="cr-h">Your songs</h2>
@@ -1918,11 +1919,11 @@ body:not(.wr-full) .fab-play[data-mode="write"]{display:none!important}
   <!-- ANALYZE -->
   <section class="panel" id="v-analyze" hidden>
     <div class="seg" role="tablist" aria-label="Import from">
-      <button role="tab" id="im-sheet" aria-selected="true">Sheet music</button>
-      <button role="tab" id="im-audio" aria-selected="false">Recording</button>
+      <button role="tab" id="im-audio" aria-selected="true">Song or Link</button>
+      <button role="tab" id="im-sheet" aria-selected="false">Sheet music</button>
     </div>
 
-    <div id="imSheet" style="display:flex;flex-direction:column;gap:12px">
+    <div id="imSheet" hidden style="display:flex;flex-direction:column;gap:12px">
       <div>
         <h2>Import sheet music</h2>
         <p class="sub">MusicXML, MIDI, a PDF or a photo of printed music, fingered for your tuning</p>
@@ -1964,7 +1965,56 @@ body:not(.wr-full) .fab-play[data-mode="write"]{display:none!important}
       </div>
     </div>
 
-    <div id="imAudio" hidden style="display:flex;flex-direction:column;gap:12px">
+    <div id="imAudio" style="display:flex;flex-direction:column;gap:12px">
+    <div id="aiMixCard" style="display:flex;flex-direction:column;gap:10px;padding:12px;border:1px solid var(--line);border-radius:10px;background:var(--soft)">
+      <div>
+        <h2>Full song or link (Mix &amp; Match — HandSplit 6-Model Arena)</h2>
+        <p class="sub">Pick a neural model, paste a YouTube/audio link, or import any finished HandSplit Studio score</p>
+      </div>
+      <div class="row" style="gap:8px;flex-wrap:wrap">
+        <select id="aiModel" style="padding:7px 10px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink)" aria-label="Transcription model">
+          <option value="nocturne">NOCTURNE — Robin Dual-Detector</option>
+          <option value="atlas">ATLAS — Balanced Hybrid</option>
+          <option value="metronome">METRONOME — Cleanest Timing</option>
+          <option value="lyra">LYRA — Vocal Sniper (Swift-F0)</option>
+          <option value="swagger">SWAGGER — Groove &amp; Bounce (TorchFCPE)</option>
+          <option value="virtuoso">VIRTUOSO — Grand Harmony</option>
+          <option value="solo_piano">Solo Piano</option>
+        </select>
+        <select id="aiMaxSec" style="padding:7px 10px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink)" aria-label="Song length">
+          <option value="35">35s preview</option>
+          <option value="60">60s clip</option>
+          <option value="0">Full song</option>
+        </select>
+        <select id="aiLibSelect" hidden style="flex:1;min-width:190px;padding:7px 10px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink)" aria-label="Import from HandSplit Studio">
+          <option value="">Import from HandSplit Studio…</option>
+        </select>
+      </div>
+      <div class="row" style="gap:8px;flex-wrap:wrap">
+        <input type="url" id="aiUrl" placeholder="https://www.youtube.com/watch?v=..." style="flex:1;min-width:200px;padding:8px 10px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink)">
+        <button class="btn small" id="aiRunUrl">Transcribe link</button>
+        <button class="btn ghost small" id="aiRunFile" hidden>Transcribe uploaded file</button>
+      </div>
+      <p class="msg" id="aiMsg">Requires local engine (run engine/start-engine.bat)</p>
+      <div id="aiMixBox" hidden style="display:flex;flex-direction:column;gap:10px">
+        <div class="row" style="gap:12px;flex-wrap:wrap">
+          <label><input type="checkbox" id="mxVocal" checked> Vocal</label>
+          <label><input type="checkbox" id="mxLead" checked> Lead melody</label>
+          <label><input type="checkbox" id="mxBass"> Bassline</label>
+          <label><input type="checkbox" id="mxChords" checked> Chords</label>
+          <label><input type="checkbox" id="mxLyrics" checked> Lyrics</label>
+          <label><input type="checkbox" id="mxChordNotes"> Dissect chords (arpeggio)</label>
+        </div>
+        <div class="lbl" id="mxSummary"></div>
+        <p class="msg" id="mxTuningHint"></p>
+        <div class="row" style="gap:8px;flex-wrap:wrap">
+          <button class="btn ghost small" id="mxPlay"><svg class="ic" aria-hidden="true"><use href="#i-play"/></svg><span>Hear mix</span></button>
+          <button class="btn small" id="mxTabsBest" hidden>Open in Best Tuning</button>
+          <button class="btn small" id="mxTabs">Open in Tabs</button>
+          <button class="btn small" id="mxWrite">Open in Write (Sheet)</button>
+        </div>
+      </div>
+    </div>
     <div>
       <h2>Analyze a recording</h2>
       <p class="sub">One instrument or voice works best; full band recordings come out rough</p>
@@ -3474,6 +3524,7 @@ function fromMel(mel, opts) {
       if (!vals) throw bad(i, 'no note values for ' + take / U + ' beats at a bar line');
       for (const v of vals) {
         const ev = { base: v.base, dots: v.dots, ps: spelt.map(p => ({ m: p.m, dia: p.dia })) };
+        if (!spelt.length) ev.rest = true;
         if (v.tup) ev.tup = 3;
         if (sec != null && !pieces.length) { if (b.ev.length) ev.sec = sec; else b.sec = sec; }
         b.ev.push(ev);
@@ -4684,6 +4735,311 @@ function analyze(pcm, sr, o) {
 const KHum = { tapTempo, pitchFrames, framesRange, frameCount, downsample, downsampleLen, downsampleRange, segment, quantize, grid, chooseOctave, analyze };
 if (typeof module !== 'undefined' && module.exports) module.exports = KHum; else root.KHum = KHum;
 })(typeof self !== 'undefined' ? self : this);
+
+</script>
+<script id="ktranscribe">
+/* KomuzLab mix-and-match transcription core: engine JSON -> mel + KScore with lyrics & chords. No DOM.
+   Works in Node (module.exports) and in the page (self.KTranscribe). */
+(function (root) {
+  'use strict';
+
+  const KOMUZ_LOW = 48;  // C3 (safe low end for open strings)
+  const KOMUZ_HIGH = 73; // C#5 (top comfortable fret on Si string)
+  const KOMUZ_CENTER = 61; // C#4 (sweet spot of Komuz Position 1-3)
+
+  function quantizeBeat(sec, bpm, step) {
+    const b = (sec * bpm) / 60;
+    return Math.max(0, Math.round(b / step) * step);
+  }
+
+  function clampBeats(b, step) {
+    const q = Math.round(b / step) * step;
+    return Math.min(4, Math.max(step, q));
+  }
+
+  /**
+   * Pick ONE whole-track octave shift k in [-3..3] so every stepwise interval stays intact
+   * (never folds individual notes one-by-one, which would tear melodies across the Komuz neck).
+   */
+  function chooseOctaveShift(notes) {
+    const pitches = [];
+    for (const n of notes) {
+      if (n != null && typeof n.midi === 'number' && Number.isFinite(n.midi)) {
+        pitches.push(Math.round(n.midi));
+      }
+    }
+    if (!pitches.length) return 0;
+    if (pitches.every((p) => p >= KOMUZ_LOW && p <= KOMUZ_HIGH)) return 0;
+
+    let bestK = 0;
+    let bestInRange = -1;
+    let bestDist = Infinity;
+    const sortedBase = pitches.slice().sort((a, b) => a - b);
+    const medBase = sortedBase[Math.floor(sortedBase.length / 2)];
+    for (const k of [0, -1, 1, -2, 2, -3, 3]) {
+      let inRange = 0;
+      for (const p of pitches) {
+        const sp = p + 12 * k;
+        if (sp >= KOMUZ_LOW && sp <= KOMUZ_HIGH) inRange++;
+      }
+      const dist = Math.abs((medBase + 12 * k) - KOMUZ_CENTER);
+      if (inRange > bestInRange || (inRange === bestInRange && dist < bestDist - 0.1)) {
+        bestInRange = inRange;
+        bestDist = dist;
+        bestK = k;
+      }
+    }
+    return bestK;
+  }
+
+  function _noteBeatAndDur(n, bpm, step) {
+    if (typeof n.beat === 'number' && Number.isFinite(n.beat)) {
+      const b0 = Math.max(0, Math.round(n.beat / step) * step);
+      const rawDur = (typeof n.dur === 'number' && Number.isFinite(n.dur) && n.dur > 0) ? n.dur : step;
+      return { b0, dur: clampBeats(rawDur, step) };
+    }
+    const b0 = quantizeBeat(Number(n.t0) || 0, bpm, step);
+    const b1 = quantizeBeat(Number(n.t1) || (Number(n.t0) || 0) + 0.25, bpm, step);
+    return { b0, dur: clampBeats(Math.max(step, b1 - b0), step) };
+  }
+
+  /**
+   * Combine selected tracks from an engine bundle into quantized events, `mel`, and `KScore`.
+   * @param {object} bundle - { title, bpm, ts, tracks: { vocal, lead, bass, chords }, lyrics }
+   * @param {object} opts - { vocal, lead, bass, chords, lyrics, chordNotes, grid }
+   * @param {object} KScore - KScore module (optional in Node if passed, uses root.KScore in browser)
+   */
+  function mixTracks(bundle, opts, KScore) {
+    KScore = KScore || root.KScore;
+    opts = opts || {};
+    const bpm = Math.max(30, Math.min(240, Number(bundle && bundle.bpm) || 90));
+    const ts = (bundle && Array.isArray(bundle.ts) && bundle.ts.length === 2) ? bundle.ts.slice() : [4, 4];
+    const step = opts.grid === 0.5 ? 0.5 : 0.25;
+    const tracks = (bundle && bundle.tracks) || {};
+
+    const useVocal = opts.vocal !== false;
+    const useLead = opts.lead !== false;
+    const useBass = !!opts.bass;
+    const useChords = opts.chords !== false;
+    const useLyrics = opts.lyrics !== false;
+    const includeChordNotes = opts.chordNotes != null ? !!opts.chordNotes : (!useVocal && !useLead && !useBass && useChords);
+
+    // Compute ONE whole-track octave shift from the primary voice (vocal leads whenever present,
+    // so stray high synth notes in `lead` never drag the whole vocal melody down an octave!)
+    const melodyPool = [];
+    if (useVocal && Array.isArray(tracks.vocal) && tracks.vocal.length) {
+      melodyPool.push(...tracks.vocal);
+    } else if (useLead && Array.isArray(tracks.lead)) {
+      melodyPool.push(...tracks.lead);
+    }
+    const melodyShift = chooseOctaveShift(melodyPool) * 12;
+
+    // Collect note events by quantized onset beat
+    const bucket = new Map(); // beat -> { beat, midis: Set, dur, hasVocal, lyric, chord }
+    const ensure = (b) => {
+      const k = Math.round(b * 1000) / 1000;
+      if (!bucket.has(k)) bucket.set(k, { beat: k, midis: new Set(), dur: step, hasVocal: false, lyric: null, chord: null });
+      return bucket.get(k);
+    };
+
+    const addMelodyNotes = (arr, isVocal) => {
+      if (!Array.isArray(arr)) return;
+      for (const n of arr) {
+        if (n == null || typeof n.midi !== 'number') continue;
+        const midi = Math.round(n.midi) + melodyShift;
+        const { b0, dur } = _noteBeatAndDur(n, bpm, step);
+        const cell = ensure(b0);
+        // Voice priority: never let a stray synth/lead note hijack an active vocal melody slot!
+        if (!isVocal && useVocal && cell.hasVocal) continue;
+        if (cell.midis.size > 0) {
+          const top = Math.max(...cell.midis);
+          if (midi > top) {
+            cell.midis.clear();
+            cell.midis.add(midi);
+          }
+        } else {
+          cell.midis.add(midi);
+        }
+        if (isVocal) cell.hasVocal = true;
+        if (dur > cell.dur) cell.dur = dur;
+      }
+    };
+
+    if (useVocal) addMelodyNotes(tracks.vocal, true);
+    if (useLead) addMelodyNotes(tracks.lead, false);
+
+    // Add bassline strictly BELOW the melody and capped to 3 total komuz strings
+    if (useBass && Array.isArray(tracks.bass)) {
+      const hasMelody = useVocal || useLead;
+      for (const n of tracks.bass) {
+        if (n == null || typeof n.midi !== 'number') continue;
+        let midi = Math.round(n.midi);
+        const { b0, dur } = _noteBeatAndDur(n, bpm, step);
+        const cell = ensure(b0);
+        if (hasMelody && cell.midis.size > 0) {
+          const top = Math.max(...cell.midis);
+          while (midi >= top && midi - 12 >= 36) midi -= 12;
+          if (midi >= top) continue;
+          if (cell.midis.size >= 3) continue;
+          cell.midis.add(midi);
+        } else {
+          while (midi < 44) midi += 12;
+          while (midi > 64) midi -= 12;
+          if (cell.midis.size < 3) cell.midis.add(midi);
+        }
+        if (dur > cell.dur) cell.dur = dur;
+      }
+    }
+
+    if (useChords && Array.isArray(tracks.chords)) {
+      for (const c of tracks.chords) {
+        if (!c || !c.name) continue;
+        const { b0, dur: cDur } = _noteBeatAndDur(c, bpm, step);
+        const b1 = b0 + Math.max(step, cDur);
+        const cell = ensure(b0);
+        if (!cell.chord) cell.chord = String(c.name);
+        if (includeChordNotes && Array.isArray(c.notes) && c.notes.length) {
+          if (!useVocal && !useLead) {
+            // Chords-only mode: keep up to 3-string chord voicings
+            for (const m of c.notes.slice(0, 3)) cell.midis.add(Math.round(m));
+            if (cDur > cell.dur) cell.dur = cDur;
+          } else {
+            // Keep harmony tones strictly below the melody (<= 3 komuz strings)
+            const span = Math.max(1, b1 - b0);
+            const arpStep = span >= 2 ? 0.5 : step;
+            c.notes.forEach((m, idx) => {
+              const ab = b0 + idx * arpStep;
+              if (ab >= b1 - 1e-6) return;
+              const acell = ensure(ab);
+              const mm = Math.round(m);
+              if (acell.midis.size === 0) {
+                acell.midis.add(mm);
+              } else if (acell.midis.size < 3) {
+                const top = Math.max(...acell.midis);
+                if (mm < top) acell.midis.add(mm);
+              }
+              if (idx === 0 && !acell.chord) acell.chord = String(c.name);
+            });
+          }
+        }
+      }
+    }
+
+    // Sort buckets by beat and drop empty note buckets unless they carry a chord/lyric
+    const sorted = Array.from(bucket.values())
+      .filter((x) => x.midis.size > 0)
+      .sort((a, b) => a.beat - b.beat);
+
+    // Attach lyrics to the nearest note event at or near each word's beat
+    if (useLyrics && Array.isArray(bundle && bundle.lyrics) && sorted.length) {
+      for (const w of bundle.lyrics) {
+        const txt = w && typeof w.text === 'string' ? w.text.trim() : '';
+        if (!txt) continue;
+        const wb = (typeof w.beat === 'number' && Number.isFinite(w.beat))
+          ? w.beat
+          : ((Number(w.t0) || 0) * bpm / 60);
+        let best = null;
+        let bestDist = Infinity;
+        for (const ev of sorted) {
+          const d = Math.abs(ev.beat - wb);
+          if (d < bestDist) { bestDist = d; best = ev; }
+        }
+        if (best && bestDist <= 2.0) {
+          best.lyric = best.lyric ? best.lyric + ' ' + txt : txt;
+        }
+      }
+    }
+
+    // If chords are enabled and a chord fell on a beat without a note, attach its label to the nearest note
+    if (useChords && Array.isArray(tracks.chords) && sorted.length) {
+      for (const c of tracks.chords) {
+        if (!c || !c.name) continue;
+        const cb = (typeof c.beat === 'number' && Number.isFinite(c.beat))
+          ? Math.max(0, Math.round(c.beat / step) * step)
+          : quantizeBeat(Number(c.t0) || 0, bpm, step);
+        const exact = sorted.find((x) => x.beat === cb);
+        if (exact) {
+          if (!exact.chord) exact.chord = String(c.name);
+        } else {
+          let nearest = null;
+          let bestD = Infinity;
+          for (const ev of sorted) {
+            const d = Math.abs(ev.beat - cb);
+            if (d < bestD) { bestD = d; nearest = ev; }
+          }
+          if (nearest && bestD <= 1.0 && !nearest.chord) nearest.chord = String(c.name);
+        }
+      }
+    }
+
+    // Build contiguous mel events with explicit rests so notes stay at their real beats
+    const events = [];
+    const mel = [];
+    let cursorBeat = 0;
+    const pushRest = (gap) => {
+      let left = Math.round(gap / step) * step;
+      while (left >= step - 1e-6) {
+        const chunk = Math.min(4, left);
+        events.push({ ps: [], beats: chunk, rest: true, lyric: null, chord: null });
+        mel.push([[], chunk, null, false]);
+        left = Math.round((left - chunk) / step) * step;
+      }
+    };
+    for (let i = 0; i < sorted.length; i++) {
+      const cur = sorted[i];
+      if (cur.beat > cursorBeat + step * 0.5) {
+        pushRest(cur.beat - cursorBeat);
+        cursorBeat = cur.beat;
+      }
+      const next = sorted[i + 1];
+      let dur = cur.dur;
+      if (next) {
+        const gap = Math.max(step, Math.round((next.beat - cursorBeat) / step) * step);
+        dur = Math.min(dur, gap);
+      }
+      dur = clampBeats(dur, step);
+      const ps = Array.from(cur.midis).sort((a, b) => b - a).slice(0, 3);
+      events.push({ ps, beats: dur, lyric: cur.lyric, chord: cur.chord });
+      mel.push([ps, dur, null, false]);
+      cursorBeat = Math.round((cursorBeat + dur) / step) * step;
+    }
+
+    let score = null;
+    if (KScore && mel.length) {
+      score = KScore.fromMel(mel, { ts, tempo: bpm });
+      let evIdx = 0;
+      let skipTie = false;
+      for (const bar of score.bars) {
+        for (const ev of bar.ev) {
+          if (ev.rest) continue;
+          if (!skipTie && evIdx < events.length) {
+            const meta = events[evIdx];
+            if (meta.lyric) ev.lyric = meta.lyric;
+            if (meta.chord) ev.chord = meta.chord;
+            evIdx++;
+          }
+          skipTie = !!ev.tie;
+        }
+      }
+    }
+
+    return {
+      title: (bundle && bundle.title) || 'Transcribed song',
+      bpm,
+      key: (bundle && bundle.key) || '',
+      model: (bundle && bundle.model_codename) || (bundle && bundle.model) || '',
+      ts,
+      octaveShift: melodyShift / 12,
+      events,
+      mel,
+      score,
+    };
+  }
+
+  const api = { mixTracks, quantizeBeat, chooseOctaveShift };
+  if (typeof module !== 'undefined' && module.exports) module.exports = api;
+  else root.KTranscribe = api;
+})(typeof self !== 'undefined' ? self : globalThis);
 
 </script>
 <script id="klib">
@@ -8213,6 +8569,156 @@ $('anOpen').onclick=()=>{if(!an.notes||!an.notes.length)return;$('tempo').value=
   const b=$('anOpen');b.textContent='Fitting…';setTimeout(()=>{openLib({title:an.name||'My recording',n:an.notes.map(x=>[x[0],x[1]])});b.textContent='Open in Tabs'},20)};
 addEventListener('resize',()=>{drawWave();drawRoll()});
 
+/* ---------- Full song / link Mix & Match (HandSplit 6-Model Arena at 127.0.0.1:8765) ---------- */
+const ENGINE_URL='http://127.0.0.1:8765';
+const ai={bundle:null,mixed:null,file:null,bestRec:null};
+function aiOpts(){
+  return{
+    vocal:$('mxVocal').checked,
+    lead:$('mxLead').checked,
+    bass:$('mxBass')?$('mxBass').checked:false,
+    chords:$('mxChords').checked,
+    lyrics:$('mxLyrics').checked,
+    chordNotes:$('mxChordNotes').checked,
+  };
+}
+function aiRefreshMix(){
+  if(!ai.bundle||typeof KTranscribe==='undefined')return;
+  ai.mixed=KTranscribe.mixTracks(ai.bundle,aiOpts(),typeof KScore!=='undefined'?KScore:null);
+  const m=ai.mixed;
+  const lyrCount=m.events.filter(e=>e.lyric).length;
+  const chCount=m.events.filter(e=>e.chord).length;
+  const metaParts=[m.title||'Song'];
+  if(m.model)metaParts.push('['+m.model+']');
+  if(m.key)metaParts.push(m.key);
+  metaParts.push(m.bpm+' BPM',m.mel.length+' events',chCount+' chords',lyrCount+' lyric cues');
+  $('mxSummary').textContent=metaParts.join(' · ');
+
+  // Recommend the best Komuz tuning via Toom so notes fit cleanly without jumps/misses
+  ai.bestRec=null;
+  const hint=$('mxTuningHint'),bestBtn=$('mxTabsBest');
+  const playable=m.mel.filter(x=>x[0]&&x[0].length>0);
+  if(typeof KCore!=='undefined'&&playable.length){
+    try{
+      const recs=KCore.recommendTunings(playable,{limit:3,closest:true,cur:tuning});
+      if(recs&&recs.length){
+        ai.bestRec=recs[0];
+        const missTxt=recs[0].misses?(recs[0].misses+' out of reach'):'0 missed notes';
+        const octTxt=recs[0].oct?(' · '+(recs[0].oct>0?'+':'')+recs[0].oct+' oct'):'';
+        if(hint)hint.textContent='Best komuz tuning: '+tuningName(recs[0].t)+' ('+missTxt+octTxt+')';
+        if(bestBtn){bestBtn.hidden=false;bestBtn.textContent='Open in '+tuningName(recs[0].t)}
+      }else{
+        if(hint)hint.textContent='';
+        if(bestBtn)bestBtn.hidden=true;
+      }
+    }catch(e){
+      if(hint)hint.textContent='';
+      if(bestBtn)bestBtn.hidden=true;
+    }
+  }else{
+    if(hint)hint.textContent='';
+    if(bestBtn)bestBtn.hidden=true;
+  }
+}
+['mxVocal','mxLead','mxBass','mxChords','mxLyrics','mxChordNotes'].forEach(id=>{
+  const el=$(id);if(el)el.addEventListener('change',aiRefreshMix);
+});
+$('audioFile').addEventListener('change',e=>{
+  const f=e.target.files&&e.target.files[0];
+  ai.file=f||null;
+  if($('aiRunFile'))$('aiRunFile').hidden=!ai.file;
+});
+async function aiLoadLibrary(){
+  const sel=$('aiLibSelect');
+  if(!sel)return;
+  try{
+    const res=await fetch(ENGINE_URL+'/library/handsplit');
+    if(!res.ok)return;
+    const items=await res.json();
+    if(!Array.isArray(items)||!items.length)return;
+    sel.innerHTML='<option value="">Import from HandSplit Studio ('+items.length+')…</option>'+
+      items.map(it=>'<option value="'+escH(it.job_id)+'">'+escH(it.title)+' · '+escH(it.key)+' · '+it.bpm+' BPM</option>').join('');
+    sel.hidden=false;
+  }catch(e){/* offline PWA mode — stay quiet */}
+}
+if($('aiLibSelect'))$('aiLibSelect').addEventListener('change',async e=>{
+  const jid=e.target.value;if(!jid)return;
+  const msg=$('aiMsg');
+  msg.className='msg';msg.textContent='Importing from HandSplit Studio…';
+  try{
+    const res=await fetch(ENGINE_URL+'/library/handsplit/'+encodeURIComponent(jid));
+    const data=await res.json();
+    if(!res.ok)throw new Error(data.detail||'Could not import song');
+    ai.bundle=data;
+    aiRefreshMix();
+    $('aiMixBox').hidden=false;
+    msg.textContent='Imported instantly! Toggle parts below or open in the best komuz tuning.';
+  }catch(err){
+    msg.className='msg err';msg.textContent=(err&&err.message)||'Import failed';
+  }
+});
+aiLoadLibrary();
+async function aiRunRequest(endpoint,fetchOpts){
+  const msg=$('aiMsg');
+  const model=$('aiModel')?$('aiModel').value:'nocturne';
+  msg.className='msg';msg.textContent='Running '+model.toUpperCase()+' engine (stems, chords, lyrics & consensus — 1–3 min on CPU)…';
+  $('aiMixBox').hidden=true;
+  $('aiRunUrl').disabled=true;if($('aiRunFile'))$('aiRunFile').disabled=true;
+  try{
+    const res=await fetch(ENGINE_URL+endpoint,fetchOpts);
+    const data=await res.json();
+    if(!res.ok)throw new Error(data.detail||'Engine error');
+    ai.bundle=data;
+    aiRefreshMix();
+    $('aiMixBox').hidden=false;
+    msg.textContent='Ready! Toggle parts below to mix & match.';
+  }catch(err){
+    msg.className='msg err';
+    msg.textContent=(err&&err.message&&err.message!=='Failed to fetch')?err.message:'Could not reach local engine at '+ENGINE_URL+'. Run engine/start-engine.bat first.';
+  }finally{
+    $('aiRunUrl').disabled=false;if($('aiRunFile'))$('aiRunFile').disabled=false;
+  }
+}
+if($('aiRunUrl'))$('aiRunUrl').onclick=()=>{
+  const url=($('aiUrl').value||'').trim();
+  if(!url){$('aiMsg').className='msg err';$('aiMsg').textContent='Paste a song link first.';return}
+  const model=$('aiModel')?$('aiModel').value:'nocturne';
+  const maxSec=$('aiMaxSec')?Number($('aiMaxSec').value):35;
+  aiRunRequest('/transcribe/url',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({url,model,max_sec:maxSec})});
+};
+if($('aiRunFile'))$('aiRunFile').onclick=()=>{
+  if(!ai.file)return;
+  const fd=new FormData();
+  fd.append('file',ai.file);
+  fd.append('model',$('aiModel')?$('aiModel').value:'nocturne');
+  fd.append('max_sec',$('aiMaxSec')?$('aiMaxSec').value:'35');
+  aiRunRequest('/transcribe/file',{method:'POST',body:fd});
+};
+if($('mxPlay'))$('mxPlay').onclick=()=>{
+  if(!ai.mixed||!ai.mixed.mel.length)return;
+  const spb=60/ai.mixed.bpm;let t=0.05;
+  ai.mixed.mel.slice(0,64).forEach(([ps,b])=>{ps.forEach(p=>pluck(p,t,'an'));t+=b*spb});
+};
+if($('mxTabsBest'))$('mxTabsBest').onclick=()=>{
+  if(!ai.mixed||!ai.mixed.mel.length||!ai.bestRec)return;
+  const playable=ai.mixed.mel.filter(x=>x[0]&&x[0].length>0);
+  if(!playable.length)return;
+  $('tempo').value=ai.mixed.bpm;$('tempoVal').textContent=ai.mixed.bpm;
+  openLib({title:ai.mixed.title,tempo:ai.mixed.bpm,ts:ai.mixed.ts,tuning:ai.bestRec.t,score:ai.mixed.score,n:playable.map(x=>[x[0],x[1]])});
+};
+if($('mxTabs'))$('mxTabs').onclick=()=>{
+  if(!ai.mixed||!ai.mixed.mel.length)return;
+  const playable=ai.mixed.mel.filter(x=>x[0]&&x[0].length>0);
+  if(!playable.length)return;
+  $('tempo').value=ai.mixed.bpm;$('tempoVal').textContent=ai.mixed.bpm;
+  openLib({title:ai.mixed.title,tempo:ai.mixed.bpm,ts:ai.mixed.ts,score:ai.mixed.score,n:playable.map(x=>[x[0],x[1]])});
+};
+if($('mxWrite'))$('mxWrite').onclick=()=>{
+  if(!ai.mixed||!ai.mixed.score)return;
+  setView('write');
+  wrLoad(ai.mixed.score,{title:ai.mixed.title,dirty:true});
+};
+
 /* ---------- computer keyboard: rows = strings, columns = half steps ---------- */
 const KROWS={1:['KeyQ','KeyW','KeyE','KeyR','KeyT','KeyY','KeyU','KeyI','KeyO','KeyP','BracketLeft','BracketRight'],
  2:['KeyA','KeyS','KeyD','KeyF','KeyG','KeyH','KeyJ','KeyK','KeyL','Semicolon','Quote'],
@@ -10420,7 +10926,11 @@ function wrDraw(){
       if(i===o.from)text(String(i+1),x+1,o.top-Math.min(o.e.nu,16)+2,9,'normal',col.muted);
       if(bar.sec){text(bar.sec,tx,ty,11,'bold',col.blue);tx+=bar.sec.length*7+10}
       if(bar.tempo&&i>0)text('♩ = '+bar.tempo,tx,ty,11,'normal',col.ink);
-      bar.ev.forEach((ev,k)=>{if(ev.sec)text(ev.sec,evX[k]/z-2,ty,11,'bold',col.blue)});
+      bar.ev.forEach((ev,k)=>{
+        if(ev.sec)text(ev.sec,evX[k]/z-2,ty,11,'bold',col.blue);
+        if(ev.chord)text(ev.chord,evX[k]/z-2,o.top-6,11,'bold',col.blue);
+        if(ev.lyric)text(ev.lyric,evX[k]/z-2,o.top+4*SP+20,10,'normal',col.ink);
+      });
       x+=w;
     }
     lay.lines.push(ll);
@@ -11353,6 +11863,7 @@ document.querySelectorAll('.tune-seg [data-go]').forEach(b=>b.onclick=()=>{locat
 $('wrImport').onclick=()=>$('wrImportFile').click();
 $('crImport').onclick=()=>$('wrImportFile').click();
 $('crHum').onclick=()=>{if(typeof humOpen==='function')humOpen({})};
+if($('crSong'))$('crSong').onclick=()=>{if(typeof imTab==='function')imTab('audio');location.hash='#/import'};
 /* Create: your songs (the ones with a sheet) as books; a song or New song opens the sheet in its own full-screen window */
 function wrFull(on){const sc=document.querySelector('[data-screen="write"]');if(!sc||sc.classList.contains('wr-on')===on)return;
   sc.classList.toggle('wr-on',on);document.body.classList.toggle('wr-full',on);

@@ -1,0 +1,14 @@
+fastapi>=0.115.0
+uvicorn>=0.32.0
+python-multipart>=0.0.12
+demucs>=4.0.1
+faster-whisper>=1.1.0
+librosa>=0.10.2
+scipy>=1.13.0
+numpy>=1.26.0
+onnxruntime>=1.17.0
+mir-eval>=0.6
+pretty-midi>=0.2.9
+resampy>=0.2.2
+scikit-learn>=1.4.0
+setuptools>=69.0.0

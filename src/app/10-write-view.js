@@ -655,7 +655,11 @@ function wrDraw(){
       if(i===o.from)text(String(i+1),x+1,o.top-Math.min(o.e.nu,16)+2,9,'normal',col.muted);
       if(bar.sec){text(bar.sec,tx,ty,11,'bold',col.blue);tx+=bar.sec.length*7+10}
       if(bar.tempo&&i>0)text('♩ = '+bar.tempo,tx,ty,11,'normal',col.ink);
-      bar.ev.forEach((ev,k)=>{if(ev.sec)text(ev.sec,evX[k]/z-2,ty,11,'bold',col.blue)});
+      bar.ev.forEach((ev,k)=>{
+        if(ev.sec)text(ev.sec,evX[k]/z-2,ty,11,'bold',col.blue);
+        if(ev.chord)text(ev.chord,evX[k]/z-2,o.top-6,11,'bold',col.blue);
+        if(ev.lyric)text(ev.lyric,evX[k]/z-2,o.top+4*SP+20,10,'normal',col.ink);
+      });
       x+=w;
     }
     lay.lines.push(ll);

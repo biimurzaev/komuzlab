@@ -103,6 +103,7 @@ document.querySelectorAll('.tune-seg [data-go]').forEach(b=>b.onclick=()=>{locat
 $('wrImport').onclick=()=>$('wrImportFile').click();
 $('crImport').onclick=()=>$('wrImportFile').click();
 $('crHum').onclick=()=>{if(typeof humOpen==='function')humOpen({})};
+if($('crSong'))$('crSong').onclick=()=>{if(typeof imTab==='function')imTab('audio');location.hash='#/import'};
 /* Create: your songs (the ones with a sheet) as books; a song or New song opens the sheet in its own full-screen window */
 function wrFull(on){const sc=document.querySelector('[data-screen="write"]');if(!sc||sc.classList.contains('wr-on')===on)return;
   sc.classList.toggle('wr-on',on);document.body.classList.toggle('wr-full',on);
