@@ -33,8 +33,10 @@ app.add_middleware(
         "http://localhost:5173",
         "https://biimurzaev.github.io",
     ],
-    allow_methods=["GET", "POST"],
+    allow_origin_regex=r"^http://(localhost|127\.0\.0\.1)(:\d+)?$",
+    allow_methods=["GET", "POST", "OPTIONS"],
     allow_headers=["*"],
+    allow_private_network=True,
 )
 
 
