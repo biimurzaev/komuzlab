@@ -46,6 +46,11 @@ class UrlRequest(BaseModel):
     max_sec: int | None = 35
 
 
+@app.get("/")
+def root() -> dict:
+    return {"ok": True, "service": "KomuzLab Transcription Engine", "version": "2.0.0"}
+
+
 @app.get("/health")
 def health() -> dict:
     return {"ok": True, "version": "2.0.0", "models": list(ARENA_MODELS)}
