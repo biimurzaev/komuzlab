@@ -33,8 +33,10 @@ app.add_middleware(
         "http://localhost:5173",
         "https://biimurzaev.github.io",
     ],
-    allow_methods=["GET", "POST"],
+    allow_origin_regex=r"^http://(localhost|127\.0\.0\.1)(:\d+)?$",
+    allow_methods=["GET", "POST", "OPTIONS"],
     allow_headers=["*"],
+    allow_private_network=True,
 )
 
 
@@ -42,6 +44,11 @@ class UrlRequest(BaseModel):
     url: str
     model: str = "nocturne"
     max_sec: int | None = 35
+
+
+@app.get("/")
+def root() -> dict:
+    return {"ok": True, "service": "KomuzLab Transcription Engine", "version": "2.0.0"}
 
 
 @app.get("/health")

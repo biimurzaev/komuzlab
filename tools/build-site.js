@@ -33,5 +33,7 @@ if (!/const VERSION = 'dev';/.test(sw)) throw new Error('sw.js: VERSION line not
 sw = sw.replace(/const VERSION = 'dev';/, `const VERSION = '${version}';`);
 fs.writeFileSync(path.join(out, 'sw.js'), sw);
 if (!hasConfig) fs.writeFileSync(path.join(out, 'site-config.json'), '{}\n');
+const hasEngine = fs.existsSync(path.join(root, 'engine-url.json'));
+fs.writeFileSync(path.join(out, 'engine-url.json'), hasEngine ? fs.readFileSync(path.join(root, 'engine-url.json')) : '{}\n');
 fs.writeFileSync(path.join(out, '.nojekyll'), ''); // serve files as they are
 console.log(`site/ built (${Object.keys(files).length + 1} files, version ${version}; ${hasConfig ? 'site-config.json copied: sign-in on' : 'no site-config.json: an empty one written, sign-in off'})`);
