@@ -171,7 +171,7 @@ async function wrSaveNow(s,mel,ex,oldMel,title,partialWarn){
     const key=await saveSongData(data,ex);
     const id=store?String(key).slice(2):(ex&&ex.id)||data.id,saved=id?{...data,id}:{...data};
     wr.songId=wrDocKey(saved);if(wr.score===s)wr.dirty=false;wrSaveDraft();
-    if(partialWarn)wrSay(`Saved “${title}” — warning: some notes are out of reach on the komuz (even an octave lower), so you won't be able to play the whole song.`,true);
+    if(partialWarn)wrSay(partialSaveWarning(title,0),true);
     else wrSay((ex?'Updated “':'Saved “')+title+'”'+(store||acct?'.':' in this browser.'));
     const open=$('songTitle').value.trim().toLowerCase();
     if(open&&(open===was.toLowerCase()||open===title.toLowerCase()))openSaved(saved,{stay:true});
