@@ -598,7 +598,7 @@
         <p class="sub">Pick a neural model, paste a YouTube/audio link, or import any finished HandSplit Studio score</p>
       </div>
       <div class="row" style="gap:8px;flex-wrap:wrap">
-        <select id="aiModel" style="padding:7px 10px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink)" aria-label="Transcription model">
+        <select id="aiModel" style="max-width:100%;padding:7px 10px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink)" aria-label="Transcription model">
           <option value="nocturne">NOCTURNE — Robin Dual-Detector</option>
           <option value="atlas">ATLAS — Balanced Hybrid</option>
           <option value="metronome">METRONOME — Cleanest Timing</option>
@@ -607,21 +607,21 @@
           <option value="virtuoso">VIRTUOSO — Grand Harmony</option>
           <option value="solo_piano">Solo Piano</option>
         </select>
-        <select id="aiMaxSec" style="padding:7px 10px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink)" aria-label="Song length">
+        <select id="aiMaxSec" style="max-width:100%;padding:7px 10px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink)" aria-label="Song length">
           <option value="35">35s preview</option>
           <option value="60">60s clip</option>
           <option value="0">Full song</option>
         </select>
-        <select id="aiLibSelect" hidden style="flex:1;min-width:190px;padding:7px 10px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink)" aria-label="Import from HandSplit Studio">
+        <select id="aiLibSelect" hidden style="flex:1;min-width:190px;max-width:100%;padding:7px 10px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink)" aria-label="Import from HandSplit Studio">
           <option value="">Import from HandSplit Studio…</option>
         </select>
       </div>
       <div class="row" style="gap:8px;flex-wrap:wrap">
-        <input type="url" id="aiUrl" placeholder="https://www.youtube.com/watch?v=..." style="flex:1;min-width:200px;padding:8px 10px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink)">
+        <input type="url" id="aiUrl" placeholder="https://www.youtube.com/watch?v=..." style="flex:1;min-width:180px;max-width:100%;padding:8px 10px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink)">
         <button class="btn small" id="aiRunUrl">Transcribe link</button>
         <button class="btn ghost small" id="aiRunFile" hidden>Transcribe uploaded file</button>
       </div>
-      <p class="msg" id="aiMsg">Requires local engine (run engine/start-engine.bat)</p>
+      <p class="msg" id="aiMsg">Powered by KomuzLab Cloud Engine (HandSplit 6-Model Arena)</p>
       <div id="aiMixBox" hidden style="display:flex;flex-direction:column;gap:10px">
         <div class="row" style="gap:12px;flex-wrap:wrap">
           <label><input type="checkbox" id="mxVocal" checked> Vocal</label>
