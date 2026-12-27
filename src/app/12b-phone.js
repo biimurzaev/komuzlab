@@ -61,7 +61,7 @@ function bkRender(){
     easy.slice(last?0:1).slice(0,4).forEach(x=>{const b=document.createElement('button');b.type='button';b.innerHTML='<span class="bk-cov">'+bkCover(libItem(x))+'</span><b></b>';b.lastChild.textContent=x.src.title;b.onclick=()=>openBuiltin(x);g.appendChild(b)});
     s.appendChild(g);el.appendChild(s)}
   const list=shelfList(),byId=new Map(mine.map(s=>[s.id,s])),on=new Set();
-  list.forEach((sh,i)=>{const ss=sh.songIds.map(id=>byId.get(id)).filter(Boolean).reverse();ss.forEach(x=>on.add(x));
+  list.forEach((sh,i)=>{const ss=shelfSongs(sh,byId);ss.forEach(x=>on.add(x));
     if(!ss.length&&!mine.length&&list.length===1){const p=document.createElement('p');p.className='bk-saved-hint';p.textContent='Tap the heart on any song to save it to My songs.';el.appendChild(p);return}
     const s=bkSection('',sh.name),h=bkHead(sh.name,ss.length+' saved');s.appendChild(h);
     if(mine.length||list.length>1){const m=document.createElement('button');m.type='button';m.className='lr-m';m.innerHTML=DOTS;m.setAttribute('aria-label','Shelf options: '+sh.name);m.setAttribute('aria-haspopup','menu');m.setAttribute('aria-expanded','false');

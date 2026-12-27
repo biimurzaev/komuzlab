@@ -39,6 +39,11 @@ async function saveSongData(data,exIn){
 }
 $('ctxSaveTog').onclick=()=>{const p=$('ctxSave'),open=p.hidden;p.hidden=!open;$('ctxSaveTog').setAttribute('aria-expanded',open);if(open){$('songMsg').textContent='';$('songTitle').focus()}};
 $('songTitle').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();$('saveSong').click()}});
+function partialSaveWarning(title,missing,t){
+  const who=missing?plural(missing,'note')+' are':'some notes are';
+  const inT=t?' in '+tuningName(t):' on the komuz';
+  return `Saved “${title}” — warning: ${who} out of reach${inT} (even an octave lower), so you won't be able to play the whole song.`;
+}
 $('saveSong').onclick=async()=>{
   const title=$('songTitle').value.trim();const m=$('songMsg');
   if(!title){m.className='msg err';m.textContent='Give the song a name first.';return}
@@ -62,7 +67,7 @@ $('saveSong').onclick=async()=>{
     if(partialWarn){
       $('ctxSave').hidden=false;$('ctxSaveTog').setAttribute('aria-expanded','true');
       m.className='msg err';
-      m.textContent=`Saved "${title}" — warning: some notes are out of reach in ${tuningName(tuning)} (even an octave lower), so you won't be able to play the whole song.`;
+      m.textContent=partialSaveWarning(title,0,tuning);
     }else{
       m.className='msg';
       m.textContent=store||acct?(ex?'Updated "'+title+'".':'Saved "'+title+'".'):(ex?'Updated':'Saved')+' "'+title+'" in this browser.';

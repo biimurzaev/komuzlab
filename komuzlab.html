@@ -8208,6 +8208,11 @@ async function saveSongData(data,exIn){
 }
 $('ctxSaveTog').onclick=()=>{const p=$('ctxSave'),open=p.hidden;p.hidden=!open;$('ctxSaveTog').setAttribute('aria-expanded',open);if(open){$('songMsg').textContent='';$('songTitle').focus()}};
 $('songTitle').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();$('saveSong').click()}});
+function partialSaveWarning(title,missing,t){
+  const who=missing?plural(missing,'note')+' are':'some notes are';
+  const inT=t?' in '+tuningName(t):' on the komuz';
+  return `Saved “${title}” — warning: ${who} out of reach${inT} (even an octave lower), so you won't be able to play the whole song.`;
+}
 $('saveSong').onclick=async()=>{
   const title=$('songTitle').value.trim();const m=$('songMsg');
   if(!title){m.className='msg err';m.textContent='Give the song a name first.';return}
@@ -8231,7 +8236,7 @@ $('saveSong').onclick=async()=>{
     if(partialWarn){
       $('ctxSave').hidden=false;$('ctxSaveTog').setAttribute('aria-expanded','true');
       m.className='msg err';
-      m.textContent=`Saved "${title}" — warning: some notes are out of reach in ${tuningName(tuning)} (even an octave lower), so you won't be able to play the whole song.`;
+      m.textContent=partialSaveWarning(title,0,tuning);
     }else{
       m.className='msg';
       m.textContent=store||acct?(ex?'Updated "'+title+'".':'Saved "'+title+'".'):(ex?'Updated':'Saved')+' "'+title+'" in this browser.';
@@ -9113,7 +9118,7 @@ $('shSave').onclick=async()=>{if(!sheet)return;const b=$('shSave'),m=$('shSaveMs
   try{const o={};const r=await addSheetAsSong({...sheet,title:$('shTitle').value||sheet.title},o);
     if(r.missing){
       m.className='msg err';
-      m.textContent=`Saved “${r.title}” — warning: ${plural(r.missing,'note')} are out of reach on the komuz (even an octave lower), so you won't be able to play the whole song.`;
+      m.textContent=partialSaveWarning(r.title,r.missing);
     }else{
       const note=r.oct?` Moved ${octWords(r.oct)} to fit ${tuningName(r.tuning)}.`:'';
       m.textContent=`Added “${r.title}” to your songs.${note} It's on the shelf now.`;
@@ -9130,14 +9135,13 @@ $('shelfFile').addEventListener('change',async e=>{
     const sh=await readSheetFiles(files,{say:t=>{$('shAddBusyText').textContent=t},busy:t=>{if(t!=null)$('shAddBusyText').textContent=t},busyId:'shAddBusyText'});
     $('shAddBusyText').textContent='Writing it as a komuz tab…';
     const r=await addSheetAsSong(sh,{});
-    if(r.missing){m.className='msg err';m.textContent=`Saved “${r.title}” — warning: ${plural(r.missing,'note')} are out of reach on the komuz (even an octave lower), so you won't be able to play the whole song.`}
+    if(r.missing){m.className='msg err';m.textContent=partialSaveWarning(r.title,r.missing)}
     else m.textContent=`Added “${r.title}” · ${plural(sh.notes.length,'note')}${r.oct?' · moved '+octWords(r.oct):''}${sh.readBy?' · read from a photo, check it by ear':''}. It's on your first shelf.`;
   }catch(err){m.className='msg err';m.textContent=err.message||'Could not read this file.'}
   $('shAddBusy').hidden=true;btn.hidden=true;m.hidden=!m.textContent;
 });
 $('shAddStop').onclick=()=>{if(shAbort)shAbort.abort()};
 
-let shOpt='fold';
 function showSheet(){
   if(!sheet)return;$('shResult').hidden=false;$('shTitle').value=sheet.title;
   const ms=sheet.notes.map(x=>x[0]),lo=Math.min(...ms),hi=Math.max(...ms),span=hi-lo,beats=sheet.notes.reduce((a,x)=>a+x[1],0);
@@ -9159,7 +9163,6 @@ function showSheet(){
     box.innerHTML=`<div><b>Doesn't fully fit on the komuz</b><div class="meta">This melody spans ${plural(span,'half step')}, which is wider than the komuz can play even an octave lower. You can still save it, but you won't be able to play the whole song.</div></div>`;
   }
   if(chordN)box.innerHTML+=`<div class="meta">${plural(chordN,'chord')} kept. In Tabs choose Melody only or Play together.</div>`;
-  {  }
 }
 $('shTitle').addEventListener('input',()=>{if(sheet)sheet.title=$('shTitle').value});
 $('shHear').onclick=()=>{if(!sheet)return;const spb=60/(sheet.tempo||90);let t=0.05;sheet.notes.slice(0,64).forEach(([p,b])=>{pluck(p,t,'sh');t+=b*spb})};
@@ -9738,6 +9741,7 @@ const isFav=sg=>acctFavs.includes(sg);
 const favOf=id=>acctFavs.find(x=>x.fromId===id);
 let shelves=null;
 const shelfList=()=>(shelves||[]).slice().sort((a,b)=>(a.order||0)-(b.order||0));
+const shelfSongs=(s,byId)=>s.songIds.map(id=>byId.get(id)).filter(Boolean).reverse();
 /* local songs get an id once, so shelves can point at them */
 function ensureIds(list){let ch=false;list.forEach((s,i)=>{if(s&&!s.id){s.id='s'+Date.now().toString(36)+i.toString(36);ch=true}});return ch}
 /* stored: the shelves found in storage (null: none yet). True when new shelves were made (the caller saves them):
@@ -9965,7 +9969,7 @@ function renderShelves(){
   if(PHONE.matches){bkRender();return}
   const mine=myAll(),sig=JSON.stringify([shelves,mine.map(x=>[x.id,x.title,x.artist,x.by])]);if(sig===shelfSig&&!LB.ren&&el.children.length)return;shelfSig=sig;
   el.innerHTML='';const list=shelfList(),byId=new Map(mine.map(s=>[s.id,s]));
-  list.forEach((s,si)=>{const ss=s.songIds.map(id=>byId.get(id)).filter(Boolean).reverse();
+  list.forEach((s,si)=>{const ss=shelfSongs(s,byId);
     const sec=document.createElement('section');sec.className='shelf';sec.dataset.id=s.id;sec.setAttribute('aria-label',s.name);
     sec.innerHTML=`<div class="shelf-hd"><h2></h2><span class="lbl">${plural(ss.length,'song')}</span><button type="button" class="lr-m" aria-haspopup="menu" aria-expanded="false">${DOTS}</button></div>`;
     sec.querySelector('h2').textContent=s.name;const mb=sec.querySelector('.lr-m');mb.setAttribute('aria-label','Shelf options: '+s.name);
@@ -11931,7 +11935,7 @@ async function wrSaveNow(s,mel,ex,oldMel,title,partialWarn){
     const key=await saveSongData(data,ex);
     const id=store?String(key).slice(2):(ex&&ex.id)||data.id,saved=id?{...data,id}:{...data};
     wr.songId=wrDocKey(saved);if(wr.score===s)wr.dirty=false;wrSaveDraft();
-    if(partialWarn)wrSay(`Saved “${title}” — warning: some notes are out of reach on the komuz (even an octave lower), so you won't be able to play the whole song.`,true);
+    if(partialWarn)wrSay(partialSaveWarning(title,0),true);
     else wrSay((ex?'Updated “':'Saved “')+title+'”'+(store||acct?'.':' in this browser.'));
     const open=$('songTitle').value.trim().toLowerCase();
     if(open&&(open===was.toLowerCase()||open===title.toLowerCase()))openSaved(saved,{stay:true});
@@ -12120,7 +12124,7 @@ function bkRender(){
     easy.slice(last?0:1).slice(0,4).forEach(x=>{const b=document.createElement('button');b.type='button';b.innerHTML='<span class="bk-cov">'+bkCover(libItem(x))+'</span><b></b>';b.lastChild.textContent=x.src.title;b.onclick=()=>openBuiltin(x);g.appendChild(b)});
     s.appendChild(g);el.appendChild(s)}
   const list=shelfList(),byId=new Map(mine.map(s=>[s.id,s])),on=new Set();
-  list.forEach((sh,i)=>{const ss=sh.songIds.map(id=>byId.get(id)).filter(Boolean).reverse();ss.forEach(x=>on.add(x));
+  list.forEach((sh,i)=>{const ss=shelfSongs(sh,byId);ss.forEach(x=>on.add(x));
     if(!ss.length&&!mine.length&&list.length===1){const p=document.createElement('p');p.className='bk-saved-hint';p.textContent='Tap the heart on any song to save it to My songs.';el.appendChild(p);return}
     const s=bkSection('',sh.name),h=bkHead(sh.name,ss.length+' saved');s.appendChild(h);
     if(mine.length||list.length>1){const m=document.createElement('button');m.type='button';m.className='lr-m';m.innerHTML=DOTS;m.setAttribute('aria-label','Shelf options: '+sh.name);m.setAttribute('aria-haspopup','menu');m.setAttribute('aria-expanded','false');

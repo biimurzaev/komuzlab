@@ -13,3 +13,4 @@ site/
 
 # your Supabase URL and anon key (copy site-config.example.json): kept out of git, copied into site/ by the build
 site-config.json
+graphify-out/
