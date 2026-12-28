@@ -1,0 +1,19 @@
+services:
+  komuzlab-engine:
+    build:
+      context: .
+      dockerfile: engine/Dockerfile
+    container_name: komuzlab-engine
+    ports:
+      - "127.0.0.1:8765:8765"
+    environment:
+      - HANDSPLIT_SRC=/app/handsplit_src
+    volumes:
+      - ./engine:/app/engine:ro
+      - ${USERPROFILE}/.gemini/antigravity/scratch/piano-transcriber/src:/app/handsplit_src:ro
+      - ${USERPROFILE}/.gemini/antigravity/scratch/piano-transcriber/jobs:/app/jobs:ro
+      - komuzlab-model-cache:/cache
+    restart: unless-stopped
+
+volumes:
+  komuzlab-model-cache:
