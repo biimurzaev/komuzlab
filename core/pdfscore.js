@@ -92,14 +92,16 @@ function digitOf(ch) {
 
 function readVectorPages(pages, opts) {
   opts = opts || {};
-  const wantPart = opts.part === 'lower' ? 'lower' : 'upper';
+  const wantPart = opts.part === 'lower' ? 'lower' : opts.part === 'all' ? 'all' : 'upper';
+  const staffPick = Array.isArray(opts.staffPick) ? opts.staffPick : null;
   const notes = [];
+  const layout = [];
   let firstTs = null;
   let pagesWithMusic = 0;
   let meas = 1;
   let carryKey = [0, 0, 0, 0, 0, 0, 0];
 
-  for (const pg of pages || []) {
+  (pages || []).forEach((pg, pi) => {
     const glyphs = expandGlyphs(pg.items);
     const barlines = pg.barlines || [];
     const beams = pg.beams || [];
@@ -115,7 +117,7 @@ function readVectorPages(pages, opts) {
         fs: g.fs, sp,
       });
     }
-    if (!rawStaves.length) continue;
+    if (!rawStaves.length) { layout.push([]); return; }
 
     // Keep leftmost clef per horizontal band (ignore mid-staff clef reminders for staff creation)
     rawStaves.sort((a, b) => b.yMid - a.yMid);
@@ -134,20 +136,61 @@ function readVectorPages(pages, opts) {
       s.yBot = i === staves.length - 1 ? s.yMid - s.sp * 8 : (s.yMid + staves[i + 1].yMid) / 2;
     }
 
-    // 2. Pair grand staves (piano) and pick upper or lower
+    // 2. Pair grand staves (piano) using brace glyphs, clef pairing (treble+bass), spanning system barlines, and gap clustering
     const braces = glyphs.filter(g => g.ch === BRACE);
-    const chosen = [];
+    const gaps = [];
+    for (let i = 0; i + 1 < staves.length; i++) gaps.push(staves[i].yMid - staves[i + 1].yMid);
+    const minGap = gaps.length ? Math.min(...gaps) : 0;
+    const maxGap = gaps.length ? Math.max(...gaps) : 0;
+    const bimodalGap = gaps.length >= 3 && minGap < maxGap * 0.72;
+    const gapCut = (minGap + maxGap) / 2;
+
+    const roles = new Array(staves.length).fill('solo');
     for (let i = 0; i < staves.length; i++) {
       const a = staves[i], b = staves[i + 1];
-      const paired = b && Math.abs(a.x - b.x) < a.sp * 3 && (a.yMid - b.yMid) < a.sp * 16 &&
-        (braces.some(br => br.y <= a.yTop && br.y >= b.yBot) || staves.length % 2 === 0 && (a.yMid - b.yMid) < a.sp * 14);
+      if (!b) break;
+      const gap = a.yMid - b.yMid;
+      const aligned = Math.abs(a.x - b.x) < a.sp * 4;
+      const hasBrace = braces.some(br => br.y <= a.yTop && br.y >= b.yBot);
+      const clefPair = (a.clef.name === 'treble' || a.clef.name === 'treble8vb') && b.clef.name === 'bass';
+      const hasSysBar = barlines.some(bl => Math.abs(bl.x - a.x) < a.sp * 3.5 && bl.y1 >= a.yMid - a.sp && bl.y0 <= b.yMid + a.sp);
+      const gapPair = bimodalGap && gap <= gapCut && gap < a.sp * 22;
+      const evenClose = staves.length % 2 === 0 && gap < a.sp * 15;
+      const paired = aligned && gap < a.sp * 24 && (hasBrace || clefPair || hasSysBar || gapPair || evenClose);
       if (paired) {
-        chosen.push(wantPart === 'lower' ? b : a);
+        roles[i] = 'upper';
+        roles[i + 1] = 'lower';
         i++;
-      } else {
-        chosen.push(a);
       }
     }
+
+    const hasLower = roles.includes('lower');
+    const explicit = staffPick && Array.isArray(staffPick[pi]) ? new Set(staffPick[pi]) : null;
+    const selectedSet = new Set();
+    staves.forEach((st, idx) => {
+      let sel = false;
+      if (explicit) sel = explicit.has(idx);
+      else if (wantPart === 'all') sel = true;
+      else if (wantPart === 'lower') sel = hasLower ? roles[idx] === 'lower' : true;
+      else sel = roles[idx] !== 'lower';
+      if (sel) selectedSet.add(idx);
+    });
+
+    layout.push(staves.map((st, idx) => ({
+      idx,
+      clef: st.clef.name,
+      role: roles[idx],
+      yMid: st.yMid,
+      yTop: st.yMid + st.sp * 2.5,
+      yBot: st.yMid - st.sp * 2.5,
+      sp: st.sp,
+      x: st.x,
+      pageW: pg.w || 612,
+      pageH: pg.h || 792,
+      selected: selectedSet.has(idx),
+    })));
+
+    const chosen = staves.filter((_, idx) => selectedSet.has(idx));
 
     let pageFound = false;
     for (const st of chosen) {
@@ -270,7 +313,7 @@ function readVectorPages(pages, opts) {
       meas++;
     }
     if (pageFound) pagesWithMusic++;
-  }
+  });
 
   return {
     notes,
@@ -279,11 +322,13 @@ function readVectorPages(pages, opts) {
     pagesWithMusic,
     badBars: 0,
     sectionBars: [],
+    layout,
   };
 }
 
-// Extract { items, barlines, beams } from a pdf.js page object
+// Extract { items, barlines, beams, w, h } from a pdf.js page object
 async function extractPdfPage(page, pdfjsLib) {
+  const vp = page.getViewport ? page.getViewport({ scale: 1 }) : { width: 612, height: 792 };
   const tc = await page.getTextContent();
   const items = [];
   for (const it of tc.items || []) {
@@ -358,7 +403,7 @@ async function extractPdfPage(page, pdfjsLib) {
       }
     }
   } catch (e) {}
-  return { items, barlines, beams };
+  return { items, barlines, beams, w: vp.width, h: vp.height };
 }
 
 const KPdfScore = { hasMusicGlyphs, readVectorPages, extractPdfPage, diaToMidi };

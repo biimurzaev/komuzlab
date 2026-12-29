@@ -1,31 +1,31 @@
 /* ---------- Write view: Draw mode (freehand ink -> notation) ---------- */
 /* Uses core/ink.js (KInk) for DOM-free gesture recognition. When Draw mode is ON, #wrInkCanvas sits above the SVG
    inside #wrStaff so 1 finger draws ink and 2 fingers pinch-zoom/pan cleanly without fighting existing Write gestures. */
-let wrDraw={on:false,ptrs:new Map(),pts:[],pinch:null,fadeRaf:0,toastTimer:0,canvas:null,toast:null};
+let wrDrawSt={on:false,ptrs:new Map(),pts:[],pinch:null,fadeRaf:0,toastTimer:0,canvas:null,toast:null};
 
 function wrDrawEnsure(){
   const st=$('wrStaff');if(!st)return null;
-  if(!wrDraw.canvas||!wrDraw.canvas.parentElement){
+  if(!wrDrawSt.canvas||!wrDrawSt.canvas.parentElement){
     const c=document.createElement('canvas');
     c.id='wrInkCanvas';c.className='wr-ink';c.setAttribute('aria-hidden','true');
-    c.hidden=!wrDraw.on;
+    c.hidden=!wrDrawSt.on;
     st.appendChild(c);
-    wrDraw.canvas=c;
+    wrDrawSt.canvas=c;
     wrDrawBind(c);
   }
-  if(!wrDraw.toast){
+  if(!wrDrawSt.toast){
     const t=document.createElement('div');
     t.id='wrInkToast';t.className='wr-ink-toast';t.setAttribute('aria-live','polite');t.hidden=true;
     document.body.appendChild(t);
-    wrDraw.toast=t;
+    wrDrawSt.toast=t;
   }
-  return wrDraw.canvas;
+  return wrDrawSt.canvas;
 }
 
 function wrDrawSyncCanvas(){
   const st=$('wrStaff'),c=wrDrawEnsure();if(!st||!c)return;
-  c.hidden=!wrDraw.on;
-  if(!wrDraw.on)return;
+  c.hidden=!wrDrawSt.on;
+  if(!wrDrawSt.on)return;
   const svg=st.querySelector('svg');
   const w=Math.max(st.clientWidth||0,svg?Math.ceil(svg.getBoundingClientRect().width):0);
   const h=Math.max(st.clientHeight||104,svg?Math.ceil(svg.getBoundingClientRect().height):104);
@@ -40,36 +40,36 @@ function wrDrawSyncCanvas(){
 }
 
 function wrDrawToast(text,cx,cy){
-  wrDrawEnsure();const t=wrDraw.toast;if(!t)return;
-  clearTimeout(wrDraw.toastTimer);
+  wrDrawEnsure();const t=wrDrawSt.toast;if(!t)return;
+  clearTimeout(wrDrawSt.toastTimer);
   t.textContent=text;
   const W=document.documentElement.clientWidth||400;
   const x=cx==null?W/2:Math.max(72,Math.min(W-72,cx));
   const y=cy==null?120:Math.max(52,cy-42);
   t.style.left=x+'px';t.style.top=y+'px';
   t.hidden=false;t.classList.add('show');
-  wrDraw.toastTimer=setTimeout(()=>{t.classList.remove('show');setTimeout(()=>{if(!t.classList.contains('show'))t.hidden=true},180)},1400);
+  wrDrawSt.toastTimer=setTimeout(()=>{t.classList.remove('show');setTimeout(()=>{if(!t.classList.contains('show'))t.hidden=true},180)},1400);
 }
 
 function wrToggleDraw(on){
-  wrDraw.on=on==null?!wrDraw.on:!!on;
+  wrDrawSt.on=on==null?!wrDrawSt.on:!!on;
   const st=$('wrStaff'),btn=$('wrDrawBtn'),hint=$('wrDrawHint');
-  if(st)st.classList.toggle('wr-drawing',wrDraw.on);
-  if(btn)btn.setAttribute('aria-pressed',wrDraw.on?'true':'false');
-  if(hint)hint.hidden=!wrDraw.on;
-  wrDraw.ptrs.clear();wrDraw.pts=[];wrDraw.pinch=null;
+  if(st)st.classList.toggle('wr-drawing',wrDrawSt.on);
+  if(btn)btn.setAttribute('aria-pressed',wrDrawSt.on?'true':'false');
+  if(hint)hint.hidden=!wrDrawSt.on;
+  wrDrawSt.ptrs.clear();wrDrawSt.pts=[];wrDrawSt.pinch=null;
   wrDrawSyncCanvas();
-  if(wrDraw.on){wrDrawClear();wrHideHints();wrHoldClose();wrDrawMaybeGuide()}
+  if(wrDrawSt.on){wrDrawClear();wrHideHints();wrHoldClose();wrDrawMaybeGuide()}
 }
 
 function wrDrawClear(){
-  const c=wrDraw.canvas;if(!c)return;
-  cancelAnimationFrame(wrDraw.fadeRaf);
+  const c=wrDrawSt.canvas;if(!c)return;
+  cancelAnimationFrame(wrDrawSt.fadeRaf);
   const ctx=c.getContext('2d');if(ctx)ctx.clearRect(0,0,c.width,c.height);
 }
 
 function wrDrawStroke(pts,alpha){
-  const c=wrDraw.canvas;if(!c||!pts.length)return;
+  const c=wrDrawSt.canvas;if(!c||!pts.length)return;
   const ctx=c.getContext('2d');if(!ctx)return;
   const dpr=Number(c.dataset.dpr)||1;
   ctx.save();
@@ -96,15 +96,15 @@ function wrDrawStroke(pts,alpha){
 }
 
 function wrDrawFadeOut(pts){
-  cancelAnimationFrame(wrDraw.fadeRaf);
+  cancelAnimationFrame(wrDrawSt.fadeRaf);
   const snap=pts.slice(),t0=performance.now(),dur=260;
   const step=()=>{
     const k=1-(performance.now()-t0)/dur;
     if(k<=0){wrDrawClear();return}
     wrDrawStroke(snap,0.85*k);
-    wrDraw.fadeRaf=requestAnimationFrame(step);
+    wrDrawSt.fadeRaf=requestAnimationFrame(step);
   };
-  wrDraw.fadeRaf=requestAnimationFrame(step);
+  wrDrawSt.fadeRaf=requestAnimationFrame(step);
 }
 
 function wrInkCtx(){
@@ -133,7 +133,7 @@ function wrInkCtx(){
 }
 
 function wrInkToLocal(cx,cy){
-  const c=wrDraw.canvas;if(!c)return null;
+  const c=wrDrawSt.canvas;if(!c)return null;
   const r=c.getBoundingClientRect();
   return {x:cx-r.left,y:cy-r.top,r};
 }
@@ -225,23 +225,23 @@ function wrDuplicate(){
 }
 
 function wrDrawPinchStart(){
-  const [a,b]=[...wrDraw.ptrs.values()],svg=$('wrStaff').querySelector('svg');
+  const [a,b]=[...wrDrawSt.ptrs.values()],svg=$('wrStaff').querySelector('svg');
   const m={x:(a.x+b.x)/2,y:(a.y+b.y)/2};
-  wrDraw.pinch={d0:Math.hypot(a.x-b.x,a.y-b.y)||1,z0:wr.zoom||1,z:wr.zoom||1,last:m,svg};
-  wrDraw.pts=[];wrDrawClear();
+  wrDrawSt.pinch={d0:Math.hypot(a.x-b.x,a.y-b.y)||1,z0:wr.zoom||1,z:wr.zoom||1,last:m,svg};
+  wrDrawSt.pts=[];wrDrawClear();
   if(svg){const r=svg.getBoundingClientRect();svg.style.transformOrigin=(m.x-r.left)+'px '+(m.y-r.top)+'px'}
 }
 function wrDrawPinchMove(){
-  const p=wrDraw.pinch;if(!p||wrDraw.ptrs.size<2)return;
-  const [a,b]=[...wrDraw.ptrs.values()],m={x:(a.x+b.x)/2,y:(a.y+b.y)/2};
+  const p=wrDrawSt.pinch;if(!p||wrDrawSt.ptrs.size<2)return;
+  const [a,b]=[...wrDrawSt.ptrs.values()],m={x:(a.x+b.x)/2,y:(a.y+b.y)/2};
   p.z=wrClampZoom(p.z0*Math.hypot(a.x-b.x,a.y-b.y)/p.d0);
   $('wrStaff').scrollLeft-=m.x-p.last.x;window.scrollBy(0,-(m.y-p.last.y));
   p.last=m;
   if(p.svg)p.svg.style.transform='scale('+(p.z/p.z0)+')';
 }
 function wrDrawPinchEnd(){
-  const p=wrDraw.pinch;if(!p)return;
-  wrDraw.pinch=null;
+  const p=wrDrawSt.pinch;if(!p)return;
+  wrDrawSt.pinch=null;
   if(p.svg){p.svg.style.transform='';p.svg.style.transformOrigin=''}
   wrSetZoom(p.z,p.last.x,p.last.y);
   wrDrawSyncCanvas();
@@ -249,40 +249,40 @@ function wrDrawPinchEnd(){
 
 function wrDrawBind(c){
   c.addEventListener('pointerdown',e=>{
-    if(!wrDraw.on||!wr.score||!wr.lay||(e.pointerType==='mouse'&&e.button!==0))return;
+    if(!wrDrawSt.on||!wr.score||!wr.lay||(e.pointerType==='mouse'&&e.button!==0))return;
     e.preventDefault();e.stopPropagation();
     try{c.setPointerCapture(e.pointerId)}catch(_){}
     wrHoldClose();
-    wrDraw.ptrs.set(e.pointerId,{x:e.clientX,y:e.clientY});
-    if(wrDraw.ptrs.size===2){wrDrawPinchStart();return}
-    if(wrDraw.ptrs.size>2||wrDraw.pinch)return;
-    cancelAnimationFrame(wrDraw.fadeRaf);
+    wrDrawSt.ptrs.set(e.pointerId,{x:e.clientX,y:e.clientY});
+    if(wrDrawSt.ptrs.size===2){wrDrawPinchStart();return}
+    if(wrDrawSt.ptrs.size>2||wrDrawSt.pinch)return;
+    cancelAnimationFrame(wrDrawSt.fadeRaf);
     const p=wrInkToLocal(e.clientX,e.clientY);
-    wrDraw.pts=p?[{x:p.x,y:p.y}]:[];
-    wrDrawStroke(wrDraw.pts,0.92);
+    wrDrawSt.pts=p?[{x:p.x,y:p.y}]:[];
+    wrDrawStroke(wrDrawSt.pts,0.92);
   });
   c.addEventListener('pointermove',e=>{
-    if(!wrDraw.on||!wrDraw.ptrs.has(e.pointerId))return;
+    if(!wrDrawSt.on||!wrDrawSt.ptrs.has(e.pointerId))return;
     e.preventDefault();e.stopPropagation();
-    wrDraw.ptrs.set(e.pointerId,{x:e.clientX,y:e.clientY});
-    if(wrDraw.pinch){wrDrawPinchMove();return}
-    if(wrDraw.ptrs.size!==1||!wrDraw.pts.length)return;
+    wrDrawSt.ptrs.set(e.pointerId,{x:e.clientX,y:e.clientY});
+    if(wrDrawSt.pinch){wrDrawPinchMove();return}
+    if(wrDrawSt.ptrs.size!==1||!wrDrawSt.pts.length)return;
     const p=wrInkToLocal(e.clientX,e.clientY);if(!p)return;
-    const last=wrDraw.pts[wrDraw.pts.length-1];
+    const last=wrDrawSt.pts[wrDrawSt.pts.length-1];
     if(Math.hypot(p.x-last.x,p.y-last.y)>=1.5){
-      wrDraw.pts.push({x:p.x,y:p.y});
-      wrDrawStroke(wrDraw.pts,0.92);
+      wrDrawSt.pts.push({x:p.x,y:p.y});
+      wrDrawStroke(wrDrawSt.pts,0.92);
     }
   });
   const finish=(e,cancel)=>{
-    if(!wrDraw.ptrs.has(e.pointerId))return;
+    if(!wrDrawSt.ptrs.has(e.pointerId))return;
     e.stopPropagation();
-    wrDraw.ptrs.delete(e.pointerId);
-    if(wrDraw.pinch){
-      if(wrDraw.ptrs.size<2)wrDrawPinchEnd();
+    wrDrawSt.ptrs.delete(e.pointerId);
+    if(wrDrawSt.pinch){
+      if(wrDrawSt.ptrs.size<2)wrDrawPinchEnd();
       return;
     }
-    const pts=wrDraw.pts;wrDraw.pts=[];
+    const pts=wrDrawSt.pts;wrDrawSt.pts=[];
     if(cancel||!pts.length){wrDrawClear();return}
     wrDrawFadeOut(pts);
     const res=KInk.inkClassify(pts,wrInkCtx());
@@ -431,7 +431,7 @@ function wrDrawOpenGuide(start){
   const _origRender=renderWrite;
   renderWrite=function(){
     _origRender.apply(this,arguments);
-    if(wrDraw.on)wrDrawSyncCanvas();
+    if(wrDrawSt.on)wrDrawSyncCanvas();
   };
   const db=$('wrDrawBtn');
   if(db)db.onclick=()=>wrToggleDraw();

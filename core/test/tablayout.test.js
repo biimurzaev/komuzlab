@@ -203,3 +203,39 @@ test('sheetABC: tied notes crossing a barline map all parts back to the same not
   assert.match(r.abc, /"\^Part A"/);
   assert.match(r.abc, /"_1²"/);
 });
+
+test('toMusicXML: real time signature, pickup, chords, komuz fingering lyrics, and beat timeline', () => {
+  const notes = [
+    { m: 59, d: 1, f: 0, s: 2, sec: 'Intro' },
+    { m: 64, d: 2, f: 1, s: 1, ex: [{ m: 57, f: 0, s: 2 }] },
+    { m: 67, d: 2, f: 4, s: 1 }, // crosses bar 1 -> bar 2 in 3/4 (1 + 1)
+    { m: 66, d: 2, f: 3, s: 1 },
+  ];
+  const r = L.toMusicXML(notes, { title: 'Waltz', tempo: 120, ts: [3, 4], pickup: 1, fing: true });
+  assert.match(r.xml, /<beats>3<\/beats><beat-type>4<\/beat-type>/);
+  assert.match(r.xml, /<rehearsal>Intro<\/rehearsal>/);
+  assert.match(r.xml, /<chord\/>/);
+  assert.match(r.xml, /<lyric[^>]*><syllabic>single<\/syllabic><text>1¹<\/text><\/lyric>/);
+  assert.match(r.xml, /<tie type="start"\/>/);
+  assert.match(r.xml, /<tie type="stop"\/>/);
+  assert.deepEqual(r.noteBeats, [0, 1, 3, 5]);
+});
+
+test('toMusicXML: omits fingering lyrics when fing is false', () => {
+  const notes = [{ m: 60, d: 1, f: 1, s: 2 }, { m: 62, d: 1, f: 2, s: 2 }];
+  const r = L.toMusicXML(notes, { title: 'Plain', tempo: 100, ts: [4, 4], fing: false });
+  assert.doesNotMatch(r.xml, /<lyric/);
+  assert.deepEqual(r.noteBeats, [0, 1]);
+});
+
+test('toMusicXML: beams 8th notes in half-bar groups in 4/4 and 16th notes per beat', () => {
+  const eighths = Array.from({ length: 8 }, (_, i) => ({ m: 60 + (i % 4), d: 0.5, f: 1, s: 2 }));
+  const r8 = L.toMusicXML(eighths, { title: 'Eighths', tempo: 100, ts: [4, 4], fing: false });
+  const b1 = [...r8.xml.matchAll(/<beam number="1">([^<]+)<\/beam>/g)].map(m => m[1]);
+  assert.deepEqual(b1, ['begin', 'continue', 'continue', 'end', 'begin', 'continue', 'continue', 'end']);
+
+  const sixteenths = Array.from({ length: 4 }, (_, i) => ({ m: 60 + i, d: 0.25, f: 1, s: 2 }));
+  const r16 = L.toMusicXML(sixteenths, { title: 'Sixteenths', tempo: 100, ts: [4, 4], fing: false });
+  const b2 = [...r16.xml.matchAll(/<beam number="2">([^<]+)<\/beam>/g)].map(m => m[1]);
+  assert.deepEqual(b2, ['begin', 'continue', 'continue', 'end']);
+});

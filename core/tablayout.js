@@ -235,6 +235,185 @@ function sheetABC(notes, opts) {
   return { abc, partToNote, noteToParts };
 }
 
-const KTabLayout = { barsForSong, perLineFor, phonePer, barNotes, toLines, sheetABC };
+/* MusicXML 4.0 generator for OpenSheetMusicDisplay (OSMD) and export.
+   Supports real time signatures, pickup measures, chords (n.ex), ties across barlines,
+   section rehearsal marks, slides, and optional komuz fingering labels (<lyric>).
+   Returns { xml, noteBeats } where noteBeats[i] is the exact start beat of note i. */
+const XTYPE = { 1: ['16th', 0], 2: ['eighth', 0], 3: ['eighth', 1], 4: ['quarter', 0], 6: ['quarter', 1], 8: ['half', 0], 12: ['half', 1], 16: ['whole', 0] };
+function toMusicXML(notes, opts) {
+  opts = opts || {};
+  const ts = opts.ts && opts.ts[0] && opts.ts[1] ? opts.ts : [4, 4];
+  const barU = Math.max(4, Math.round(tsBeats(ts) * 4));
+  const pickRaw = Math.round((opts.pickup || 0) * 4);
+  const pickU = pickRaw > 0 && pickRaw < barU ? pickRaw : 0;
+  const tempo = Math.round(Number(opts.tempo) || 90);
+  const title = String(opts.title || 'KomuzLab song');
+  const sup = opts.sup || SH_SUP;
+  const fing = !!opts.fing;
+  const esc = x => String(x).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+
+  let inPickup = pickU > 0, posInBar = 0, barCap = inPickup ? pickU : barU, curBeat = 0;
+  const noteBeats = [];
+  const meas = [];
+  let mHeader = '', mItems = [], mno = inPickup ? 0 : 1, first = true, usedInCur = 0;
+
+  const openBar = () => {
+    const imp = (inPickup && mno === 0) ? ' implicit="yes"' : '';
+    mHeader = `<measure number="${mno}"${imp}>` + (first
+      ? `<attributes><divisions>4</divisions><key><fifths>0</fifths></key><time><beats>${ts[0]}</beats><beat-type>${ts[1]}</beat-type></time><clef><sign>G</sign><line>2</line><clef-octave-change>-1</clef-octave-change></clef></attributes><direction placement="above"><direction-type><metronome><beat-unit>quarter</beat-unit><per-minute>${tempo}</per-minute></metronome></direction-type><sound tempo="${tempo}"/></direction>`
+      : '');
+    mItems = [];
+    first = false;
+    usedInCur = 0;
+  };
+  openBar();
+
+  const beamGroupOf = (posStart, has16OrDot) => {
+    if (ts[1] === 8 && ts[0] % 3 === 0) return Math.floor(posStart / 6);
+    if (ts[0] === 4 && ts[1] === 4 && !has16OrDot) return Math.floor(posStart / 8);
+    return Math.floor(posStart / 4);
+  };
+
+  const flushBar = (isFinal) => {
+    // Assign level-1 (eighth/16th) and level-2 (16th) beams within beat/half-bar groups
+    const noteIdxs = [];
+    mItems.forEach((it, idx) => { if (it.kind === 'note') noteIdxs.push(idx); });
+    // Determine if each half-bar (in 4/4) is pure 8ths
+    const halfDirty = {};
+    mItems.forEach(it => {
+      if (it.kind === 'note' && it.u !== 2) halfDirty[Math.floor(it.posStart / 8)] = true;
+      if (it.kind === 'rest') halfDirty[Math.floor(it.posStart / 8)] = true;
+    });
+    // Build contiguous level-1 beam runs
+    const runs = [];
+    let curRun = [];
+    const pushRun = () => { if (curRun.length >= 2) runs.push(curRun); curRun = []; };
+    mItems.forEach((it, idx) => {
+      if (it.kind !== 'note' || it.u > 3) { pushRun(); return; }
+      const g = beamGroupOf(it.posStart, !!halfDirty[Math.floor(it.posStart / 8)]);
+      if (curRun.length) {
+        const prev = mItems[curRun[curRun.length - 1]];
+        const prevG = beamGroupOf(prev.posStart, !!halfDirty[Math.floor(prev.posStart / 8)]);
+        if (g !== prevG || prev.posEnd !== it.posStart) pushRun();
+      }
+      curRun.push(idx);
+    });
+    pushRun();
+
+    runs.forEach(run => {
+      run.forEach((idx, k) => {
+        const it = mItems[idx];
+        const b1 = k === 0 ? 'begin' : (k === run.length - 1 ? 'end' : 'continue');
+        it.beams.push(`<beam number="1">${b1}</beam>`);
+      });
+      // Level-2 beams for 16th notes (u === 1) inside this run
+      let sub = [];
+      const flushSub = () => {
+        if (!sub.length) return;
+        if (sub.length === 1) {
+          const pos = sub[0];
+          const hook = pos === 0 ? 'forward hook' : 'backward hook';
+          mItems[run[pos]].beams.push(`<beam number="2">${hook}</beam>`);
+        } else {
+          sub.forEach((pos, k) => {
+            const b2 = k === 0 ? 'begin' : (k === sub.length - 1 ? 'end' : 'continue');
+            mItems[run[pos]].beams.push(`<beam number="2">${b2}</beam>`);
+          });
+        }
+        sub = [];
+      };
+      run.forEach((idx, k) => {
+        if (mItems[idx].u === 1) sub.push(k);
+        else flushSub();
+      });
+      flushSub();
+    });
+
+    const body = mItems.map(it => {
+      if (it.kind === 'note') return it.pre + it.beams.join('') + it.post + it.extras;
+      return it.xml;
+    }).join('');
+    const fin = isFinal ? '<barline location="right"><bar-style>light-heavy</bar-style></barline>' : '';
+    meas.push(mHeader + body + fin + '</measure>');
+  };
+
+  const emitPitch = (m) => {
+    const pc = ((m % 12) + 12) % 12, o = Math.floor(m / 12) - 1;
+    return `<pitch><step>${SH_FL[pc]}</step>${SH_FA[pc] ? '<alter>-1</alter>' : ''}<octave>${o}</octave></pitch>`;
+  };
+
+  (notes || []).forEach((n, i) => {
+    noteBeats.push(curBeat);
+    let u = Math.max(1, Math.round((n.d || 1) * 4));
+    curBeat += u / 4;
+    const parts = [];
+    while (u > 0) {
+      const room = barCap - posInBar;
+      const k = SH_UNITS.find(x => x <= Math.min(u, room)) || 1;
+      const posStart = posInBar;
+      posInBar += k;
+      const posEnd = posInBar;
+      u -= k;
+      const barEnd = posInBar >= barCap;
+      if (barEnd) {
+        posInBar = 0;
+        if (inPickup) { inPickup = false; barCap = barU; }
+      }
+      parts.push({ u: k, posStart, posEnd, barEnd });
+    }
+    const pv = notes[i - 1], slideIn = pv && pv.sl && pv.s === n.s;
+    const slideOut = n.sl && notes[i + 1] && notes[i + 1].s === n.s;
+    const extras = Array.isArray(n.ex) ? n.ex : [];
+
+    parts.forEach((p, j) => {
+      if (j === 0 && n.sec) mItems.push({ kind: 'raw', xml: `<direction placement="above"><direction-type><rehearsal>${esc(n.sec)}</rehearsal></direction-type></direction>` });
+      const [ty, dot] = XTYPE[p.u] || ['quarter', 0];
+      const tieS = j < parts.length - 1, tieE = j > 0;
+      let nots = '';
+      if (tieE) nots += '<tied type="stop"/>';
+      if (tieS) nots += '<tied type="start"/>';
+      if (j === 0 && slideIn) nots += '<slide type="stop" number="1"/>';
+      if (j === parts.length - 1 && slideOut) nots += '<slide type="start" number="1" line-type="solid"/>';
+      const pc = ((n.m % 12) + 12) % 12;
+      const lyric = (j === 0 && fing && !n.miss)
+        ? `<lyric number="1"><syllabic>single</syllabic><text>${esc(n.f + (sup[n.s] || ''))}</text></lyric>`
+        : '';
+      const pre = `<note>${emitPitch(n.m)}<duration>${p.u}</duration>${tieE ? '<tie type="stop"/>' : ''}${tieS ? '<tie type="start"/>' : ''}<voice>1</voice><type>${ty}</type>${dot ? '<dot/>' : ''}${SH_FA[pc] ? '<accidental>flat</accidental>' : ''}`;
+      const post = `${nots ? '<notations>' + nots + '</notations>' : ''}${lyric}</note>`;
+      const extrasXml = extras.map(ex => {
+        const epc = ((ex.m % 12) + 12) % 12;
+        return `<note><chord/>${emitPitch(ex.m)}<duration>${p.u}</duration>${tieE ? '<tie type="stop"/>' : ''}${tieS ? '<tie type="start"/>' : ''}<voice>1</voice><type>${ty}</type>${dot ? '<dot/>' : ''}${SH_FA[epc] ? '<accidental>flat</accidental>' : ''}</note>`;
+      }).join('');
+      mItems.push({ kind: 'note', u: p.u, posStart: p.posStart, posEnd: p.posEnd, pre, post, extras: extrasXml, beams: [] });
+
+      usedInCur += p.u;
+      if (p.barEnd) {
+        flushBar(false);
+        mno++;
+        openBar();
+      }
+    });
+  });
+
+  if (usedInCur > 0 || !meas.length) {
+    let rem = barCap - usedInCur;
+    let rPos = usedInCur;
+    while (rem > 0) {
+      const k = SH_UNITS.find(x => x <= rem) || 1;
+      const [ty, dot] = XTYPE[k] || ['quarter', 0];
+      mItems.push({ kind: 'rest', posStart: rPos, xml: `<note><rest/><duration>${k}</duration><voice>1</voice><type>${ty}</type>${dot ? '<dot/>' : ''}</note>` });
+      rPos += k;
+      rem -= k;
+    }
+    flushBar(true);
+  } else if (meas.length) {
+    meas[meas.length - 1] = meas[meas.length - 1].replace('</measure>', '<barline location="right"><bar-style>light-heavy</bar-style></barline></measure>');
+  }
+
+  const xml = `<?xml version="1.0" encoding="UTF-8"?>\n<!DOCTYPE score-partwise PUBLIC "-//Recordare//DTD MusicXML 4.0 Partwise//EN" "http://www.musicxml.org/dtds/partwise.dtd">\n<score-partwise version="4.0"><work><work-title>${esc(title)}</work-title></work><identification><encoding><software>KomuzLab</software></encoding></identification><part-list><score-part id="P1"><part-name>Komuz</part-name></score-part></part-list><part id="P1">${meas.join('')}</part></score-partwise>\n`;
+  return { xml, noteBeats };
+}
+
+const KTabLayout = { barsForSong, perLineFor, phonePer, barNotes, toLines, sheetABC, toMusicXML };
 if (typeof module !== 'undefined' && module.exports) module.exports = KTabLayout; else root.KTabLayout = KTabLayout;
 })(typeof self !== 'undefined' ? self : this);
