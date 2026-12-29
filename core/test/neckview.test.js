@@ -121,3 +121,91 @@ test('front camera: body on the left of the screen, neck to the right, string 3 
   assert.ok(Math.abs(body.y-nut.y)<2, 'horizontal');
   assert.ok(K.project(c,20,.35,K.stringZ(3,20)).y<K.project(c,20,.35,K.stringZ(1,20)).y);
 });
+
+test('handPose: active finger presses exact string/fret, chords press multiple fingers, open string lifts all', () => {
+  const K = require('../neckview.js');
+  // Single fretted note: finger 2 on string 2 at fret 5 (position 4)
+  const p1 = K.handPose({ s: 2, f: 2, off: 5, w: 4, ex: [] }, 4);
+  assert.equal(p1.fingers.length, 4);
+  const f2 = p1.fingers[1];
+  assert.equal(f2.f, 2);
+  assert.equal(f2.down, true);
+  assert.ok(Math.abs(f2.tip.x - K.noteX(5)) < 0.01);
+  assert.ok(Math.abs(f2.tip.z - K.stringZ(2, K.noteX(5))) < 0.01);
+  assert.ok(f2.tip.y <= 0.6, 'pressing fingertip touches the string');
+  for (const idx of [0, 2, 3]) {
+    assert.equal(p1.fingers[idx].down, false);
+    assert.ok(p1.fingers[idx].tip.y > 1.4, 'resting finger hovers above strings');
+  }
+
+  // Chord: finger 2 on string 2 (fret 5) + finger 1 on string 1 (fret 4)
+  const pChord = K.handPose({ s: 2, f: 2, off: 5, w: 4, ex: [{ s: 1, f: 1, off: 4 }] }, 4);
+  assert.equal(pChord.fingers[0].down, true);
+  assert.equal(pChord.fingers[1].down, true);
+  assert.ok(Math.abs(pChord.fingers[0].tip.x - K.noteX(4)) < 0.01);
+  assert.ok(Math.abs(pChord.fingers[0].tip.z - K.stringZ(1, K.noteX(4))) < 0.01);
+
+  // Open string: all fingers lifted above the neck
+  const pOpen = K.handPose({ s: 2, f: 0, off: 0, w: 4, ex: [] }, 4);
+  assert.ok(pOpen.fingers.every(fg => !fg.down && fg.tip.y > 1.4));
+  // Anatomy: palm cradles under the neck (y < 0), thumb hugs near (+z) edge, fingers wrap from far (-z) edge
+  assert.ok(p1.palm.y < 0, 'palm sits underneath the neck');
+  assert.ok(p1.thumb && p1.thumb.tip.z > 0 && p1.thumb.mid.z > K.halfW(p1.thumb.mid.x), 'thumb hugs near (+z) edge');
+  assert.ok(p1.fingers.every(fg => fg.mcp.z < -K.halfW(fg.mcp.x)), 'knuckles wrap up from far (-z) edge');
+
+  // Thumb actively presses String 3 (frets 2–3 of window) while another finger simultaneously presses String 1
+  const pThumbChord = K.handPose({ s: 1, f: 1, off: 4, w: 4, d: 1, ex: [{ s: 3, f: 2, off: 5 }] }, 4);
+  assert.equal(pThumbChord.thumb.down, true, 'thumb presses string 3 note');
+  assert.ok(Math.abs(pThumbChord.thumb.tip.x - K.noteX(5)) < 0.01);
+  assert.ok(Math.abs(pThumbChord.thumb.tip.z - K.stringZ(3, K.noteX(5))) < 0.01);
+  assert.equal(pThumbChord.fingers[0].down, true, 'index simultaneously presses string 1');
+});
+
+test('handPose: single note triggers ONLY that finger, 3-string barre lays 1 flat finger, bone lengths stay rigid', () => {
+  const K = require('../neckview.js');
+  const dist3 = (a, b) => Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z);
+
+  // 1. Single note on fret 3 in Position 1: ONLY finger 3 is down, thumb stays resting
+  const pSingle = K.handPose({ s: 2, f: 3, off: 3, w: 1, d: 1, ex: [] }, 1);
+  assert.deepStrictEqual(pSingle.fingers.map(fg => fg.down), [false, false, true, false]);
+  assert.equal(pSingle.thumb.down, false);
+  assert.equal(pSingle.fingers[2].barre, false);
+
+  // 1b. Single note on String 3 (closest string to player): THUMB (T) presses it, all 4 fingers stay lifted
+  const pS3 = K.handPose({ s: 3, f: 2, off: 2, w: 1, d: 1, ex: [] }, 1);
+  assert.equal(pS3.thumb.down, true, 'string 3 belongs to the thumb');
+  assert.deepStrictEqual(pS3.fingers.map(fg => fg.down), [false, false, false, false], 'fingers leave S3 for the thumb');
+
+  // 2. Full 3-string barre on fret 1 in Position 1: ONLY finger 1 lays flat across all 3 strings
+  const pBarre = K.handPose({
+    s: 1, f: 1, off: 1, w: 1, d: 1,
+    ex: [{ s: 2, f: 1, off: 1 }, { s: 3, f: 1, off: 1 }],
+  }, 1);
+  assert.deepStrictEqual(pBarre.fingers.map(fg => fg.down), [true, false, false, false], 'only index barres all 3 strings');
+  assert.equal(pBarre.thumb.down, false, 'thumb must NOT hijack a barre chord');
+  assert.equal(pBarre.fingers[0].barre, true);
+  assert.ok(pBarre.fingers[0].barreZ0 < pBarre.fingers[0].barreZ1, 'barre spans from string 1 to string 3');
+
+  // 2b. Barre chord at fret 2 + higher note at fret 4: Index (1) ALWAYS takes the barre, Ring (3) takes the higher note
+  const pBarreReach = K.handPose({
+    s: 1, f: 2, off: 2, w: 1, d: 1,
+    ex: [{ s: 2, f: 2, off: 2 }, { s: 3, f: 2, off: 2 }, { s: 1, f: 4, off: 4 }],
+  }, 1);
+  assert.equal(pBarreReach.win, 2, 'hand shifts so index anchors the barre');
+  assert.deepStrictEqual(pBarreReach.fingers.map(fg => fg.down), [true, false, true, false], 'index (1) + ring (3) only');
+  assert.equal(pBarreReach.fingers[0].barre, true);
+  assert.equal(pBarreReach.fingers[2].barre, false);
+
+  // 3. Rigid-bone skeleton invariant: bone lengths remain fixed across resting vs pressing poses (no rubber stretching)
+  assert.ok(Array.isArray(pSingle.metacarpals) && pSingle.metacarpals.length === 4, 'palm has 4 metacarpal bones');
+  const pRest = K.handPose(null, 1);
+  for (let i = 0; i < 4; i++) {
+    const r = pRest.fingers[i], s = pSingle.fingers[i];
+    const r1 = dist3(r.mcp, r.pip), s1 = dist3(s.mcp, s.pip);
+    const r2 = dist3(r.pip, r.dip), s2 = dist3(s.pip, s.dip);
+    const r3 = dist3(r.dip, r.tip), s3 = dist3(s.dip, s.tip);
+    assert.ok(Math.abs(r1 - s1) < 0.08, `finger ${i + 1} proximal bone must stay rigid (${r1.toFixed(2)} vs ${s1.toFixed(2)})`);
+    assert.ok(Math.abs(r2 - s2) < 0.08, `finger ${i + 1} middle bone must stay rigid (${r2.toFixed(2)} vs ${s2.toFixed(2)})`);
+    assert.ok(Math.abs(r3 - s3) < 0.08, `finger ${i + 1} distal bone must stay rigid (${r3.toFixed(2)} vs ${s3.toFixed(2)})`);
+  }
+});

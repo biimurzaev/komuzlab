@@ -175,11 +175,26 @@ $('audioFile').addEventListener('change',e=>{
   ai.file=f||null;
   if($('aiRunFile'))$('aiRunFile').hidden=!ai.file;
 });
+function aiSyncModelControls(){
+  const model=$('aiModel')?$('aiModel').value:'nocturne';
+  const isSolo=model==='solo_piano'||model==='solo_komuz';
+  if($('aiLayout'))$('aiLayout').hidden=isSolo;
+  if($('aiLhStyle'))$('aiLhStyle').hidden=isSolo;
+  if($('aiLyricsWrap'))$('aiLyricsWrap').hidden=isSolo;
+}
+if($('aiModel'))$('aiModel').addEventListener('change',aiSyncModelControls);
+aiSyncModelControls();
 async function aiLoadLibrary(){
   const sel=$('aiLibSelect');
-  if(!sel)return;
+  const msg=$('aiMsg');
   try{
     await engineUrlReady;
+    const hRes=await fetch(ENGINE_URL+'/health');
+    if(hRes.ok){
+      const h=await hRes.json();
+      if(msg&&!ai.bundle)msg.textContent='Local engine ready (v'+(h.version||'?')+' · Transkun + Komuz + 6-Model Arena)';
+    }
+    if(!sel)return;
     const res=await fetch(ENGINE_URL+'/library/handsplit');
     if(!res.ok)return;
     const items=await res.json();
@@ -187,7 +202,9 @@ async function aiLoadLibrary(){
     sel.innerHTML='<option value="">Import from HandSplit Studio ('+items.length+')…</option>'+
       items.map(it=>'<option value="'+escH(it.job_id)+'">'+escH(it.title)+' · '+escH(it.key)+' · '+it.bpm+' BPM</option>').join('');
     sel.hidden=false;
-  }catch(e){/* offline PWA mode — stay quiet */}
+  }catch(e){
+    if(msg&&!ai.bundle)msg.textContent='Local engine offline at '+ENGINE_URL+'. Run engine/start-engine.bat to transcribe links locally.';
+  }
 }
 if($('aiLibSelect'))$('aiLibSelect').addEventListener('change',async e=>{
   const jid=e.target.value;if(!jid)return;
@@ -210,7 +227,7 @@ aiLoadLibrary();
 async function aiRunRequest(endpoint,fetchOpts){
   const msg=$('aiMsg');
   const model=$('aiModel')?$('aiModel').value:'nocturne';
-  msg.className='msg';msg.textContent='Running '+model.toUpperCase()+' engine (stems, chords, lyrics & consensus — 1–3 min on CPU)…';
+  msg.className='msg';msg.textContent='Running '+model.toUpperCase()+' engine locally (may take 1–3 min on CPU)…';
   $('aiMixBox').hidden=true;
   $('aiRunUrl').disabled=true;if($('aiRunFile'))$('aiRunFile').disabled=true;
   try{
@@ -234,7 +251,10 @@ if($('aiRunUrl'))$('aiRunUrl').onclick=()=>{
   if(!url){$('aiMsg').className='msg err';$('aiMsg').textContent='Paste a song link first.';return}
   const model=$('aiModel')?$('aiModel').value:'nocturne';
   const maxSec=$('aiMaxSec')?Number($('aiMaxSec').value):35;
-  aiRunRequest('/transcribe/url',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({url,model,max_sec:maxSec})});
+  const splitLayout=$('aiLayout')?$('aiLayout').value:'3_way';
+  const lhStyle=$('aiLhStyle')?$('aiLhStyle').value:'balanced';
+  const customLyrics=$('aiCustomLyrics')?($('aiCustomLyrics').value||'').trim():'';
+  aiRunRequest('/transcribe/url',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({url,model,max_sec:maxSec,split_layout:splitLayout,lh_style:lhStyle,custom_lyrics:customLyrics})});
 };
 if($('aiRunFile'))$('aiRunFile').onclick=()=>{
   if(!ai.file)return;
@@ -242,6 +262,9 @@ if($('aiRunFile'))$('aiRunFile').onclick=()=>{
   fd.append('file',ai.file);
   fd.append('model',$('aiModel')?$('aiModel').value:'nocturne');
   fd.append('max_sec',$('aiMaxSec')?$('aiMaxSec').value:'35');
+  fd.append('split_layout',$('aiLayout')?$('aiLayout').value:'3_way');
+  fd.append('lh_style',$('aiLhStyle')?$('aiLhStyle').value:'balanced');
+  fd.append('custom_lyrics',$('aiCustomLyrics')?($('aiCustomLyrics').value||'').trim():'');
   aiRunRequest('/transcribe/file',{method:'POST',body:fd});
 };
 if($('mxPlay'))$('mxPlay').onclick=()=>{
@@ -304,8 +327,9 @@ addEventListener('keyup',e=>{
   const k=KMAP[e.code];if(!k)return;const h=kbHeld[k.s];const was=h[h.length-1]===k.o;
   kbHeld[k.s]=h.filter(o=>o!==k.o);
   if(was&&kbHeld[k.s].length){const back=kbHeld[k.s][kbHeld[k.s].length-1];glide(tuning[k.s]+back,0,k.s,0.06);kb.offs[k.s]=back;renderKb()}
+  if(typeof nvKick==='function'&&pOpen)nvKick();
 });
-addEventListener('blur',()=>{kbHeld[1]=[];kbHeld[2]=[];kbHeld[3]=[]});
+addEventListener('blur',()=>{kbHeld[1]=[];kbHeld[2]=[];kbHeld[3]=[];if(typeof nvKick==='function'&&pOpen)nvKick()});
 addEventListener('keydown',e=>{
   if(wrInView())return; // the Write view owns the keys (its own listener); no komuz plucks while writing
   const tg=e.target;if(tg&&((tg.tagName==='INPUT'&&tg.type!=='range')||tg.tagName==='TEXTAREA'||tg.tagName==='SELECT'||tg.isContentEditable))return;
@@ -313,8 +337,8 @@ addEventListener('keydown',e=>{
   const k=KMAP[e.code];
   if(k){e.preventDefault();kbSeen();if(e.repeat)return;kb.on=true;kb.note='';
     const h=kbHeld[k.s];
-    if(h.length&&voices[k.s])glide(tuning[k.s]+k.o,0,k.s,0.07);else pluck(tuning[k.s]+k.o,0,k.s);nvFlash(k.s,k.o);
-    kbHeld[k.s]=h.filter(o=>o!==k.o).concat(k.o);kb.offs[k.s]=k.o;renderKb();return}
+    if(h.length&&voices[k.s])glide(tuning[k.s]+k.o,0,k.s,0.07);else pluck(tuning[k.s]+k.o,0,k.s);
+    kbHeld[k.s]=h.filter(o=>o!==k.o).concat(k.o);kb.offs[k.s]=k.o;nvFlash(k.s,k.o);renderKb();return}
   if(!kb.on||pOpen)return; // Play mode: Space is play/pause (nvKeys), Enter is not a chord for the Chords list
   if(e.code==='Space'){e.preventDefault();if(!e.repeat)strum([3,2,1].map(st=>tuning[st]+kb.offs[st]));return}
   if(e.code==='Escape'){kb.offs={1:0,2:0,3:0};kb.note='';renderKb();return}

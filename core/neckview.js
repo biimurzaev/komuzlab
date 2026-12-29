@@ -99,7 +99,175 @@ function waitHear(s,hz,rms,now){
 const FL=['C','D','D','E','E','F','G','G','A','A','B','B'],FA=[0,-1,0,-1,0,0,-1,0,-1,0,-1,0],LETTERS='CDEFGAB';
 function writtenDia(m){const w=m+12,pc=((w%12)+12)%12;return {dia:(Math.floor(w/12)-1)*7+LETTERS.indexOf(FL[pc]),flat:FA[pc]<0}}
 const staffStep=(m,ref)=>writtenDia(m).dia-ref;
+/* ---- Rigid-bone 3D skeletal hand solver (FABRIK IK with fixed phalanx lengths & flat barre support) ---- */
+const BONE_LEN={
+  1:[3.3,2.1,1.5], // index: proximal, middle, distal
+  2:[3.7,2.3,1.6], // middle
+  3:[3.4,2.2,1.5], // ring
+  4:[2.8,1.7,1.3], // pinkie
+};
+const THUMB_LEN=[3.1,2.4]; // thumb: proximal, distal
+const vSub=(a,b)=>({x:a.x-b.x,y:a.y-b.y,z:a.z-b.z});
+const vAdd=(a,b)=>({x:a.x+b.x,y:a.y+b.y,z:a.z+b.z});
+const vScale=(a,s)=>({x:a.x*s,y:a.y*s,z:a.z*s});
+const vLen=a=>Math.hypot(a.x,a.y,a.z)||1e-9;
+const vNorm=a=>vScale(a,1/vLen(a));
+const vLerp=(a,b,t)=>({x:a.x+(b.x-a.x)*t,y:a.y+(b.y-a.y)*t,z:a.z+(b.z-a.z)*t});
+
+/* FABRIK solver for a 3-bone (4-joint) or 2-bone (3-joint) rigid chain with upward (+y) dorsal pole hint */
+function solveChain(root,target,lens,pole){
+  const n=lens.length+1;
+  const pts=[{...root}];
+  const total=lens.reduce((s,l)=>s+l,0);
+  const toT=vSub(target,root);
+  const dT=vLen(toT);
+  // Initial arched seed biased toward the pole hint so joints always bend dorsally (never invert or twist)
+  for(let i=1;i<n;i++){
+    const u=i/(n-1);
+    const base=vLerp(root,target,u);
+    const arch=Math.sin(u*Math.PI)*Math.min(2.6,Math.max(0.9,total*0.32));
+    pts.push(vAdd(base,vScale(pole,arch)));
+  }
+  const endGoal=dT>=total*0.999?vAdd(root,vScale(vNorm(toT),total*0.999)):{...target};
+  for(let it=0;it<10;it++){
+    // Forward pass: pull from target back toward root
+    pts[n-1]={...endGoal};
+    for(let i=n-2;i>=0;i--){
+      const dir=vNorm(vSub(pts[i],pts[i+1]));
+      pts[i]=vAdd(pts[i+1],vScale(dir,lens[i]));
+    }
+    // Backward pass: pin root and project outward with exact rigid bone lengths
+    pts[0]={...root};
+    for(let i=0;i<n-1;i++){
+      const dir=vNorm(vSub(pts[i+1],pts[i]));
+      pts[i+1]=vAdd(pts[i],vScale(dir,lens[i]));
+    }
+  }
+  return pts;
+}
+
+function handPose(cur,win){
+  let w0=Math.max(1,Math.min(11,(cur&&cur.w)||win||1));
+  const active=new Map(); // finger (1..4) -> { s, off, barre, barreZ0, barreZ1, notes }
+  let thumbNote=null;
+
+  if(cur){
+    const all=[cur,...(cur.ex||[])].filter(n=>n&&n.off>0);
+    // Group simultaneous notes by fret (off) to detect barres (2+ strings on the same fret)
+    const byFret=new Map();
+    for(const n of all){
+      if(!byFret.has(n.off))byFret.set(n.off,[]);
+      byFret.get(n.off).push(n);
+    }
+    // Check if there is a multi-string barre: Index (1) ALWAYS takes the barre (never middle/ring/pinkie)
+    const barreFrets=[...byFret.entries()].filter(([,g])=>g.length>=2).sort((a,b)=>a[0]-b[0]);
+    const hasBarre=barreFrets.length>0;
+    if(hasBarre)w0=Math.max(1,Math.min(11,barreFrets[0][0]));
+
+    for(const [off,grp] of byFret){
+      if(grp.length>=2){
+        // Multiple strings on the same fret -> ALWAYS Index (1) laying flat across them
+        const tx=noteX(off);
+        const zs=grp.map(n=>stringZ(n.s,tx)).sort((a,b)=>a-b);
+        active.set(1,{s:grp[0].s,off,barre:true,barreZ0:zs[0],barreZ1:zs[zs.length-1],notes:grp});
+      }else{
+        const n=grp[0];
+        // When paired with a barre, higher chord note defaults to Ring finger (3) instead of impossible ring-barre + pinkie
+        if(hasBarre&&n.off>w0){
+          const fChord=active.has(3)?([2,4].find(k=>!active.has(k))||3):3;
+          active.set(fChord,{s:n.s,off:n.off,barre:false,barreZ0:0,barreZ1:0,notes:[n]});
+        }else if(n.s===3&&n.off>0&&!thumbNote){
+          // String 3 (closest to the player) belongs to the Thumb (T) whenever it isn't part of a multi-string barre
+          thumbNote=n;
+        }else if(n.f>=1&&n.f<=4){
+          if(!active.has(n.f)){
+            active.set(n.f,{s:n.s,off:n.off,barre:false,barreZ0:0,barreZ1:0,notes:[n]});
+          }else{
+            const alt=[3,2,4,1].find(k=>!active.has(k));
+            if(alt)active.set(alt,{s:n.s,off:n.off,barre:false,barreZ0:0,barreZ1:0,notes:[n]});
+          }
+        }
+      }
+    }
+  }
+
+  const hx=(noteX(w0)+noteX(Math.min(MAXO,w0+3)))/2;
+  const hw=halfW(Math.max(0,hx));
+  // Palm / wrist frame sits behind/under the neck (y < 0); wrist enters from player's side (+z) angled slightly toward body (+x)
+  const palm={x:hx+0.2,y:-2.5,z:0.1};
+  const wrist={x:hx+4.2,y:-4.1,z:hw+6.8};
+
+  // Thumb 2-bone rigid chain from near (+z) palm heel
+  const thX=thumbNote?noteX(thumbNote.off):noteX(Math.min(MAXO,w0+1))-0.4;
+  const thW=halfW(Math.max(0,thX));
+  const thBase={x:thX+0.8,y:-1.8,z:thW+1.8};
+  const thTarget=thumbNote
+    ?{x:thX,y:0.46,z:stringZ(3,thX)}
+    :{x:thX-1.2,y:0.35,z:thW+1.05};
+  const thPts=solveChain(thBase,thTarget,THUMB_LEN,{x:0,y:0.85,z:0.5});
+  const thumb={
+    down:!!thumbNote,s:3,off:thumbNote?thumbNote.off:Math.min(MAXO,w0+1),
+    base:thPts[0],mid:thPts[1],tip:thPts[2],
+  };
+
+  const fingers=[];
+  const metacarpals=[];
+  for(let f=1;f<=4;f++){
+    const a=active.get(f);
+    const homeOff=Math.min(MAXO,w0+f-1);
+    const fx=noteX(homeOff);
+    const fW=halfW(Math.max(0,fx));
+    const down=!!a;
+    const isBarre=!!(a&&a.barre);
+
+    // Knuckle (MCP) sits just outside the far (-z) edge on a rigid metacarpal from the wrist
+    const kx=fx-1.4+(f-2.5)*0.22;
+    const kz=-(fW+2.35+(f===4?0.22:f===1?0.08:0));
+    const ky=isBarre?0.65:-0.45-(f===4?0.12:0);
+    const mcp={x:kx,y:ky,z:kz};
+    const carpus={x:wrist.x+(f-2.5)*0.75-1.2,y:wrist.y+0.8,z:wrist.z-2.2};
+    metacarpals.push({f,from:carpus,to:mcp});
+
+    const lens=BONE_LEN[f];
+    let pip,dip,tip;
+    if(isBarre){
+      // Rigid flat barre: straight phalanges laid horizontally across the pressed strings (zero arch)
+      const bx=noteX(a.off);
+      const z0=Math.min(a.barreZ0,kz+1.2),z1=a.barreZ1+0.25;
+      const span=Math.max(lens[0]+lens[1]+lens[2],z1-z0);
+      const u1=lens[0]/span,u2=(lens[0]+lens[1])/span;
+      const yFlat=0.58;
+      pip={x:bx,y:yFlat+0.12,z:kz+(z1-kz)*u1};
+      dip={x:bx,y:yFlat+0.05,z:kz+(z1-kz)*u2};
+      tip={x:bx,y:yFlat,z:z1};
+      // Enforce exact rigid bone lengths along the flat line toward +z
+      const d1=vNorm(vSub(pip,mcp));
+      pip=vAdd(mcp,vScale(d1,lens[0]));
+      const d2=vNorm(vSub(dip,pip));
+      dip=vAdd(pip,vScale(d2,lens[1]));
+      const d3=vNorm(vSub(tip,dip));
+      tip=vAdd(dip,vScale(d3,lens[2]));
+    }else{
+      const tx=down?noteX(a.off):fx-0.4;
+      const tz=down?stringZ(a.s,tx):-(fW+1.0+(f===4?0.25:f===1?0.15:0));
+      const ty=down?0.46:1.75+(f===4?0.12:0);
+      const target={x:tx,y:ty,z:tz};
+      const pts=solveChain(mcp,target,lens,{x:-0.15,y:0.96,z:-0.2});
+      pip=pts[1];dip=pts[2];tip=pts[3];
+    }
+
+    fingers.push({
+      f,down,barre:isBarre,
+      barreZ0:isBarre?a.barreZ0:0,
+      barreZ1:isBarre?a.barreZ1:0,
+      s:a?a.s:2,off:a?a.off:homeOff,
+      mcp,pip,dip,tip,
+    });
+  }
+
+  return {fingers,thumb,palm,wrist,metacarpals,win:w0,hw};
+}
 const X={L,SCALE,JOINT,HEAD,BRIDGE,TAIL,END,bodyHalf,MAXO,pressX,noteX,halfW,stringZ,dotZ,VIEWS,blendView,ambient,camFor,project,unproject,hitNote,
-  timeline,at,band,clock,beatAt,play,pause,setTempo,seek,due,stripX,beatFromDrag,snapSec,writtenDia,staffStep,waitStart,waitHear};
+  timeline,at,band,clock,beatAt,play,pause,setTempo,seek,due,stripX,beatFromDrag,snapSec,writtenDia,staffStep,waitStart,waitHear,handPose};
 if(typeof module!=='undefined'&&module.exports)module.exports=X;else root.KNeck=X;
 })(typeof self!=='undefined'?self:this);

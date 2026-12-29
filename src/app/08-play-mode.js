@@ -1,10 +1,10 @@
 /* ---------- play mode: the komuz neck in perspective (KNeck). Press a string to play it; a song drives nvNow ---------- */
 /* nv-pure:start — Play mode's DOM-free rules */
-const NV_DEF={view:'side',zoom:.35,show:'tab',names:true};
+const NV_DEF={view:'side',zoom:.35,show:'tab',names:true,hand:true,handStyle:'ghost'};
 /* the remembered choices, each checked (a bad or missing value falls back to the default) */
 function nvState(s){s=s&&typeof s==='object'?s:{};
   const z=typeof s.zoom==='number'&&isFinite(s.zoom)?Math.max(0,Math.min(1,s.zoom)):NV_DEF.zoom;
-  return {view:s.view==='rise'||s.view==='front'?s.view:'side',zoom:z,show:s.show==='sheet'||s.show==='nums'?s.show:'tab',names:typeof s.names==='boolean'?s.names:NV_DEF.names,neck:s.neck==='nums'?'nums':'fingers',bg:s.bg==='studio'||s.bg==='roof'?s.bg:'wall'}}
+  return {view:s.view==='rise'||s.view==='front'?s.view:'side',zoom:z,show:s.show==='sheet'||s.show==='nums'?s.show:'tab',names:typeof s.names==='boolean'?s.names:NV_DEF.names,neck:s.neck==='nums'?'nums':'fingers',bg:s.bg==='studio'||s.bg==='roof'?s.bg:'wall',hand:typeof s.hand==='boolean'?s.hand:NV_DEF.hand,handStyle:s.handStyle==='color'?'color':'ghost'}}
 /* one easing step toward a target; lands exactly on it once close, so the frames can stop */
 function nvEase(v,to,k){const n=v+(to-v)*k;return Math.abs(to-n)<1e-3?to:n}
 const NV_FLASH=0.6; // seconds a pressed spot stays lit
@@ -39,7 +39,7 @@ function nvLanes(H){const gap=Math.min(30,(H-30)/3),l1=gap+4,box=Math.min(18,gap
 const nvStaffSp=H=>Math.min(9,H/14);
 /* nv-pure:end */
 const NV=nvState(lsGet('komuz-nv'));
-const nvSave=()=>lsSet('komuz-nv',{view:NV.view,zoom:NV.zoom,show:NV.show,names:NV.names,neck:NV.neck,bg:NV.bg});
+const nvSave=()=>lsSet('komuz-nv',{view:NV.view,zoom:NV.zoom,show:NV.show,names:NV.names,neck:NV.neck,bg:NV.bg,hand:NV.hand,handStyle:NV.handStyle});
 let pOpen=false,nvRAF=0,nvLast=0,wakeLock=null,nvW=0,nvH=0,nvDPR=1,nvFont='system-ui',nvCamera=null;
 /* filled by the song (play along): nvNow = KNeck.at(…) {cur,next,win} or null; nvPlaying while it plays; nvGlow = 1 on each new note */
 let nvNow=null,nvPlaying=false,nvGlow=0;
@@ -47,6 +47,50 @@ let nvFlashes=[]; // pressed spots {s,off,t0}
 let nvOut=null; // {cv,W,H,dpr,cam,bg}: nvDraw paints there instead (Home's komuz)
 const NVC={from:KNeck.VIEWS[NV.view],to:KNeck.VIEWS[NV.view],blend:1,amp:0,focus:22};
 const nvBand={a:0,b:0,on:0};
+/* smooth 3D skeletal hand state (rigid bones eased in nvStep, drawn in nvDraw when NV.hand is on) */
+const nvHandSt={on:0,fingers:null,thumb:null,palm:null,wrist:null,metacarpals:null};
+const nvPtrHeld=new Map(); // live pointer holds on the 3D neck: pointerId -> { s, off }
+let nvFreeWin=1; // sticky hand position during free play: stays locked while held notes fit in [w..w+3]
+const nvHandMode=()=>{try{const m=/[?&]handStyle=(2|3|ghost|color)/.exec(location.search);if(m)return m[1]==='3'||m[1]==='color'?3:2}catch(e){}return NV.handStyle==='color'?3:2};
+function nvLiveHeld(){
+  const list=[];
+  if(typeof kbHeld!=='undefined'){
+    for(const s of [1,2,3]){
+      for(const off of kbHeld[s]||[])if(off>0)list.push({s,off});
+    }
+  }
+  for(const h of nvPtrHeld.values())if(h&&h.off>0)list.push({s:h.s,off:h.off});
+  return list;
+}
+function nvHandTarget(){
+  const held=nvLiveHeld();
+  const activeFl=nvFlashes.filter(f=>f&&f.off>0);
+  // While paused (or in free play):
+  // - Currently held notes stay down for as long as you hold them
+  // - Normal tapped notes linger gently (NV_FLASH = 0.6s) so you can clearly see which finger played
+  // - Sliding/moving to a new fret on the SAME string drops the old finger immediately (no double-finger tangle)
+  if(!nvPlaying&&(held.length||activeFl.length)){
+    const byStr=new Map();
+    for(const f of activeFl)byStr.set(f.s,{s:f.s,off:f.off,t0:f.t0});
+    for(const h of held)byStr.set(h.s,{s:h.s,off:h.off,t0:nvSec()});
+    const notes=[...byStr.values()].sort((a,b)=>a.t0-b.t0);
+    const lf=notes[notes.length-1];
+    if(lf.off<nvFreeWin)nvFreeWin=Math.max(1,lf.off);
+    else if(lf.off>nvFreeWin+3)nvFreeWin=Math.min(11,lf.off-3);
+    const toNote=f=>({s:f.s,f:f.s===3?'T':Math.max(1,Math.min(4,f.off-nvFreeWin+1)),off:f.off,w:nvFreeWin,d:1});
+    const main=toNote(lf);
+    const ex=notes.slice(0,-1).map(toNote);
+    return KNeck.handPose({...main,ex},nvFreeWin);
+  }
+  if(nvNow&&nvNow.cur){nvFreeWin=nvNow.win;return KNeck.handPose(nvNow.cur,nvNow.win)}
+  return KNeck.handPose(null,nvFreeWin);
+}
+function nvEasePt(a,b,k){
+  const nx=nvEase(a.x,b.x,k),ny=nvEase(a.y,b.y,k),nz=nvEase(a.z,b.z,k);
+  const moved=nx!==b.x||ny!==b.y||nz!==b.z;
+  a.x=nx;a.y=ny;a.z=nz;
+  return moved;
+}
 const nvSec=()=>performance.now()/1000;
 const nvSmooth=t=>t*t*(3-2*t);
 const nvView=()=>KNeck.blendView(NVC.from,NVC.to,nvSmooth(NVC.blend));
@@ -63,7 +107,8 @@ function nvCamAt(tm){const port=nvPortrait();
   return c}
 /* lights a pressed spot for NV_FLASH s (with its note name when Note names is on) */
 function nvFlash(s,off){if(!pOpen)return;const t=nvSec();
-  nvFlashes=nvLit(nvFlashes,t).filter(f=>f.s!==s||f.off!==off).concat({s,off,t0:t});nvKick()}
+  // Replacing the note on the same string drops the previous flash fast (clean slide/glide), while other strings linger!
+  nvFlashes=nvLit(nvFlashes,t).filter(f=>f.s!==s).concat({s,off,t0:t});nvKick()}
 function nvKick(){if(!pOpen||nvRAF)return;nvRAF=requestAnimationFrame(nvFrame)}
 function nvStep(dt){
   if(nvSong){const a=KNeck.at(nvSong.tl,nvBeat()); // the neck follows the song's clock
@@ -72,7 +117,8 @@ function nvStep(dt){
   NVC.blend=rm?1:Math.min(1,NVC.blend+dt/0.8);
   NVC.amp=rm?0:nvEase(NVC.amp,ampTo,Math.min(1,dt*1.2));
   let easing=false;
-  if(nvNow){const b=KNeck.band(nvNow.win),k=rm?1:Math.min(1,dt*6);
+  const activeWin=(!nvPlaying&&nvFlashes.some(f=>f&&f.off>0))?nvFreeWin:(nvNow?nvNow.win:(NV.hand?nvFreeWin:null));
+  if(activeWin!=null){const b=KNeck.band(activeWin),k=rm?1:Math.min(1,dt*6);
     if(nvBand.on===0){nvBand.a=b.a;nvBand.b=b.b}
     nvBand.a=nvEase(nvBand.a,b.a,k);nvBand.b=nvEase(nvBand.b,b.b,k);nvBand.on=nvEase(nvBand.on,1,rm?1:Math.min(1,dt*4));
     easing=nvBand.a!==b.a||nvBand.b!==b.b||nvBand.on!==1}
@@ -82,6 +128,48 @@ function nvStep(dt){
     nvWaitB=rm||Math.abs(g)<=st?b:nvWaitB+Math.sign(g)*st;if(nvWaitB!==b)easing=true}
   nvGlow=Math.max(0,nvGlow-dt*2.5);if(nvGlow>0)easing=true;
   nvFlashes=nvLit(nvFlashes,nvSec());
+  // Ease the 3D playing hand smoothly toward the current note or tapped spot
+  const ht=NV.hand?nvHandTarget():null;
+  if(ht){
+    const hk=rm?1:Math.min(1,dt*14);
+    if(!nvHandSt.fingers){
+      nvHandSt.fingers=ht.fingers.map(fg=>({f:fg.f,down:fg.down?1:0,barre:fg.barre,barreZ0:fg.barreZ0,barreZ1:fg.barreZ1,off:fg.off,mcp:{...fg.mcp},pip:{...fg.pip},dip:{...fg.dip},tip:{...fg.tip}}));
+      nvHandSt.metacarpals=ht.metacarpals.map(mc=>({f:mc.f,from:{...mc.from},to:{...mc.to}}));
+      nvHandSt.thumb={down:ht.thumb.down?1:0,base:{...ht.thumb.base},mid:{...ht.thumb.mid},tip:{...ht.thumb.tip}};
+      nvHandSt.palm={...ht.palm};
+      nvHandSt.wrist={...ht.wrist};
+    }else{
+      if(nvEasePt(nvHandSt.palm,ht.palm,hk))easing=true;
+      if(nvEasePt(nvHandSt.wrist,ht.wrist,hk))easing=true;
+      if(nvEasePt(nvHandSt.thumb.base,ht.thumb.base,hk))easing=true;
+      if(nvEasePt(nvHandSt.thumb.mid,ht.thumb.mid,hk))easing=true;
+      if(nvEasePt(nvHandSt.thumb.tip,ht.thumb.tip,hk))easing=true;
+      const td=nvEase(nvHandSt.thumb.down||0,ht.thumb.down?1:0,rm?1:Math.min(1,dt*16));
+      if(td!==(ht.thumb.down?1:0))easing=true;
+      nvHandSt.thumb.down=td;
+      for(let i=0;i<4;i++){
+        const curM=nvHandSt.metacarpals[i],tgtM=ht.metacarpals[i];
+        if(nvEasePt(curM.from,tgtM.from,hk))easing=true;
+        if(nvEasePt(curM.to,tgtM.to,hk))easing=true;
+        const curF=nvHandSt.fingers[i],tgtF=ht.fingers[i];
+        curF.barre=tgtF.barre;curF.barreZ0=tgtF.barreZ0;curF.barreZ1=tgtF.barreZ1;curF.off=tgtF.off;
+        // Direct rigid joint easing (zero artificial noodle hop distortion)
+        if(nvEasePt(curF.mcp,tgtF.mcp,hk))easing=true;
+        if(nvEasePt(curF.pip,tgtF.pip,hk))easing=true;
+        if(nvEasePt(curF.dip,tgtF.dip,hk))easing=true;
+        if(nvEasePt(curF.tip,tgtF.tip,hk))easing=true;
+        const dn=nvEase(curF.down,tgtF.down?1:0,rm?1:Math.min(1,dt*16));
+        if(dn!==(tgtF.down?1:0))easing=true;
+        curF.down=dn;
+      }
+    }
+    nvHandSt.on=nvEase(nvHandSt.on,1,rm?1:Math.min(1,dt*8));
+    if(nvHandSt.on!==1)easing=true;
+  }else{
+    nvHandSt.on=rm?0:nvEase(nvHandSt.on,0,Math.min(1,dt*6));
+    if(nvHandSt.on<0.01){nvHandSt.on=0;nvHandSt.fingers=null}
+    if(nvHandSt.on!==0)easing=true;
+  }
   return nvMoving({blend:NVC.blend,amp:NVC.amp,ampTo,lit:nvFlashes.length,playing:nvPlaying&&!nvWt,easing});
 }
 function nvFrame(tm){nvRAF=0;if(!pOpen){nvLast=0;return}
@@ -135,6 +223,40 @@ function nvDraw(tm){
   g.restore();
   // bridge
   poly([P(BR-.8,1.6,-3.6),P(BR+.8,1.6,-3.6),P(BR+.8,1.6,3.6),P(BR-.8,1.6,3.6)],'#B07A45');poly([P(BR-.8,0,3.6),P(BR+.8,0,3.6),P(BR+.8,1.6,3.6),P(BR-.8,1.6,3.6)],'#5E3418');
+  // Pass 1 of the 3D rigid-bone skeletal hand (BEHIND/UNDERNEATH the neck):
+  // Wrist carpus block + 4 metacarpal bones fanning cleanly to the knuckle sockets
+  if(!O&&NV.hand&&nvHandSt.on>.01&&nvHandSt.metacarpals&&nvHandSt.wrist){
+    const ha=nvHandSt.on,mcs=nvHandSt.metacarpals,wr=nvHandSt.wrist,st=nvHandMode();
+    const wP=P(wr.x,wr.y,wr.z);
+    g.save();g.lineCap='round';
+    // Translucent palm envelope around the metacarpals
+    const mcps=mcs.map(mc=>P(mc.to.x,mc.to.y,mc.to.z));
+    const froms=mcs.map(mc=>P(mc.from.x,mc.from.y,mc.from.z));
+    g.globalAlpha=ha*(st===2?0.24:0.52);
+    g.fillStyle=st===2?'rgba(241,231,216,0.28)':'#332823';
+    g.beginPath();
+    g.moveTo(froms[0].x,froms[0].y);
+    g.lineTo(mcps[0].x,mcps[0].y);
+    for(let i=1;i<4;i++)g.lineTo(mcps[i].x,mcps[i].y);
+    g.lineTo(froms[3].x,froms[3].y);
+    g.closePath();g.fill();
+    // Draw the 4 rigid metacarpal bones + wrist carpus joints
+    for(let i=0;i<4;i++){
+      const a=froms[i],b=mcps[i],bw=Math.max(4,(a.k+b.k)*0.34);
+      g.globalAlpha=ha*(st===2?0.58:0.84);
+      g.strokeStyle=st===2?'rgba(245,232,216,0.52)':'#58463E';
+      g.lineWidth=bw;
+      g.beginPath();g.moveTo(a.x,a.y);g.lineTo(b.x,b.y);g.stroke();
+      g.fillStyle=st===2?'rgba(255,244,232,0.72)':'#7A6358';
+      g.beginPath();g.arc(b.x,b.y,bw*0.58,0,Math.PI*2);g.fill();
+    }
+    // Wrist joint bar
+    g.globalAlpha=ha*(st===2?0.45:0.75);
+    g.strokeStyle=st===2?'rgba(245,232,216,0.44)':'#4E3E37';
+    g.lineWidth=Math.max(7,wP.k*0.95);
+    g.beginPath();g.moveTo(froms[0].x,froms[0].y);g.lineTo(froms[3].x,froms[3].y);g.stroke();
+    g.restore();
+  }
   // head: long and narrow with a rounded tip; the pegs (ears) stick out on the left as you face the komuz (the near side)
   const hh=half(0),tip=Array.from({length:13},(_,i)=>{const a=Math.PI/2+i/12*Math.PI;return [X0+hh+Math.cos(a)*hh,Math.sin(a)*hh]});
   poly(flat([[0,-hh],...tip.slice().reverse(),[0,hh]]),'#6C321E');
@@ -156,20 +278,21 @@ function nvDraw(tm){
   // nut
   line(P(0,.3,-half(0)),P(0,.3,half(0)),Math.max(3,P(0,0,0).k*1.6),'#CFCFCB');line(P(.15,.5,-half(0)),P(.15,.5,half(0)),1,'rgba(255,255,255,.8)');
   // semitone numbers past the far edge, upright
-  const win=nvNow?nvNow.win:null;
+  const win=(!nvPlaying&&nvFlashes.some(f=>f&&f.off>0))?nvFreeWin:(nvNow?nvNow.win:(NV.hand?nvFreeWin:null));
   g.textAlign='center';g.textBaseline='middle';
   if(!O)for(let o=1;o<=K.MAXO;o++){const p=P(noteX(o),1.2,-bh(noteX(o))-2.6),inW=win!=null&&o>=win&&o<=win+3;
     g.font=`${inW?600:400} ${Math.max(9,Math.min(15,p.k*2.4))}px ${nvFont}`;
     g.fillStyle=inW?'#F3C9B4':NV_DOTS.includes(o)?'rgba(241,231,216,.75)':'rgba(169,154,136,.6)';g.fillText(o,p.x,p.y)}
-  if(nvNow&&nvBand.on>.01&&!nums){const p=P((nvBand.a+nvBand.b)/2,1.2,-half(20)-6.5);g.font=`500 13px ${nvFont}`;g.fillStyle=`rgba(232,135,95,${nvBand.on})`;g.fillText('Position '+posTag(nvNow.win),p.x,p.y)}
+  if(win!=null&&nvBand.on>.01&&!nums){const p=P((nvBand.a+nvBand.b)/2,1.2,-half(20)-6.5);g.font=`500 13px ${nvFont}`;g.fillStyle=`rgba(232,135,95,${nvBand.on})`;g.fillText('Position '+posTag(win),p.x,p.y)}
   // strings
   for(let s=1;s<=3;s++){const p0=P(0,.35,sz(s,0)),p1=P(BR,1.7,sz(s,BR)),p2=P(TAIL,.3,sz(s,BR)*.6);line(p1,p2,1.2,'rgba(236,224,204,.7)');line(p0,p1,s===2?2:1.6,'rgba(236,224,204,.85)');line(p0,p1,.6,'rgba(255,255,255,.5)')}
   // an open string keeps its marks at the nut, and the whole string glows (below)
   const at=n=>{const x=noteX(n.off);return P(x,.4,sz(n.s,x))};
   // the song: faint rings on the notes after the next, an arc to the next, a glow and the finger number on the note in hand
   const cur=nvNow&&nvNow.cur,nxt=nvNow?nvNow.next:[];
-  if(cur)for(const x of [cur,...(cur.ex||[])])if(x.off===0){const p0=P(0,.35,sz(x.s,0)),p1=P(BR,1.7,sz(x.s,BR)),pl=nvPulse(nvGlow,rm);
-    glowLine(p0,p1,6+pl*3,1)}
+  // Every active string (open OR fretted) glows from the pressing finger (or nut if open) all the way down to the bridge
+  const glowFrom=(s,off,w,k)=>{const x0=off>0?noteX(off):0,y0=0.35+(x0/BR)*(1.7-0.35);glowLine(P(x0,y0,sz(s,x0)),P(BR,1.7,sz(s,BR)),w,k)};
+  if(cur)for(const x of [cur,...(cur.ex||[])]){const pl=nvPulse(nvGlow,rm);glowFrom(x.s,x.off,6+pl*3,1)}
   if(cur){
     // the next two notes: an arc and a ring to each, the farther one 50% more transparent; drawn farthest first
     [1,0].forEach(j=>{const n=nxt[j];if(!n)return;const a=j?.5:1,p=at(j?nxt[0]:cur),q=at(n),d=Math.hypot(p.x-q.x,p.y-q.y);
@@ -189,15 +312,113 @@ function nvDraw(tm){
     const by=Math.max(18,p.y-44-pulse*6);line({x:p.x,y:p.y-r*.6},{x:p.x,y:by+13},1,'rgba(241,231,216,.45)');
     g.fillStyle='#F1E7D8';g.beginPath();g.arc(p.x,by,13,0,7);g.fill();
     g.fillStyle='#14110F';g.font=`600 14px ${nvFont}`;g.fillText(nums?cur.off:(cur.f===0?'0':cur.f),p.x,by+.5)}
-  // pressed spots: a short glow, and the note's name above it
+  // pressed spots: a short glow, the vibrating string from finger to bridge, and the note's name above it
   for(const f of nvFlashes){const a=Math.max(0,1-(now-f.t0)/NV_FLASH),p=at(f),r=Math.max(7,p.k*1.4);
-    if(f.off===0){const p0=P(0,.35,sz(f.s,0)),p1=P(BR,1.7,sz(f.s,BR));glowLine(p0,p1,6,a)} // an open string pressed or keyed glows whole, fading with the flash
+    glowFrom(f.s,f.off,6,a); // vibrating segment from the finger (or nut if open) down to the bridge
     const gr=g.createRadialGradient(p.x,p.y,0,p.x,p.y,r*2.4);gr.addColorStop(0,`rgba(255,236,214,${.95*a})`);gr.addColorStop(.4,`rgba(232,135,95,${.5*a})`);gr.addColorStop(1,'rgba(232,135,95,0)');
     g.fillStyle=gr;g.beginPath();g.arc(p.x,p.y,r*2.4,0,7);g.fill();
     g.fillStyle=`rgba(255,244,232,${a})`;g.beginPath();g.arc(p.x,p.y,r*.45,0,7);g.fill();
     if(NV.names){const tx=nm(tuning[f.s]+f.off),y=Math.max(14,p.y-r*1.6-10);g.font=`600 13px ${nvFont}`;const w=g.measureText(tx).width+14;
       g.fillStyle=`rgba(20,17,15,${.8*a})`;g.beginPath();g.roundRect?g.roundRect(p.x-w/2,y-11,w,22,11):g.rect(p.x-w/2,y-11,w,22);g.fill();
       g.fillStyle=`rgba(241,231,216,${a})`;g.fillText(tx,p.x,y+.5)}}
+  // Pass 2 of the 3D rigid-bone skeletal hand (OVER the neck & strings):
+  // True rigid phalanx bone capsules + anatomical joint spheres (zero rubber twisting/stretching) + flat barre contact highlight
+  if(!O&&NV.hand&&nvHandSt.on>.01&&nvHandSt.fingers&&nvHandSt.thumb){
+    const ha=nvHandSt.on,fgs=nvHandSt.fingers,th=nvHandSt.thumb,st=nvHandMode();
+    const FCOLS=['','#D95F3B','#4C9668','#DC9B35','#4A7EC0'];
+    // 1. Contact shadows on the fretboard under active pressing fingertips (or full flat barre bar)
+    for(const fg of fgs){
+      if(fg.down<0.15)continue;
+      if(fg.barre){
+        const bx=noteX(fg.off);
+        const s0=P(bx,0.06,fg.barreZ0-0.15),s1=P(bx,0.06,fg.barreZ1+0.15);
+        g.save();g.lineCap='round';g.globalAlpha=ha*fg.down*0.42;
+        g.strokeStyle='#120804';g.lineWidth=Math.max(9,s0.k*1.3);
+        g.beginPath();g.moveTo(s0.x,s0.y);g.lineTo(s1.x,s1.y);g.stroke();
+        g.restore();
+      }else{
+        const sh=P(fg.tip.x,0.06,fg.tip.z),sr=Math.max(5.5,sh.k*1.05);
+        g.save();g.globalAlpha=ha*fg.down*(st===2?0.28:0.44);
+        g.fillStyle='#120804';g.beginPath();g.ellipse(sh.x,sh.y,sr*1.15,sr*0.65,0,0,Math.PI*2);g.fill();
+        g.restore();
+      }
+    }
+    if((th.down||0)>0.15){
+      const ts=P(th.tip.x,0.08,th.tip.z),sr=Math.max(5,ts.k*1.05);
+      g.save();g.globalAlpha=ha*th.down*0.38;
+      g.fillStyle='#120804';g.beginPath();g.ellipse(ts.x,ts.y,sr*1.2,sr*0.65,0,0,Math.PI*2);g.fill();
+      g.restore();
+    }
+    // 2. Render each rigid bone segment (proximal, middle, distal) + spherical knuckle/hinge joints, sorted back-to-front
+    const boneSegs=[];
+    const joints=[];
+    const pushChain=(pts,rBase,rTip,act,fNum,isThumb)=>{
+      for(let i=0;i<pts.length-1;i++){
+        const a=pts[i],b=pts[i+1];
+        const u=(i+0.5)/(pts.length-1);
+        const w=2*(rBase*(1-u)+rTip*u);
+        boneSegs.push({zc:(a.zc+b.zc)/2,a,b,w,act,fNum,isThumb});
+      }
+      for(let i=0;i<pts.length;i++){
+        const p=pts[i],u=i/(pts.length-1);
+        const r=(rBase*(1-u)+rTip*u)*(i===pts.length-1?1.02:1.12);
+        joints.push({zc:p.zc,p,r,act,fNum,isThumb,isTip:i===pts.length-1});
+      }
+    };
+    const tb=P(th.base.x,th.base.y,th.base.z),tm2=P(th.mid.x,th.mid.y,th.mid.z),tt=P(th.tip.x,th.tip.y,th.tip.z);
+    pushChain([tb,tm2,tt],Math.max(4.4,tb.k*0.62),Math.max(3.6,tt.k*0.50),th.down||0,0,true);
+    for(const fg of fgs){
+      const a0=P(fg.mcp.x,fg.mcp.y,fg.mcp.z),a1=P(fg.pip.x,fg.pip.y,fg.pip.z),a2=P(fg.dip.x,fg.dip.y,fg.dip.z),a3=P(fg.tip.x,fg.tip.y,fg.tip.z);
+      const scale=fg.f===4?0.84:fg.f===1?0.96:1.0;
+      pushChain([a0,a1,a2,a3],Math.max(3.8,a0.k*0.52*scale),Math.max(3.0,a3.k*0.42*scale),fg.down,fg.f,false);
+    }
+    boneSegs.sort((u,v)=>v.zc-u.zc);
+    joints.sort((u,v)=>v.zc-u.zc);
+    g.save();g.lineCap='round';
+    for(const bs of boneSegs){
+      const act=bs.act>0.5;
+      g.globalAlpha=ha*(bs.isThumb?(act?0.95:0.58):(act?0.96:0.46));
+      // Outer bone shell / rim
+      g.strokeStyle=st===2
+        ?(act?'rgba(255,216,184,0.92)':'rgba(245,232,216,0.48)')
+        :(act?'rgba(255,238,220,0.45)':'rgba(245,232,216,0.22)');
+      g.lineWidth=bs.w+2.0;
+      g.beginPath();g.moveTo(bs.a.x,bs.a.y);g.lineTo(bs.b.x,bs.b.y);g.stroke();
+      // Rigid bone core gradient
+      const gr=g.createLinearGradient(bs.a.x,bs.a.y,bs.b.x,bs.b.y);
+      if(st===2){
+        if(act){gr.addColorStop(0,'#D9946A');gr.addColorStop(1,'#F4BE96')}
+        else{gr.addColorStop(0,'rgba(245,232,216,0.28)');gr.addColorStop(1,'rgba(245,232,216,0.42)')}
+      }else{
+        if(act){gr.addColorStop(0,'#52423A');gr.addColorStop(1,'#735D52')}
+        else{gr.addColorStop(0,'#392E29');gr.addColorStop(1,'#4F4039')}
+      }
+      g.strokeStyle=gr;g.lineWidth=bs.w;
+      g.beginPath();g.moveTo(bs.a.x,bs.a.y);g.lineTo(bs.b.x,bs.b.y);g.stroke();
+    }
+    // Draw joint spheres (MCP, PIP, DIP) + active fingertip badge / color cap
+    for(const j of joints){
+      const act=j.act>0.5;
+      g.globalAlpha=ha*(j.isThumb?(act?0.96:0.62):(act?0.98:0.50));
+      if(j.isTip){
+        const col=j.isThumb?'#C96A42':(FCOLS[j.fNum]||'#E8875F');
+        g.fillStyle=st===2?(act?'#FFE8D4':'rgba(245,232,216,0.52)'):col;
+        g.beginPath();g.arc(j.p.x,j.p.y,j.r*(act?1.35:0.95),0,Math.PI*2);g.fill();
+        if(act){
+          g.strokeStyle=st===2?'#8A3B2E':'#FFF4EA';g.lineWidth=1.8;g.stroke();
+          g.fillStyle=st===2?'#2B150C':'#FFF';
+          g.font=`700 ${Math.max(9,Math.min(12,j.r*1.55))}px ${nvFont}`;
+          g.fillText(j.isThumb?'T':String(j.fNum),j.p.x,j.p.y+0.5);
+        }
+      }else{
+        g.fillStyle=st===2?(act?'#F5CCA8':'rgba(245,232,216,0.58)'):(act?'#8C7466':'#5B4B43');
+        g.beginPath();g.arc(j.p.x,j.p.y,j.r*0.92,0,Math.PI*2);g.fill();
+        g.strokeStyle=st===2?'rgba(255,244,232,0.55)':'rgba(245,232,216,0.22)';
+        g.lineWidth=1;g.stroke();
+      }
+    }
+    g.restore();
+  }
   if(!O)nvDrawStrip();
 }
 /* the strip under the neck: the song's tab (or its notes on a staff) scrolling past a playhead, the same px per beat in both */
@@ -264,6 +485,7 @@ if(window.ResizeObserver){const ro=new ResizeObserver(()=>nvSize());ro.observe($
     ptrs.set(ev.pointerId,{x:ev.clientX,y:ev.clientY});try{cv.setPointerCapture(ev.pointerId)}catch(_){}
     if(ptrs.size===2){const m=two();G={d0:m.d,z0:nvMag,x0:m.x,y0:m.y,lx:m.x,ly:m.y,moved:false}}
     const r=cv.getBoundingClientRect(),h=KNeck.hitNote(nvCamera||nvCamAt(performance.now()),ev.clientX-r.left,ev.clientY-r.top);if(!nvReach(h))return;
+    nvPtrHeld.set(ev.pointerId,{s:h.s,off:h.off});
     pluck(tuning[h.s]+h.off,0,h.s);nvFlash(h.s,h.off)});
   cv.addEventListener('pointermove',ev=>{if(!ptrs.has(ev.pointerId))return;ptrs.set(ev.pointerId,{x:ev.clientX,y:ev.clientY});
     if(!G||ptrs.size<2)return;const m=two();
@@ -275,7 +497,7 @@ if(window.ResizeObserver){const ro=new ResizeObserver(()=>nvSize());ro.observe($
     const c=nvCamera||nvCamAt(performance.now()),a=KNeck.project(c,c.tx,0,0),b=KNeck.project(c,c.tx+1,0,0),dx=b.x-a.x,dy=b.y-a.y,L2=dx*dx+dy*dy;
     if(L2>1e-6){nvPan-=((m.x-G.lx)*dx+(m.y-G.ly)*dy)/L2;nvPan=Math.max(-50,Math.min(70,nvPan))}
     G.lx=m.x;G.ly=m.y;nvKick()});
-  const up=ev=>{ptrs.delete(ev.pointerId);if(ptrs.size<2)G=null};
+  const up=ev=>{ptrs.delete(ev.pointerId);nvPtrHeld.delete(ev.pointerId);if(ptrs.size<2)G=null;nvKick()};
   cv.addEventListener('pointerup',up);cv.addEventListener('pointercancel',up);
   cv.addEventListener('contextmenu',e=>e.preventDefault());
 })();
@@ -284,7 +506,9 @@ function nvSync(){if(typeof nvTuneSync==="function")nvTuneSync();
   document.querySelectorAll('[data-nvshow]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.nvshow===NV.show)));
   document.querySelectorAll('[data-nvneck]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.nvneck===NV.neck)));
   document.querySelectorAll('[data-nvbg]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.nvbg===NV.bg)));
-  $('nvZoom').value=Math.round(NV.zoom*100);$('nvNames').checked=NV.names;$('nvReal').checked=soundMode==='komuz'}
+  $('nvZoom').value=Math.round(NV.zoom*100);$('nvNames').checked=NV.names;$('nvHand').checked=NV.hand;$('nvReal').checked=soundMode==='komuz';
+  document.querySelectorAll('[data-nvhs]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.nvhs===NV.handStyle)));
+  if($('nvHandStyle'))$('nvHandStyle').hidden=!NV.hand}
 function nvSetView(v){if(v===NV.view||!KNeck.VIEWS[v])return;nvPan=0;nvMag=1;NVC.from=nvView();NVC.to=KNeck.VIEWS[v];NVC.blend=0;NV.view=v;nvSave();nvSync();nvKick();if(typeof nvQCamSync==='function')nvQCamSync()}
 document.querySelectorAll('[data-nvview]').forEach(b=>b.onclick=()=>nvSetView(b.dataset.nvview));
 /* the painted backdrop (KLLaunch.backdrop), painted once per size and choice */
@@ -297,6 +521,8 @@ document.querySelectorAll('[data-nvneck]').forEach(b=>b.onclick=()=>{NV.neck=b.d
 document.querySelectorAll('[data-nvshow]').forEach(b=>b.onclick=()=>{NV.show=b.dataset.nvshow;nvSave();nvSync();nvKick()});
 $('nvZoom').oninput=()=>{NV.zoom=Number($('nvZoom').value)/100;nvSave();nvKick()};
 $('nvNames').onchange=()=>{NV.names=$('nvNames').checked;nvSave();nvKick()};
+$('nvHand').onchange=()=>{NV.hand=$('nvHand').checked;nvSave();nvSync();nvKick()};
+document.querySelectorAll('[data-nvhs]').forEach(b=>b.onclick=()=>{NV.handStyle=b.dataset.nvhs;nvSave();nvSync();nvKick()});
 $('nvReal').onchange=()=>setSound($('nvReal').checked?'komuz':'simple');
 /* ---- play along: the song from the Play screen (staffNotes) on KNeck's beat clock, read against the audio clock.
    Playback is the Transport owner 'along'; a 25 ms timer queues the notes due in the next 0.2 s. ---- */
