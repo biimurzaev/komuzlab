@@ -51,6 +51,15 @@ const nvBand={a:0,b:0,on:0};
 const nvHandSt={on:0,fingers:null,thumb:null,palm:null,wrist:null,metacarpals:null};
 const nvPtrHeld=new Map(); // live pointer holds on the 3D neck: pointerId -> { s, off }
 let nvFreeWin=1; // sticky hand position during free play: stays locked while held notes fit in [w..w+3]
+let nvIdleT=0; // idle animation clock (seconds since last note/tap)
+let nvConfuse=null; // { f: 1..4, t0: sec, off, s } when trying to play an unreachable note
+const NV_CONFUSE_DUR=1.45;
+function nvTriggerConfuse(s,off){
+  const f=off<nvFreeWin?1:4;
+  nvConfuse={f,s,off,t0:nvSec()};
+  nvIdleT=0;
+  nvKick();
+}
 const nvHandMode=()=>{try{const m=/[?&]handStyle=(2|3|ghost|color)/.exec(location.search);if(m)return m[1]==='3'||m[1]==='color'?3:2}catch(e){}return NV.handStyle==='color'?3:2};
 function nvLiveHeld(){
   const list=[];
@@ -70,6 +79,7 @@ function nvHandTarget(){
   // - Normal tapped notes linger gently (NV_FLASH = 0.6s) so you can clearly see which finger played
   // - Sliding/moving to a new fret on the SAME string drops the old finger immediately (no double-finger tangle)
   if(!nvPlaying&&(held.length||activeFl.length)){
+    nvIdleT=0;
     const byStr=new Map();
     for(const f of activeFl)byStr.set(f.s,{s:f.s,off:f.off,t0:f.t0});
     for(const h of held)byStr.set(h.s,{s:h.s,off:h.off,t0:nvSec()});
@@ -82,7 +92,11 @@ function nvHandTarget(){
     const ex=notes.slice(0,-1).map(toNote);
     return KNeck.handPose({...main,ex},nvFreeWin);
   }
-  if(nvNow&&nvNow.cur){nvFreeWin=nvNow.win;return KNeck.handPose(nvNow.cur,nvNow.win)}
+  if(nvNow&&nvNow.cur){
+    nvFreeWin=Math.max(1,Math.min(11,nvNow.win||1));
+    if(nvPlaying)nvIdleT=0;
+    return KNeck.handPose(nvNow.cur,nvFreeWin);
+  }
   return KNeck.handPose(null,nvFreeWin);
 }
 function nvEasePt(a,b,k){
@@ -129,6 +143,10 @@ function nvStep(dt){
   nvGlow=Math.max(0,nvGlow-dt*2.5);if(nvGlow>0)easing=true;
   nvFlashes=nvLit(nvFlashes,nvSec());
   // Ease the 3D playing hand smoothly toward the current note or tapped spot
+  const nowS=nvSec();
+  if(nvConfuse&&nowS-nvConfuse.t0>=NV_CONFUSE_DUR)nvConfuse=null;
+  const idleActive=NV.hand&&!nvPlaying&&!nvFlashes.length&&!nvLiveHeld().length&&!rm&&!LITE;
+  if(idleActive){nvIdleT+=dt;easing=true}else nvIdleT=0;
   const ht=NV.hand?nvHandTarget():null;
   if(ht){
     const hk=rm?1:Math.min(1,dt*14);
@@ -147,17 +165,58 @@ function nvStep(dt){
       const td=nvEase(nvHandSt.thumb.down||0,ht.thumb.down?1:0,rm?1:Math.min(1,dt*16));
       if(td!==(ht.thumb.down?1:0))easing=true;
       nvHandSt.thumb.down=td;
+      // 3 subtle idle animations cycled softly when waiting to play:
+      // 1) Breathing hover wave, 2) Playful finger-drum ripple (1->2->3->4), 3) Quick stretch & relax
+      const cycle=nvIdleT%18;
       for(let i=0;i<4;i++){
         const curM=nvHandSt.metacarpals[i],tgtM=ht.metacarpals[i];
         if(nvEasePt(curM.from,tgtM.from,hk))easing=true;
         if(nvEasePt(curM.to,tgtM.to,hk))easing=true;
         const curF=nvHandSt.fingers[i],tgtF=ht.fingers[i];
         curF.barre=tgtF.barre;curF.barreZ0=tgtF.barreZ0;curF.barreZ1=tgtF.barreZ1;curF.off=tgtF.off;
+        let tipT={...tgtF.tip},dipT={...tgtF.dip},pipT={...tgtF.pip};
+        if(idleActive&&!tgtF.down){
+          // Anim 1: gentle breathing wave (continuous)
+          const breath=Math.sin(nvIdleT*2.1+i*0.55)*0.22;
+          tipT.y+=breath;dipT.y+=breath*0.65;pipT.y+=breath*0.4;
+          // Anim 2: playful impatient finger drum (seconds 5..8 of every 18s cycle)
+          if(cycle>=5&&cycle<8.2){
+            const ph=(cycle-5)-i*0.28;
+            if(ph>0&&ph<0.55){
+              const tap=Math.sin((ph/0.55)*Math.PI);
+              tipT.y-=tap*1.05;dipT.y-=tap*0.55;
+            }
+          }
+          // Anim 3: subtle musician hand stretch (seconds 12..15 of every 18s cycle)
+          if(cycle>=12&&cycle<15){
+            const stAmt=Math.sin(((cycle-12)/3)*Math.PI);
+            const spread=(i-1.5)*0.48*stAmt;
+            tipT.x+=spread;dipT.x+=spread*0.6;
+            tipT.y+=stAmt*0.35;
+          }
+        }
+        // Confused "can't reach" animation: wiggle reaching (0..0.65s), then curl back & scratch the neighbor finger (0.65..1.45s)
+        if(nvConfuse&&curF.f===nvConfuse.f){
+          easing=true;
+          const ct=nowS-nvConfuse.t0;
+          const nb=nvHandSt.fingers[curF.f===4?2:1]; // nearest neighbor finger (3 for pinkie, 2 for index)
+          if(ct<0.65){
+            const dir=curF.f===4?1:-1;
+            const wig=Math.sin(ct*34)*0.48;
+            tipT={x:tgtF.tip.x+dir*2.2+wig*0.5,y:tgtF.tip.y-0.55+Math.abs(wig)*0.55,z:tgtF.tip.z+wig*0.35};
+            dipT={x:tgtF.dip.x+dir*1.4+wig*0.3,y:tgtF.dip.y-0.25,z:tgtF.dip.z+wig*0.2};
+            pipT={x:tgtF.pip.x+dir*0.7,y:tgtF.pip.y,z:tgtF.pip.z};
+          }else if(nb){
+            const sc=Math.sin((ct-0.65)*26)*0.42;
+            tipT={x:nb.pip.x+sc*0.45,y:nb.pip.y+0.55+Math.abs(sc)*0.3,z:nb.pip.z+0.25};
+            dipT={x:(tipT.x+tgtF.pip.x)/2,y:tipT.y+0.65,z:(tipT.z+tgtF.pip.z)/2};
+          }
+        }
         // Direct rigid joint easing (zero artificial noodle hop distortion)
         if(nvEasePt(curF.mcp,tgtF.mcp,hk))easing=true;
-        if(nvEasePt(curF.pip,tgtF.pip,hk))easing=true;
-        if(nvEasePt(curF.dip,tgtF.dip,hk))easing=true;
-        if(nvEasePt(curF.tip,tgtF.tip,hk))easing=true;
+        if(nvEasePt(curF.pip,pipT,hk))easing=true;
+        if(nvEasePt(curF.dip,dipT,hk))easing=true;
+        if(nvEasePt(curF.tip,tipT,hk))easing=true;
         const dn=nvEase(curF.down,tgtF.down?1:0,rm?1:Math.min(1,dt*16));
         if(dn!==(tgtF.down?1:0))easing=true;
         curF.down=dn;
@@ -417,6 +476,22 @@ function nvDraw(tm){
         g.lineWidth=1;g.stroke();
       }
     }
+    // Draw a tiny playful "?" bubble above the confused finger while it scratches its neighbor
+    if(nvConfuse&&nvHandSt.fingers){
+      const cf=nvHandSt.fingers[nvConfuse.f-1];
+      if(cf){
+        const ct=now-nvConfuse.t0;
+        if(ct>0.2&&ct<NV_CONFUSE_DUR){
+          const fade=ct<0.35?(ct-0.2)/0.15:ct>NV_CONFUSE_DUR-0.25?(NV_CONFUSE_DUR-ct)/0.25:1;
+          const qp=P(cf.tip.x,cf.tip.y+2.2,cf.tip.z);
+          g.save();g.globalAlpha=Math.max(0,Math.min(1,fade))*ha;
+          g.fillStyle='#F1E7D8';g.beginPath();g.arc(qp.x,qp.y-10,10,0,Math.PI*2);g.fill();
+          g.fillStyle='#8A3B2E';g.font=`700 13px ${nvFont}`;
+          g.fillText('?',qp.x,qp.y-9.5);
+          g.restore();
+        }
+      }
+    }
     g.restore();
   }
   if(!O)nvDrawStrip();
@@ -484,7 +559,9 @@ if(window.ResizeObserver){const ro=new ResizeObserver(()=>nvSize());ro.observe($
   cv.addEventListener('pointerdown',ev=>{if(!pOpen)return;ev.preventDefault();
     ptrs.set(ev.pointerId,{x:ev.clientX,y:ev.clientY});try{cv.setPointerCapture(ev.pointerId)}catch(_){}
     if(ptrs.size===2){const m=two();G={d0:m.d,z0:nvMag,x0:m.x,y0:m.y,lx:m.x,ly:m.y,moved:false}}
-    const r=cv.getBoundingClientRect(),h=KNeck.hitNote(nvCamera||nvCamAt(performance.now()),ev.clientX-r.left,ev.clientY-r.top);if(!nvReach(h))return;
+    const r=cv.getBoundingClientRect(),h=KNeck.hitNote(nvCamera||nvCamAt(performance.now()),ev.clientX-r.left,ev.clientY-r.top);
+    if(!h)return;
+    if(!nvReach(h)){nvTriggerConfuse(h.s,h.off);return}
     nvPtrHeld.set(ev.pointerId,{s:h.s,off:h.off});
     pluck(tuning[h.s]+h.off,0,h.s);nvFlash(h.s,h.off)});
   cv.addEventListener('pointermove',ev=>{if(!ptrs.has(ev.pointerId))return;ptrs.set(ev.pointerId,{x:ev.clientX,y:ev.clientY});
