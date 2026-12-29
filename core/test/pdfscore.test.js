@@ -107,3 +107,43 @@ test('readVectorPages: beams turn black noteheads into 8th (1 beam) and 16th (2 
   const r = P.readVectorPages([{ items, barlines: [], beams }], { part: 'upper' });
   assert.deepEqual(r.notes.map(n => n.b), [0.5, 0.5, 0.25, 0.25, 1]);
 });
+
+test('readVectorPages: wide-spaced grand staff without font brace and odd staff count still separates upper & lower', () => {
+  const fs = 20; // sp = 5; gap = 95 = 19*sp (> 16*sp) and NO \uE000 brace, 5 staves (odd)
+  const items = [
+    // System 1: solo treble (y=750)
+    item('\uE050', 50, 750, fs),
+    item('\uE0A4', 100, yOf(750, 5, fs), fs), // E5 = 76
+    // System 2: wide treble (y=600) + bass (y=505)
+    item('\uE050', 50, 600, fs),
+    item('\uE0A4', 100, yOf(600, 4, fs), fs), // D5 = 74
+    item('\uE062', 50, 505, fs),
+    item('\uE0A4', 100, yOf(505, 0, fs), fs), // F3 = 53
+    // System 3: wide treble (y=360) + bass (y=265)
+    item('\uE050', 50, 360, fs),
+    item('\uE0A4', 100, yOf(360, 3, fs), fs), // C5 = 72
+    item('\uE062', 50, 265, fs),
+    item('\uE0A4', 100, yOf(265, -2, fs), fs), // D3 = 50
+  ];
+  const up = P.readVectorPages([{ items, barlines: [], beams: [] }], { part: 'upper' });
+  const lo = P.readVectorPages([{ items, barlines: [], beams: [] }], { part: 'lower' });
+  assert.deepEqual(up.notes.map(n => n.m), [76, 74, 72], 'upper must not mix in bass notes');
+  assert.deepEqual(lo.notes.map(n => n.m), [53, 50], 'lower must only read bass staves');
+});
+
+test('readVectorPages: explicit staffPick selects exact staff indices and returns layout', () => {
+  const fs = 20;
+  const items = [
+    item('\uE050', 50, 600, fs),
+    item('\uE0A4', 100, yOf(600, 5, fs), fs), // E5 = 76 (staff 0)
+    item('\uE062', 50, 510, fs),
+    item('\uE0A4', 100, yOf(510, 0, fs), fs), // F3 = 53 (staff 1)
+    item('\uE050', 50, 360, fs),
+    item('\uE0A4', 100, yOf(360, 3, fs), fs), // C5 = 72 (staff 2)
+  ];
+  const r = P.readVectorPages([{ items, barlines: [], beams: [] }], { staffPick: [[1]] });
+  assert.deepEqual(r.notes.map(n => n.m), [53]);
+  assert.ok(Array.isArray(r.layout) && r.layout[0].length === 3);
+  assert.equal(r.layout[0][1].selected, true);
+  assert.equal(r.layout[0][0].selected, false);
+});

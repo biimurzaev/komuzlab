@@ -230,20 +230,47 @@ function interpret(events,carry,opts){const low=!!(opts&&opts.low);
 }
 
 /* ---------- whole pages ---------- */
-/* pages: [{gray,w,h}] -> {notes, badBars, pagesWithMusic, staves:[[notes per staff] per page]} */
-/* opts.part: "upper" (default) or "lower" staff of a piano grand staff */
-function readPages(pages,onProgress,opts){const lowerPart=!!(opts&&opts.part==="lower");
-  let carry={sharps:0,num:null,den:null,meas:0,secStarts:[]};const notes=[],perPage=[];let badBars=0,withMusic=0;
+/* pages: [{gray,w,h}] -> {notes, badBars, pagesWithMusic, staves:[[notes per staff] per page], layout} */
+/* opts.part: "upper" (default), "lower", or "all"; opts.staffPick: optional [[idx,...], ...] per page */
+function readPages(pages,onProgress,opts){
+  const wantPart=(opts&&opts.part==="lower")?"lower":(opts&&opts.part==="all")?"all":"upper";
+  const lowerPart=wantPart==="lower";
+  const staffPick=opts&&Array.isArray(opts.staffPick)?opts.staffPick:null;
+  let carry={sharps:0,num:null,den:null,meas:0,secStarts:[]};const notes=[],perPage=[],layout=[];let badBars=0,withMusic=0;
   pages.forEach((p,pi)=>{
     if(onProgress)onProgress(pi,pages.length);
     let pg=prep(p.gray,p.w,p.h),st=findStaves(pg);
     // screenshots: thin grey lines need a higher cutoff; keep whichever finds more staves
     {const pm=prep(p.gray,p.w,p.h,{mid:true}),sm=findStaves(pm);if(sm.length>st.length){pg=pm;st=sm}}
-    // piano grand staff: staves joined by a system line at the left; the melody is the upper staff
-    const joined=(a,b)=>{const top=Math.round(a.y[4]),bot=Math.round(b.y[0]),x0=Math.min(a.x0,b.x0);if(bot-top>a.sp*12)return false;
-      for(let x=Math.max(0,x0-Math.round(a.sp));x<=x0+Math.round(a.sp*0.6);x++){let n=0;for(let y=top;y<=bot;y++)n+=pg.bin[y*pg.w+x];if(n>=(bot-top+1)*0.9)return true}return false};
-    const isLow=[];st.forEach((s,i)=>{isLow[i]=i>0&&!isLow[i-1]&&joined(st[i-1],s)});
-    st=st.filter((s,i)=>lowerPart?!isLow[i+1]:!isLow[i]);
+    // piano grand staff: staves joined by a left system line/brace OR clear bimodal vertical gap clustering
+    const joined=(a,b)=>{const top=Math.round(a.y[4]),bot=Math.round(b.y[0]),x0=Math.min(a.x0,b.x0);if(bot-top>a.sp*16||bot<=top)return false;
+      for(let x=Math.max(0,x0-Math.round(a.sp*2.2));x<=Math.min(pg.w-1,x0+Math.round(a.sp*0.8));x++){let n=0;for(let y=top;y<=bot;y++)n+=pg.bin[y*pg.w+x];if(n>=(bot-top+1)*0.8)return true}return false};
+    const isLow=new Array(st.length).fill(false);
+    st.forEach((s,i)=>{isLow[i]=i>0&&!isLow[i-1]&&joined(st[i-1],s)});
+    // Fallback when left barline/brace is missing or curved: detect bimodal intra-pair vs inter-system gaps
+    if(!isLow.some(Boolean)&&st.length>=4){
+      const gaps=[];for(let i=0;i+1<st.length;i++)gaps.push(st[i+1].y[0]-st[i].y[4]);
+      const minG=Math.min(...gaps),maxG=Math.max(...gaps);
+      if(minG<maxG*0.75&&minG<st[0].sp*16){
+        const cut=(minG+maxG)/2;
+        for(let i=1;i<st.length;i++)if(!isLow[i-1]&&gaps[i-1]<=cut)isLow[i]=true;
+      }
+    }
+    const roles=st.map((_,i)=>isLow[i]?'lower':isLow[i+1]?'upper':'solo');
+    const hasLower=roles.includes('lower');
+    const explicit=staffPick&&Array.isArray(staffPick[pi])?new Set(staffPick[pi]):null;
+    const selIdx=[];
+    st.forEach((_,i)=>{
+      let sel=false;
+      if(explicit)sel=explicit.has(i);
+      else if(wantPart==='all')sel=true;
+      else if(lowerPart)sel=hasLower?roles[i]==='lower':true;
+      else sel=roles[i]!=='lower';
+      if(sel)selIdx.push(i);
+    });
+    const selSet=new Set(selIdx);
+    layout.push(st.map((s,i)=>({idx:i,role:roles[i],y0:s.y[0],y4:s.y[4],x0:s.x0,x1:s.x1,sp:s.sp,pageW:pg.w,pageH:pg.h,selected:selSet.has(i)})));
+    st=selIdx.map(i=>st[i]);
     const evs=st.map(s=>readStaff(pg,s));
     // key signatures: a staff that disagrees with neighbours that agree is a misread
     const ks=evs.map(e=>{const k=e.find(x=>x.t==='key');return k?k.sharps:0});
@@ -258,7 +285,7 @@ function readPages(pages,onProgress,opts){const lowerPart=!!(opts&&opts.part==="
     if(st.length&&staffNotes.some(n=>n.length))withMusic++;
     perPage.push(staffNotes);
   });
-  return {notes,badBars,pagesWithMusic:withMusic,staves:perPage,sectionBars:carry.secStarts};
+  return {notes,badBars,pagesWithMusic:withMusic,staves:perPage,sectionBars:carry.secStarts,layout};
 }
 /* time-signature digit from a component: nearest stored template (TEMPLATES.digits), else null */
 function digit(comps,c,W){const T=OMR_T.digits;if(!T)return null;const g=sampleComp(comps,c,W,8,12);let best=null,bd=1e9;for(const k in T){const t=T[k];let d=0;for(let i=0;i<96;i++)d+=(t[i]-g[i])**2;if(d<bd){bd=d;best=+k}}return best}

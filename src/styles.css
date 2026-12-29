@@ -395,9 +395,15 @@ details.edit[open] summary::before{transform:rotate(45deg)}
 #tabRec .msg{color:var(--ink)}
 #lineInfo{flex:1;text-align:center}
 #octVal{min-width:2.5em;text-align:center}
-.sheet-out{color:var(--ink);background:var(--surface);border:1px solid var(--line);border-radius:var(--radius-xl);padding:var(--space-75) var(--space-50);overflow-x:auto}
-.sheet-out svg path,.sheet-out svg text{fill:var(--ink)}
-.sheet-out svg .abcjs-annotation{fill:var(--accent)}
+.sheet-view{display:flex;flex-direction:column;gap:10px}
+.sheet-bar{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px;padding:8px 12px;background:var(--surface);border:1px solid var(--line);border-radius:var(--radius-l)}
+.sheet-tools{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.sheet-zoom{display:inline-flex;align-items:center;gap:4px}
+.zoom-label{font-size:12px;font-weight:600;min-width:38px;text-align:center;font-variant-numeric:tabular-nums;color:var(--muted)}
+.sheet-shell{background:#fff;border:1px solid var(--line);border-radius:var(--radius-xl);box-shadow:0 2px 10px rgba(42,33,28,.06);padding:18px 14px 32px;overflow-x:auto}
+.osmd-wrap{position:relative;min-height:240px;cursor:pointer;color:#111}
+#sheetOut img[id^="cursorImg"]{background-color:var(--accent)!important;opacity:.82!important;width:3px!important;border-radius:2px;pointer-events:none}
+@media print{.sheet-bar,.sheet-view>.msg{display:none!important}.sheet-shell{border:0;box-shadow:none;padding:0;overflow:visible}#sheetOut img[id^="cursorImg"]{display:none!important}}
 [data-screen=play].wrap{max-width:1180px}
 .vw-bar{display:flex;gap:var(--space-75);align-items:stretch;position:relative}
 .vw-bar>.seg{flex:1;min-width:0}
@@ -414,7 +420,36 @@ details.edit[open] summary::before{transform:rotate(45deg)}
 /* ---------- write (sheet editor) ---------- */
 /* touch-action:none: one finger on the staff places a note (no page scroll), two fingers pinch-zoom and pan (handled
    in JS); the page still scrolls by dragging anywhere outside the staff */
-.wr-staff{min-width:0;overflow-x:auto;overflow-y:hidden;background:var(--surface);color:var(--ink);border:1px solid var(--line);border-radius:var(--radius-xl);-webkit-overflow-scrolling:touch;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+.wr-staff{position:relative;min-width:0;overflow-x:auto;overflow-y:hidden;background:var(--surface);color:var(--ink);border:1px solid var(--line);border-radius:var(--radius-xl);-webkit-overflow-scrolling:touch;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+.wr-staff.wr-drawing{border-color:var(--accent);box-shadow:0 0 0 2px rgba(138,59,46,.14)}
+.wr-ink{position:absolute;top:0;left:0;z-index:4;touch-action:none;cursor:crosshair}
+.wr-ink[hidden]{display:none}
+.wr-draw-btn[aria-pressed="true"]{background:var(--accent);color:#FBF7F1;border-color:var(--accent)}
+.wr-draw-hint{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:0;font-size:.82rem;color:var(--muted);background:var(--accent-soft);border-radius:var(--radius-lg);padding:6px 10px}
+.wr-draw-hint[hidden]{display:none}
+.wr-guide-link{flex-shrink:0;border:1px solid var(--accent);background:var(--surface);color:var(--accent);border-radius:999px;font-size:.78rem;font-weight:600;padding:2px 9px;cursor:pointer}
+.wr-guide-link:hover{background:var(--accent);color:#FBF7F1}
+.wr-ink-toast{position:fixed;z-index:80;transform:translate(-50%,-100%);pointer-events:none;background:var(--ink);color:#FBF7F1;font-size:.82rem;font-weight:500;padding:5px 10px;border-radius:999px;opacity:0;transition:opacity .16s ease}
+.wr-ink-toast.show{opacity:.95}
+.wr-ink-toast[hidden]{display:none}
+.wr-guide-back{position:fixed;inset:0;z-index:90;background:rgba(28,22,19,.45);display:flex;align-items:center;justify-content:center;padding:16px}
+.wr-guide-back[hidden]{display:none}
+.wr-guide{width:min(420px,100%);background:var(--surface);color:var(--ink);border:1px solid var(--line-strong);border-radius:20px;box-shadow:0 20px 50px -18px rgba(28,22,19,.45);padding:18px;display:flex;flex-direction:column;gap:12px}
+.wr-guide-top{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.wr-guide-top h3{margin:0;font-size:1.05rem}
+.wr-guide-x{border:0;background:none;color:var(--muted);font-size:1.3rem;line-height:1;padding:4px 8px;border-radius:8px;cursor:pointer}
+.wr-guide-x:hover{background:var(--accent-soft);color:var(--ink)}
+.wr-guide-stage{background:#FBF7F1;border:1px solid var(--line);border-radius:14px;padding:12px;display:flex;align-items:center;justify-content:center;min-height:140px}
+.wr-guide-stage svg{width:100%;max-width:340px;height:124px;display:block}
+.wr-guide-stroke{stroke:#8A3B2E;stroke-width:3.5;stroke-linecap:round;stroke-linejoin:round;fill:none;stroke-dasharray:260;stroke-dashoffset:260;animation:wrInkDemo 1.9s ease-in-out infinite}
+.wr-guide-stroke.d2{animation-delay:.45s}
+@keyframes wrInkDemo{0%{stroke-dashoffset:260;opacity:0}12%{opacity:1}60%{stroke-dashoffset:0;opacity:1}85%{stroke-dashoffset:0;opacity:1}100%{stroke-dashoffset:0;opacity:0}}
+.wr-guide-step{margin:0;font-size:.98rem;font-weight:600}
+.wr-guide-desc{margin:0;font-size:.88rem;line-height:1.45;color:var(--muted)}
+.wr-guide-dots{display:flex;align-items:center;justify-content:center;gap:6px}
+.wr-guide-dot{width:8px;height:8px;border-radius:50%;border:0;padding:0;background:var(--line-strong);cursor:pointer;transition:transform .15s,background-color .15s}
+.wr-guide-dot.on{background:var(--accent);transform:scale(1.25)}
+.wr-guide-foot{display:flex;align-items:center;justify-content:space-between;gap:8px}
 .wr-staff:empty{min-height:104px}
 .wr-staff svg{display:block}
 .wr-staff .wr-playing path,.wr-staff .wr-playing rect{fill:var(--accent)!important;stroke:var(--accent)!important}
@@ -785,6 +820,21 @@ body.on-launch .topbar,body.on-launch .skip{display:none}
 .hum-tempo .pgnum{width:4.5em;text-align:center}
 .hum-pm{width:40px;min-height:40px;padding:0}
 .hum-tempo .btn{min-height:40px}
+
+/* Sheet import visual staff & part picker */
+.sh-staff-box{display:flex;flex-direction:column;gap:10px;padding:12px;border-radius:var(--radius-lg);border:1px solid var(--line-strong);background:var(--paper)}
+.sh-staff-head{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.sh-staff-stage{position:relative;width:100%;max-width:560px;border-radius:var(--radius-md);overflow:hidden;border:1px solid var(--line-strong);background:#fff;box-shadow:0 1px 4px rgba(24,20,16,.06)}
+.sh-staff-stage canvas{display:block;width:100%;height:auto}
+.sh-staff-ov{position:absolute;inset:0;pointer-events:none}
+.sh-staff-band{position:absolute;left:1.5%;width:97%;border-radius:6px;cursor:pointer;pointer-events:auto;transition:background .14s ease,border-color .14s ease,opacity .14s ease;display:flex;align-items:flex-start;justify-content:flex-end;padding:2px 4px;border:2px solid transparent}
+.sh-staff-band.on{background:rgba(138,59,46,.14);border-color:rgba(138,59,46,.82)}
+.sh-staff-band.on:hover{background:rgba(138,59,46,.22)}
+.sh-staff-band.off{background:rgba(120,113,108,.12);border:1.5px dashed rgba(120,113,108,.55);opacity:.78}
+.sh-staff-band.off:hover{opacity:1;background:rgba(138,59,46,.10);border-color:rgba(138,59,46,.5)}
+.sh-staff-tag{font-size:11px;font-weight:600;line-height:1.2;padding:2px 7px;border-radius:999px;white-space:nowrap;box-shadow:0 1px 2px rgba(0,0,0,.12)}
+.sh-staff-band.on .sh-staff-tag{background:var(--accent);color:#fff}
+.sh-staff-band.off .sh-staff-tag{background:rgba(255,255,255,.94);color:var(--muted);border:1px solid var(--line-strong)}
 .hum-vol{display:flex;align-items:center;gap:var(--space-75);align-self:stretch}
 .hum-vol input{flex:1;min-width:96px}
 .hum-vol .caption-4{min-width:7em;color:var(--muted)}
@@ -1217,12 +1267,7 @@ body:not(.wr-full) .fab-play[data-mode="write"]{display:none!important}
   [data-screen="write"] .cr-tile small{flex-basis:100%;padding-left:36px}
 }
 
-/* ---------- Interactive Sheet Music (MuseScore-style cursor & click-to-play) ---------- */
-.sheet-out svg .sh-nt{cursor:pointer;transition:fill .12s ease}
-.sheet-out svg .sh-nt:hover,.sheet-out svg .sh-nt:hover path,.sheet-out svg .sh-nt:hover text{fill:var(--accent)!important}
-.sheet-out svg .sh-nt.sh-now,.sheet-out svg .sh-nt.sh-now path,.sheet-out svg .sh-nt.sh-now text{fill:var(--accent)!important;stroke:var(--accent)}
-.sheet-out svg .sh-cur{fill:rgba(138,59,46,.16);stroke:rgba(138,59,46,.6);stroke-width:1.5;pointer-events:none;transition:x .08s ease-out,y .12s ease-out,width .08s ease-out,height .12s ease-out}
-@media (prefers-reduced-motion:reduce){.sheet-out svg .sh-cur{transition:none}}
+/* (old abcjs sheet cursor rules replaced by HandSplit OSMD .sheet-shell / #sheetOut above) */
 
 /* ---------- Intro: Open the lab on the right side ---------- */
 .kl-copy .kl-row{width:100%;justify-content:space-between;align-items:center}

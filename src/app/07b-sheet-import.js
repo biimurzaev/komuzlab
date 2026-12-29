@@ -29,14 +29,44 @@ function autoSections(rows,bars){
   starts.forEach(m=>{const i=rows.findIndex(r=>(r[4]||0)>=m);if(i>0&&!rows[i][2])rows[i][2]='Part '+L[++k%L.length]});
   return rows;
 }
-function parseMusicXML(txt){
+function parseMusicXML(txt,pick){
   const doc=new DOMParser().parseFromString(txt,'application/xml');
   if(doc.getElementsByTagName('parsererror').length)throw new Error('This file is not valid MusicXML.');
   const q=(el,sel)=>el.querySelector(sel);
   const title=(q(doc,'work-title')||q(doc,'movement-title')||{}).textContent||'';
   const parts=[...doc.querySelectorAll('part')];if(!parts.length)throw new Error('No music found in this file.');
-  const pitched=p=>p.querySelectorAll('note pitch').length;
-  const part=parts.find(p=>pitched(p))||parts[0];
+  const partNames={};
+  doc.querySelectorAll('part-list score-part').forEach(sp=>{const id=sp.getAttribute('id');const pn=(q(sp,'part-name')||{}).textContent||'';if(id)partNames[id]=pn.trim()});
+  // Enumerate all pitched (partIdx, staffNum) combinations so the user can choose exactly which staff/part to import
+  const choices=[];
+  parts.forEach((p,pi)=>{
+    const byStaff=new Map();
+    p.querySelectorAll('note').forEach(n=>{
+      if(q(n,'grace')||q(n,'cue')||q(n,'rest'))return;
+      const pt=q(n,'pitch');if(!pt)return;
+      const sn=Number((q(n,'staff')||{}).textContent||'1')||1;
+      const m=12*(Number(q(pt,'octave').textContent)+1)+STEPS[q(pt,'step').textContent.trim()]+Math.round(Number((q(pt,'alter')||{}).textContent||0));
+      if(!byStaff.has(sn))byStaff.set(sn,{count:0,lo:m,hi:m});
+      const st=byStaff.get(sn);st.count++;if(m<st.lo)st.lo=m;if(m>st.hi)st.hi=m;
+    });
+    const pname=partNames[p.getAttribute('id')]||`Part ${pi+1}`;
+    const staffNums=[...byStaff.keys()].sort((a,b)=>a-b);
+    staffNums.forEach(sn=>{
+      const st=byStaff.get(sn);
+      const staffLabel=staffNums.length>1?(sn===1?'Upper staff':sn===2?'Lower staff':`Staff ${sn}`):'';
+      choices.push({key:`${pi}:${sn}`,partIdx:pi,staffNum:sn,label:[pname,staffLabel].filter(Boolean).join(' · '),count:st.count,lo:st.lo,hi:st.hi});
+    });
+  });
+  const chosen=(pick&&choices.find(c=>c.key===pick))||choices[0]||{key:'0:1',partIdx:0,staffNum:1,label:'Part 1',count:0};
+  const part=parts[chosen.partIdx]||parts[0];
+  const wantStaff=String(chosen.staffNum||1);
+  // Pick the first voice present on this staff (usually voice 1 for upper staff, voice 5 for lower staff in MuseScore)
+  let wantVoice=null;
+  part.querySelectorAll('note').forEach(n=>{
+    if(wantVoice||q(n,'grace')||q(n,'cue')||q(n,'rest'))return;
+    const stf=q(n,'staff');if(stf&&stf.textContent.trim()!==wantStaff)return;
+    const v=q(n,'voice');if(v&&v.textContent.trim())wantVoice=v.textContent.trim();
+  });
   let div=1,tempo=null,raw=[],meas=0,chords=0,bars=new Set(),pendSec=null,lastNote=null;
   part.querySelectorAll(':scope > measure').forEach(M=>{
     meas++;
@@ -53,11 +83,12 @@ function parseMusicXML(txt){
       else if(tag==='sound'&&ch.getAttribute('tempo')&&!tempo)tempo=Number(ch.getAttribute('tempo'));
       else if(tag==='barline'){const st=q(ch,'bar-style');const rp=q(ch,'repeat');
         if((st&&/light-light|light-heavy|heavy-light/.test(st.textContent))||rp){bars.add(ch.getAttribute('location')==='left'?meas:meas+1)}}
-      else if(tag==='forward'){const d=Number((q(ch,'duration')||{}).textContent||0)/div;const v=q(ch,'voice');if(!v||v.textContent.trim()==='1')raw.push({m:null,b:d,meas})}
+      else if(tag==='forward'){const d=Number((q(ch,'duration')||{}).textContent||0)/div;const v=q(ch,'voice');if(!v||!wantVoice||v.textContent.trim()===wantVoice)raw.push({m:null,b:d,meas})}
       else if(tag==='note'){
         if(q(ch,'grace')||q(ch,'cue'))return;
         const v=q(ch,'voice'),stf=q(ch,'staff');
-        if(v&&v.textContent.trim()!=='1')return;if(stf&&stf.textContent.trim()!=='1')return;
+        if(stf&&stf.textContent.trim()!==wantStaff)return;
+        if(v&&wantVoice&&v.textContent.trim()!==wantVoice)return;
         const d=Number((q(ch,'duration')||{}).textContent||0)/div;
         const isChord=!!q(ch,'chord');
         const sl=!!(q(ch,'notations slide[type="start"]')||q(ch,'notations glissando[type="start"]'));
@@ -71,9 +102,9 @@ function parseMusicXML(txt){
       }
     });
   });
-  return {title:title.trim(),tempo,notes:autoSections(finishNotes(raw),bars),chords,measures:meas};
+  return {title:title.trim(),tempo,notes:autoSections(finishNotes(raw),bars),chords,measures:meas,choices,chosenKey:chosen.key,rawXml:txt};
 }
-function parseMIDI(buf){
+function parseMIDI(buf,pickKey){
   const d=new DataView(buf);let p=0;const str=n=>{let s_='';for(let i=0;i<n;i++)s_+=String.fromCharCode(d.getUint8(p+i));p+=n;return s_};
   const u32=()=>{const v=d.getUint32(p);p+=4;return v},u16=()=>{const v=d.getUint16(p);p+=2;return v};
   if(str(4)!=='MThd')throw new Error('This is not a MIDI file.');const hl=u32();u16();const nt=u16();const ppq=u16();p+=hl-6;
@@ -95,12 +126,14 @@ function parseMIDI(buf){
         if(ty===0x90&&v>0){(on[n]=on[n]||[]).push(t)}else{const a=(on[n]||[]).shift();if(a!=null)notes.push({t0:a,t1:t,m:n})}}
       else if(ty===0xc0||ty===0xd0)p+=1;else p+=2;
     }
-    p=end;if(k===0&&name)title=name;tracks.push({notes,name});
+    p=end;if(k===0&&name)title=name;tracks.push({notes,name,idx:k});
   }
   const cand=tracks.filter(tr=>tr.notes.length);if(!cand.length)throw new Error('No notes found in this MIDI file.');
   const mx=Math.max(...cand.map(tr=>tr.notes.length));
   const mean=tr=>tr.notes.reduce((a,n)=>a+n.m,0)/tr.notes.length;
-  const tr=cand.filter(c=>c.notes.length>=mx*0.25).reduce((a,b)=>mean(b)>mean(a)?b:a);
+  const defTr=cand.filter(c=>c.notes.length>=mx*0.25).reduce((a,b)=>mean(b)>mean(a)?b:a);
+  const choices=cand.map((tr,i)=>{const ms=tr.notes.map(n=>n.m);return {key:String(tr.idx),label:(tr.name||'').trim()||`Track ${i+1}`,count:tr.notes.length,lo:Math.min(...ms),hi:Math.max(...ms)}});
+  const tr=(pickKey!=null&&cand.find(c=>String(c.idx)===String(pickKey)))||defTr;
   const g=ppq/4;const by=new Map();let chords=0;
   tr.notes.forEach(n=>{const k=Math.round(n.t0/g);const ex=by.get(k);if(ex){chords++;if(n.m>ex.m)by.set(k,{...n})}else by.set(k,{...n})});
   const keys=[...by.keys()].sort((a,b)=>a-b);
@@ -109,7 +142,7 @@ function parseMIDI(buf){
   keys.forEach((k,i)=>{const n=by.get(k);const next=i+1<keys.length?keys[i+1]*g:n.t1;const meas=Math.floor(k*g/bar)+1;
     const mk=markers.find(x=>Math.abs(x.t-k*g)<g*2&&!x.used);if(mk)mk.used=true;
     raw.push({m:n.m,b:Math.max(g,next-k*g)/ppq,meas,sec:mk?mk.name.slice(0,24):null})});
-  return {title:(title||tr.name||'').trim(),tempo,notes:autoSections(finishNotes(raw),[]),chords,measures:raw.length?raw[raw.length-1].meas:0};
+  return {title:(title||tr.name||'').trim(),tempo,notes:autoSections(finishNotes(raw),[]),chords,measures:raw.length?raw[raw.length-1].meas:0,choices,chosenKey:String(tr.idx),rawMidi:buf};
 }
 /* photo / PDF: Claude reads the page */
 let samp=null,shAbort=null;
@@ -177,31 +210,33 @@ async function imageCanvas(f){const url=URL.createObjectURL(f);try{const im=new 
   const sc=im.naturalHeight>=im.naturalWidth?Math.min(2,710/im.naturalWidth):SCAN_H/im.naturalWidth,cv=document.createElement('canvas');cv.width=Math.round(im.naturalWidth*sc);cv.height=Math.round(im.naturalHeight*sc);
   const g=cv.getContext('2d');g.fillStyle='#fff';g.fillRect(0,0,cv.width,cv.height);g.drawImage(im,0,0,cv.width,cv.height);return cv}finally{URL.revokeObjectURL(url)}}
 /* run the reader off the main thread; falls back to the page if workers are blocked */
-function runOMR(pages,onProg){
-  const inPage=(resolve,reject)=>setTimeout(()=>{try{const m={exports:{}};new Function('module','self',src)(m,{});resolve(m.exports.readPages(pages,onProg,{part:omrPart}))}catch(err){reject(err)}},30);
+function runOMR(pages,onProg,opts){
+  const runOpts=opts||{part:omrPart};
+  const inPage=(resolve,reject)=>setTimeout(()=>{try{const m={exports:{}};new Function('module','self',src)(m,{});resolve(m.exports.readPages(pages,onProg,runOpts))}catch(err){reject(err)}},30);
   const src=$('omr-src').textContent;
   return new Promise((resolve,reject)=>{
     let wk=null;
-    try{const glue=`;self.onmessage=e=>{try{const r=OMR.readPages(e.data.pages,(i,n)=>self.postMessage({progress:[i,n]}),e.data.opts);self.postMessage({result:{notes:r.notes,badBars:r.badBars,pagesWithMusic:r.pagesWithMusic,sectionBars:r.sectionBars}})}catch(err){self.postMessage({error:String(err&&err.message||err)})}}`;
+    try{const glue=`;self.onmessage=e=>{try{const r=OMR.readPages(e.data.pages,(i,n)=>self.postMessage({progress:[i,n]}),e.data.opts);self.postMessage({result:{notes:r.notes,badBars:r.badBars,pagesWithMusic:r.pagesWithMusic,sectionBars:r.sectionBars,layout:r.layout}})}catch(err){self.postMessage({error:String(err&&err.message||err)})}}`;
       const url=URL.createObjectURL(new Blob([src+glue],{type:'text/javascript'}));wk=new Worker(url);URL.revokeObjectURL(url)}catch(e){wk=null}
     if(wk){
       const copy=pages.map(p=>({gray:p.gray.slice(),w:p.w,h:p.h}));let started=false;
       const stop=()=>{wk.terminate();if(scanStop===stop)scanStop=null;reject({code:'cancelled'})};scanStop=stop;
       wk.onmessage=e=>{const d=e.data;started=true;if(d.progress)onProg(d.progress[0],d.progress[1]);else{wk.terminate();if(scanStop===stop)scanStop=null;d.error?reject(new Error('The reader stopped: '+d.error)):resolve(d.result)}};
       wk.onerror=e=>{wk.terminate();if(scanStop===stop)scanStop=null;if(!started){pages=copy;inPage(resolve,reject)}else reject(new Error('The reader stopped unexpectedly. Try fewer pages.'))};
-      wk.postMessage({pages,opts:{part:omrPart}},pages.map(p=>p.gray.buffer));
+      const transfer=pages.map(p=>({gray:p.gray.slice(),w:p.w,h:p.h}));
+      wk.postMessage({pages:transfer,opts:runOpts},transfer.map(p=>p.gray.buffer));
     }else{
       inPage(resolve,reject);
     }
   });
 }
-async function scanToSheet(canvases,ui,meta){
+async function scanToSheet(canvases,ui,meta,opts){
   if(!ui.live())throw {code:'cancelled'};ui.busy(`Reading ${plural(canvases.length,'page')}…`);const pages=canvases.map(canvasGray);
-  const r=await runOMR(pages,(i,n)=>ui.live()&&ui.busy(`Reading page ${i+1} of ${n}…`));
-  if(!r.pagesWithMusic)throw new Error(`No music found on ${meta.label}. Check the page numbers, or try a sharper scan.`);
+  const r=await runOMR(pages,(i,n)=>ui.live()&&ui.busy(`Reading page ${i+1} of ${n}…`),opts||{part:omrPart});
+  if(!r.pagesWithMusic&&!(opts&&opts.staffPick))throw new Error(`No music found on ${meta.label}. Check the page numbers, or try a sharper scan.`);
   const rows=autoSections(finishNotes(r.notes),r.sectionBars||[]);
   const meas=r.notes.length?r.notes[r.notes.length-1].meas:null;
-  return {title:'',tempo:null,notes:rows,chords:0,measures:meas,readBy:'scan',pages:canvases.length,badBars:r.badBars||0};
+  return {title:'',tempo:null,notes:rows,chords:0,measures:meas,readBy:'scan',pages:canvases.length,badBars:r.badBars||0,layout:r.layout||[],grayPages:pages};
 }
 /* PDF page picker: resolves with the canvases of the chosen pages */
 async function drawThumb(){if(!pickDoc)return;const i=Math.min(pickDoc.numPages,Math.max(1,Number($('shFrom').value)||1));
@@ -233,8 +268,11 @@ async function readScan(files,ui){
       if(KPdfScore.hasMusicGlyphs(vPages)){
         const r=KPdfScore.readVectorPages(vPages,{part:omrPart});
         if(r.notes.length){
+          const prevCanvases=[];
+          for(let i=a;i<=b;i++){try{prevCanvases.push(await pdfPageCanvas(doc,i,640))}catch(e){prevCanvases.push(null)}}
+          lastScan={kind:'pdf',file:f,doc,a,b,vPages,canvases:prevCanvases,layout:r.layout||[],part:omrPart,pageIdx:0,label};
           const rows=autoSections(finishNotes(r.notes),r.sectionBars||[]);
-          return {title:'',tempo:r.tempo||null,ts:r.ts||null,notes:rows,chords:0,measures:r.notes[r.notes.length-1].meas,readBy:'pdf',pages:b-a+1,badBars:0,range:label+(omrPart==='lower'?', lower staff':'')};
+          return {title:'',tempo:r.tempo||null,ts:r.ts||null,notes:rows,chords:0,measures:r.notes[r.notes.length-1].meas,readBy:'pdf',pages:b-a+1,badBars:0,range:label+(omrPart==='lower'?', lower staff':''),layout:r.layout||[]};
         }
       }
     }
@@ -243,7 +281,9 @@ async function readScan(files,ui){
     for(const im of files.slice(0,10)){if(!ui.live())throw {code:'cancelled'};ui.busy('Opening the photo…');canvases.push(await imageCanvas(im))}
     label=files.length>1?'these photos':'this photo';lastScan={file:f,images:files.slice(0,10)};
   }
-  const sh=await scanToSheet(canvases,ui,{label});sh.range=label+(omrPart==='lower'?', lower staff':'');return sh;
+  const sh=await scanToSheet(canvases,ui,{label});
+  lastScan={...(lastScan||{}),kind:'scan',file:f,canvases,grayPages:sh.grayPages,layout:sh.layout||[],part:omrPart,pageIdx:0,label};
+  sh.range=label+(omrPart==='lower'?', lower staff':'');return sh;
 }
 /* optional: the same pages read by Claude, only when this view can reach it */
 async function scanPagesAsJpegs(){if(!lastScan)return [];if(lastScan.images)return lastScan.images;const out=[];
@@ -264,12 +304,12 @@ const sheetErr=err=>{const c=err&&err.code;
 /* read any sheet file(s) into {title, tempo, notes, ...}; ui = {say(text), busy(text|null), busyId} */
 async function readSheetFiles(files,ui){
   const f=files[0],nm_=f.name.replace(/\.[^.]+$/,'');let res;
-  if(/\.(musicxml|xml)$/i.test(f.name))res=parseMusicXML(await f.text());
+  if(/\.(musicxml|xml)$/i.test(f.name)){res=parseMusicXML(await f.text());lastScan={kind:'xml',file:f,txt:res.rawXml,choices:res.choices,chosenKey:res.chosenKey}}
   else if(/\.mxl$/i.test(f.name)){ui.say('Unpacking…');const Z=await getZip();const z=await Z.loadAsync(await f.arrayBuffer());
     let path=null;const ct=z.file('META-INF/container.xml');if(ct){const mt=/full-path="([^"]+)"/.exec(await ct.async('string'));if(mt)path=mt[1]}
     if(!path)path=Object.keys(z.files).find(k=>/\.(musicxml|xml)$/i.test(k)&&!/^META-INF/.test(k));
-    if(!path)throw new Error('No score inside this .mxl file.');res=parseMusicXML(await z.file(path).async('string'))}
-  else if(/\.(mid|midi)$/i.test(f.name))res=parseMIDI(await f.arrayBuffer());
+    if(!path)throw new Error('No score inside this .mxl file.');const xtxt=await z.file(path).async('string');res=parseMusicXML(xtxt);lastScan={kind:'xml',file:f,txt:xtxt,choices:res.choices,chosenKey:res.chosenKey}}
+  else if(/\.(mid|midi)$/i.test(f.name)){const ab=await f.arrayBuffer();res=parseMIDI(ab);lastScan={kind:'midi',file:f,buf:ab,choices:res.choices,chosenKey:res.chosenKey}}
   else if(/^image\//.test(f.type)||/\.pdf$/i.test(f.name)||/pdf$/.test(f.type)||/\.(heic|heif|jpe?g|png|webp)$/i.test(f.name)){
     busyEl=ui.busyId;
     try{res=await readScan(files,ui)}catch(err){ui.busy(null);throw new Error(err&&err.code?sheetErr(err):(err&&err.message)||'Could not read this sheet.')}
@@ -380,7 +420,129 @@ function showSheet(){
     box.innerHTML=`<div><b>Doesn't fully fit on the komuz</b><div class="meta">This melody spans ${plural(span,'half step')}, which is wider than the komuz can play even an octave lower. You can still save it, but you won't be able to play the whole song.</div></div>`;
   }
   if(chordN)box.innerHTML+=`<div class="meta">${plural(chordN,'chord')} kept. In Tabs choose Melody only or Play together.</div>`;
+  renderStaffPicker();
 }
+/* Visual staff & part picker: lets you see every detected staff/track and toggle exactly what gets imported */
+function staffRoleLabel(s){
+  const r=s.role==='upper'?'Upper':s.role==='lower'?'Lower':'Staff';
+  const c=s.clef==='bass'?' · Bass':s.clef==='treble'||s.clef==='treble8vb'?' · Treble':s.clef==='alto'?' · Alto':'';
+  return `${s.idx+1} · ${r}${c}`;
+}
+function renderStaffPicker(){
+  const box=$('shStaffBox'),presets=$('shStaffPresets'),sum=$('shStaffSummary'),tracks=$('shTrackList'),pgs=$('shStaffPages'),stage=$('shStaffStage'),cv=$('shStaffCanvas'),ov=$('shStaffOverlay');
+  if(!box||!lastScan){if(box)box.hidden=true;return}
+  // MusicXML / MIDI multi-part or multi-staff picker
+  if((lastScan.kind==='xml'||lastScan.kind==='midi')&&lastScan.choices&&lastScan.choices.length>1){
+    box.hidden=false;presets.hidden=true;pgs.hidden=true;stage.hidden=true;tracks.hidden=false;
+    sum.textContent=`${lastScan.choices.length} parts/staves found in this file. Pick the line you want to import:`;
+    tracks.innerHTML=lastScan.choices.map(c=>{
+      const on=c.key===lastScan.chosenKey;
+      const rng=c.lo!=null?` · ${nm(c.lo)}${oct(c.lo)}–${nm(c.hi)}${oct(c.hi)}`:'';
+      return `<button type="button" class="chip" data-tk="${escH(c.key)}" aria-pressed="${on}">${escH(c.label)} (${c.count} notes${rng})</button>`;
+    }).join('');
+    tracks.querySelectorAll('button').forEach(b=>b.onclick=()=>pickTrackChoice(b.dataset.tk));
+    return;
+  }
+  // PDF / Image visual staff overlay picker
+  if((lastScan.kind==='pdf'||lastScan.kind==='scan')&&Array.isArray(lastScan.layout)&&lastScan.layout.some(p=>p&&p.length)){
+    box.hidden=false;presets.hidden=false;tracks.hidden=true;
+    const pi=Math.max(0,Math.min(lastScan.layout.length-1,lastScan.pageIdx||0));
+    lastScan.pageIdx=pi;
+    const stList=lastScan.layout[pi]||[];
+    const selList=stList.filter(s=>s.selected);
+    const totalSt=lastScan.layout.reduce((a,p)=>a+(p?p.length:0),0);
+    const totalSel=lastScan.layout.reduce((a,p)=>a+(p?p.filter(s=>s.selected).length:0),0);
+    presets.querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.sp===lastScan.part)));
+    sum.textContent=`${plural(totalSt,'staff')} found · importing ${totalSel} (${selList.map(s=>s.idx+1).join(', ')||'none on this page'}). Click any staff box on the preview to include or exclude it.`;
+    if(lastScan.layout.length>1){
+      pgs.hidden=false;
+      pgs.innerHTML=lastScan.layout.map((_,i)=>`<button type="button" class="chip" data-pi="${i}" aria-pressed="${i===pi}">Page ${i+1}</button>`).join('');
+      pgs.querySelectorAll('button').forEach(b=>b.onclick=()=>{lastScan.pageIdx=Number(b.dataset.pi);renderStaffPicker()});
+    }else pgs.hidden=true;
+    const srcCv=lastScan.canvases&&lastScan.canvases[pi];
+    if(srcCv){
+      stage.hidden=false;
+      cv.width=srcCv.width;cv.height=srcCv.height;
+      cv.getContext('2d').drawImage(srcCv,0,0);
+      ov.innerHTML=stList.map(s=>{
+        let topPct,hPct;
+        if(lastScan.kind==='pdf'){
+          const ph=s.pageH||792;
+          const yTopPx=ph-s.yTop,yBotPx=ph-s.yBot;
+          topPct=Math.max(0,Math.min(96,(yTopPx/ph)*100));
+          hPct=Math.max(3.5,Math.min(100-topPct,((yBotPx-yTopPx)/ph)*100));
+        }else{
+          const ph=s.pageH||srcCv.height||1000;
+          const pad=(s.sp||10)*1.2;
+          const yTopPx=Math.max(0,s.y0-pad),yBotPx=Math.min(ph,s.y4+pad);
+          topPct=(yTopPx/ph)*100;
+          hPct=Math.max(3.5,((yBotPx-yTopPx)/ph)*100);
+        }
+        const cls=s.selected?'on':'off';
+        const icon=s.selected?'✓ ':'× ';
+        return `<button type="button" class="sh-staff-band ${cls}" data-si="${s.idx}" style="top:${topPct.toFixed(2)}%;height:${hPct.toFixed(2)}%" title="Click to ${s.selected?'exclude':'include'} staff ${s.idx+1}"><span class="sh-staff-tag">${icon}${escH(staffRoleLabel(s))}</span></button>`;
+      }).join('');
+      ov.querySelectorAll('.sh-staff-band').forEach(b=>b.onclick=()=>toggleStaffPick(pi,Number(b.dataset.si)));
+    }else stage.hidden=true;
+    return;
+  }
+  box.hidden=true;
+}
+function pickTrackChoice(key){
+  if(!lastScan||!sheet)return;
+  try{
+    const res=lastScan.kind==='xml'?parseMusicXML(lastScan.txt,key):parseMIDI(lastScan.buf,key);
+    lastScan.chosenKey=res.chosenKey;
+    sheet={...sheet,...res,title:sheet.title||res.title};
+    $('shMsg').textContent=sheet.fileName+` · ${lastScan.choices.find(c=>c.key===key)?.label||''}`;
+    showSheet();
+  }catch(e){$('shMsg').className='msg err';$('shMsg').textContent=e.message||'Could not switch part.'}
+}
+async function rereadStaffSelection(opts){
+  if(!lastScan||!sheet)return;
+  const m=$('shMsg');m.className='msg';
+  try{
+    if(lastScan.kind==='pdf'){
+      const r=KPdfScore.readVectorPages(lastScan.vPages,opts);
+      lastScan.layout=r.layout||lastScan.layout;
+      if(!r.notes.length){m.className='msg err';m.textContent='No notes in the selected staves — tap a staff box to include it.';renderStaffPicker();return}
+      const rows=autoSections(finishNotes(r.notes),r.sectionBars||[]);
+      sheet={...sheet,notes:rows,tempo:r.tempo||sheet.tempo,ts:r.ts||sheet.ts,measures:r.notes[r.notes.length-1].meas,layout:r.layout};
+      m.textContent=sheet.fileName+` · ${lastScan.label||'PDF'} updated with your staff selection.`;
+      showSheet();
+    }else if(lastScan.kind==='scan'){
+      $('shBusy').hidden=false;$('shBusyText').textContent='Re-reading selected staves…';
+      const r=await runOMR(lastScan.grayPages,(i,n)=>{$('shBusyText').textContent=`Reading page ${i+1} of ${n}…`},opts);
+      $('shBusy').hidden=true;
+      lastScan.layout=r.layout||lastScan.layout;
+      if(!r.notes.length){m.className='msg err';m.textContent='No notes in the selected staves — tap a staff box to include it.';renderStaffPicker();return}
+      const rows=autoSections(finishNotes(r.notes),r.sectionBars||[]);
+      sheet={...sheet,notes:rows,measures:r.notes[r.notes.length-1].meas,badBars:r.badBars||0,layout:r.layout};
+      m.textContent=sheet.fileName+` · ${lastScan.label||'scan'} updated with your staff selection.`;
+      showSheet();
+    }
+  }catch(e){$('shBusy').hidden=true;m.className='msg err';m.textContent=e.message||'Could not re-read those staves.'}
+}
+function toggleStaffPick(pi,si){
+  if(!lastScan||!lastScan.layout)return;
+  const pick=lastScan.layout.map((p,i)=>{
+    const cur=(p||[]).filter(s=>s.selected).map(s=>s.idx);
+    if(i!==pi)return cur;
+    return cur.includes(si)?cur.filter(x=>x!==si):cur.concat(si).sort((a,b)=>a-b);
+  });
+  lastScan.part='custom';
+  rereadStaffSelection({part:'upper',staffPick:pick});
+}
+if($('shStaffPresets'))$('shStaffPresets').querySelectorAll('button').forEach(b=>b.onclick=()=>{
+  if(!lastScan)return;
+  lastScan.part=b.dataset.sp;
+  if(b.dataset.sp==='upper'||b.dataset.sp==='lower'){
+    omrPart=b.dataset.sp;
+    $('shPartUp').setAttribute('aria-pressed',omrPart==='upper');
+    $('shPartLow').setAttribute('aria-pressed',omrPart==='lower');
+  }
+  rereadStaffSelection({part:b.dataset.sp});
+});
 $('shTitle').addEventListener('input',()=>{if(sheet)sheet.title=$('shTitle').value});
 $('shHear').onclick=()=>{if(!sheet)return;const spb=60/(sheet.tempo||90);let t=0.05;sheet.notes.slice(0,64).forEach(([p,b])=>{pluck(p,t,'sh');t+=b*spb})};
 $('shOpen').onclick=()=>{
