@@ -7223,81 +7223,173 @@ function waitHear(s,hz,rms,now){
 const FL=['C','D','D','E','E','F','G','G','A','A','B','B'],FA=[0,-1,0,-1,0,0,-1,0,-1,0,-1,0],LETTERS='CDEFGAB';
 function writtenDia(m){const w=m+12,pc=((w%12)+12)%12;return {dia:(Math.floor(w/12)-1)*7+LETTERS.indexOf(FL[pc]),flat:FA[pc]<0}}
 const staffStep=(m,ref)=>writtenDia(m).dia-ref;
-/* ---- 3D left-hand posture (matched to first-person komuz player photos):
-   - Forearm/wrist enters from the player's side (+z, +x) underneath the neck (y < 0); neck rests in the V-cradle between thumb (+z) and palm/knuckles (-z)
-   - Resting fingers curl comfortably BESIDE the far (-z, string 1) edge so they never block the strings; active finger(s) reach onto the fretboard at ~45°
-   - Thumb grows from the near (+z) palm edge, hugging the neck when resting and curling inward to press string 3 when active ---- */
+/* ---- Rigid-bone 3D skeletal hand solver (FABRIK IK with fixed phalanx lengths & flat barre support) ---- */
+const BONE_LEN={
+  1:[3.3,2.1,1.5], // index: proximal, middle, distal
+  2:[3.7,2.3,1.6], // middle
+  3:[3.4,2.2,1.5], // ring
+  4:[2.8,1.7,1.3], // pinkie
+};
+const THUMB_LEN=[3.1,2.4]; // thumb: proximal, distal
+const vSub=(a,b)=>({x:a.x-b.x,y:a.y-b.y,z:a.z-b.z});
+const vAdd=(a,b)=>({x:a.x+b.x,y:a.y+b.y,z:a.z+b.z});
+const vScale=(a,s)=>({x:a.x*s,y:a.y*s,z:a.z*s});
+const vLen=a=>Math.hypot(a.x,a.y,a.z)||1e-9;
+const vNorm=a=>vScale(a,1/vLen(a));
+const vLerp=(a,b,t)=>({x:a.x+(b.x-a.x)*t,y:a.y+(b.y-a.y)*t,z:a.z+(b.z-a.z)*t});
+
+/* FABRIK solver for a 3-bone (4-joint) or 2-bone (3-joint) rigid chain with upward (+y) dorsal pole hint */
+function solveChain(root,target,lens,pole){
+  const n=lens.length+1;
+  const pts=[{...root}];
+  const total=lens.reduce((s,l)=>s+l,0);
+  const toT=vSub(target,root);
+  const dT=vLen(toT);
+  // Initial arched seed biased toward the pole hint so joints always bend dorsally (never invert or twist)
+  for(let i=1;i<n;i++){
+    const u=i/(n-1);
+    const base=vLerp(root,target,u);
+    const arch=Math.sin(u*Math.PI)*Math.min(2.6,Math.max(0.9,total*0.32));
+    pts.push(vAdd(base,vScale(pole,arch)));
+  }
+  const endGoal=dT>=total*0.999?vAdd(root,vScale(vNorm(toT),total*0.999)):{...target};
+  for(let it=0;it<10;it++){
+    // Forward pass: pull from target back toward root
+    pts[n-1]={...endGoal};
+    for(let i=n-2;i>=0;i--){
+      const dir=vNorm(vSub(pts[i],pts[i+1]));
+      pts[i]=vAdd(pts[i+1],vScale(dir,lens[i]));
+    }
+    // Backward pass: pin root and project outward with exact rigid bone lengths
+    pts[0]={...root};
+    for(let i=0;i<n-1;i++){
+      const dir=vNorm(vSub(pts[i+1],pts[i]));
+      pts[i+1]=vAdd(pts[i],vScale(dir,lens[i]));
+    }
+  }
+  return pts;
+}
+
 function handPose(cur,win){
-  const w0=Math.max(1,Math.min(11,(cur&&cur.w)||win||1));
-  const active=new Map();
+  let w0=Math.max(1,Math.min(11,(cur&&cur.w)||win||1));
+  const active=new Map(); // finger (1..4) -> { s, off, barre, barreZ0, barreZ1, notes }
   let thumbNote=null;
+
   if(cur){
     const all=[cur,...(cur.ex||[])].filter(n=>n&&n.off>0);
-    const nonS3Fingers=new Set(all.filter(n=>n.s!==3&&n.f>=1&&n.f<=4).map(n=>n.f));
+    // Group simultaneous notes by fret (off) to detect barres (2+ strings on the same fret)
+    const byFret=new Map();
     for(const n of all){
-      const inThumbZone=n.s===3&&(n.f==='T'||(n.off>=w0&&n.off<=w0+2&&(n.off>=w0+1||n.d>=1||nonS3Fingers.has(n.f)||all.length>1)));
-      if(inThumbZone&&!thumbNote){
-        thumbNote=n;
-      }else if(n.f>=1&&n.f<=4){
-        if(!active.has(n.f))active.set(n.f,n);
-        else{
-          if(n.s===3&&!thumbNote)thumbNote=n;
-          else{
-            const alt=[1,2,3,4].find(k=>!active.has(k));
-            if(alt)active.set(alt,n);
+      if(!byFret.has(n.off))byFret.set(n.off,[]);
+      byFret.get(n.off).push(n);
+    }
+    // Check if there is a multi-string barre: Index (1) ALWAYS takes the barre (never middle/ring/pinkie)
+    const barreFrets=[...byFret.entries()].filter(([,g])=>g.length>=2).sort((a,b)=>a[0]-b[0]);
+    const hasBarre=barreFrets.length>0;
+    if(hasBarre)w0=Math.max(1,Math.min(11,barreFrets[0][0]));
+
+    for(const [off,grp] of byFret){
+      if(grp.length>=2){
+        // Multiple strings on the same fret -> ALWAYS Index (1) laying flat across them
+        const tx=noteX(off);
+        const zs=grp.map(n=>stringZ(n.s,tx)).sort((a,b)=>a-b);
+        active.set(1,{s:grp[0].s,off,barre:true,barreZ0:zs[0],barreZ1:zs[zs.length-1],notes:grp});
+      }else{
+        const n=grp[0];
+        // When paired with a barre, higher chord note defaults to Ring finger (3) instead of impossible ring-barre + pinkie
+        if(hasBarre&&n.off>w0){
+          const fChord=active.has(3)?([2,4].find(k=>!active.has(k))||3):3;
+          active.set(fChord,{s:n.s,off:n.off,barre:false,barreZ0:0,barreZ1:0,notes:[n]});
+        }else if(n.s===3&&n.off>0&&!thumbNote){
+          // String 3 (closest to the player) belongs to the Thumb (T) whenever it isn't part of a multi-string barre
+          thumbNote=n;
+        }else if(n.f>=1&&n.f<=4){
+          if(!active.has(n.f)){
+            active.set(n.f,{s:n.s,off:n.off,barre:false,barreZ0:0,barreZ1:0,notes:[n]});
+          }else{
+            const alt=[3,2,4,1].find(k=>!active.has(k));
+            if(alt)active.set(alt,{s:n.s,off:n.off,barre:false,barreZ0:0,barreZ1:0,notes:[n]});
           }
         }
       }
     }
   }
+
   const hx=(noteX(w0)+noteX(Math.min(MAXO,w0+3)))/2;
   const hw=halfW(Math.max(0,hx));
-  // Palm cradles right underneath the neck; forearm/wrist enters from the player's side (+z) angled toward the body (+x)
-  const palm={x:hx+0.4,y:-2.5,z:0.2};
-  const wrist={x:hx+9.0,y:-4.6,z:hw+10.5};
-  // Thumb grows out of the near (+z) palm heel: hugs the neck edge when resting, curls inward onto string 3 when pressing
-  const thX=thumbNote?noteX(thumbNote.off):noteX(Math.min(MAXO,w0+1))-0.6;
+  // Palm / wrist frame sits behind/under the neck (y < 0); wrist enters from player's side (+z) angled slightly toward body (+x)
+  const palm={x:hx+0.2,y:-2.5,z:0.1};
+  const wrist={x:hx+4.2,y:-4.1,z:hw+6.8};
+
+  // Thumb 2-bone rigid chain from near (+z) palm heel
+  const thX=thumbNote?noteX(thumbNote.off):noteX(Math.min(MAXO,w0+1))-0.4;
   const thW=halfW(Math.max(0,thX));
-  const thumb=thumbNote?{
-    down:true,s:3,off:thumbNote.off,
-    base:{x:hx+2.6,y:-2.2,z:thW+2.8},
-    mid:{x:thX+0.8,y:0.65,z:thW+1.4},
-    tip:{x:thX,y:0.44,z:stringZ(3,thX)}
-  }:{
-    down:false,s:3,off:Math.min(MAXO,w0+1),
-    base:{x:hx+2.6,y:-2.2,z:thW+2.8},
-    mid:{x:thX+0.8,y:-0.5,z:thW+1.85},
-    tip:{x:thX-1.6,y:0.45,z:thW+0.95}
+  const thBase={x:thX+0.8,y:-1.8,z:thW+1.8};
+  const thTarget=thumbNote
+    ?{x:thX,y:0.46,z:stringZ(3,thX)}
+    :{x:thX-1.2,y:0.35,z:thW+1.05};
+  const thPts=solveChain(thBase,thTarget,THUMB_LEN,{x:0,y:0.85,z:0.5});
+  const thumb={
+    down:!!thumbNote,s:3,off:thumbNote?thumbNote.off:Math.min(MAXO,w0+1),
+    base:thPts[0],mid:thPts[1],tip:thPts[2],
   };
+
   const fingers=[];
+  const metacarpals=[];
   for(let f=1;f<=4;f++){
     const a=active.get(f);
     const homeOff=Math.min(MAXO,w0+f-1);
     const fx=noteX(homeOff);
     const fW=halfW(Math.max(0,fx));
     const down=!!a;
-    // Active finger reaches onto the exact string/fret; resting finger curls comfortably BESIDE the -z edge (clear of the strings!)
-    const tx=down?noteX(a.off):fx-0.6;
-    const tz=down?stringZ(a.s,tx):-(fW+1.15+(f===4?0.35:f===1?0.25:0));
-    const ty=down?0.44:1.65+(f===4?0.15:0);
-    // Knuckles (MCP) sit along the fleshy palm ridge just outside the -z edge, shifted slightly toward the nut (-x) for natural ~45° slant
-    const kx=fx-1.9+(f-2.5)*0.22;
-    const kz=-(fW+3.4+(f===4?0.35:f===1?0.15:0));
-    const ky=-0.65-(f===4?0.15:0);
-    // Natural curved C-arch from knuckle over to fingertip
-    const pip={
-      x:kx*0.44+tx*0.56,
-      y:(down?2.65:2.55)+(f===2||f===3?0.18:0),
-      z:down?(kz*0.48+tz*0.52):(kz-0.45)
-    };
-    const dip={
-      x:pip.x*0.36+tx*0.64,
-      y:down?1.52:2.15+(f===4?0.1:0),
-      z:down?(pip.z*0.34+tz*0.66):(tz-0.55)
-    };
-    fingers.push({f,down,s:a?a.s:2,off:a?a.off:homeOff,mcp:{x:kx,y:ky,z:kz},pip,dip,tip:{x:tx,y:ty,z:tz}});
+    const isBarre=!!(a&&a.barre);
+
+    // Knuckle (MCP) sits just outside the far (-z) edge on a rigid metacarpal from the wrist
+    const kx=fx-1.4+(f-2.5)*0.22;
+    const kz=-(fW+2.35+(f===4?0.22:f===1?0.08:0));
+    const ky=isBarre?0.65:-0.45-(f===4?0.12:0);
+    const mcp={x:kx,y:ky,z:kz};
+    const carpus={x:wrist.x+(f-2.5)*0.75-1.2,y:wrist.y+0.8,z:wrist.z-2.2};
+    metacarpals.push({f,from:carpus,to:mcp});
+
+    const lens=BONE_LEN[f];
+    let pip,dip,tip;
+    if(isBarre){
+      // Rigid flat barre: straight phalanges laid horizontally across the pressed strings (zero arch)
+      const bx=noteX(a.off);
+      const z0=Math.min(a.barreZ0,kz+1.2),z1=a.barreZ1+0.25;
+      const span=Math.max(lens[0]+lens[1]+lens[2],z1-z0);
+      const u1=lens[0]/span,u2=(lens[0]+lens[1])/span;
+      const yFlat=0.58;
+      pip={x:bx,y:yFlat+0.12,z:kz+(z1-kz)*u1};
+      dip={x:bx,y:yFlat+0.05,z:kz+(z1-kz)*u2};
+      tip={x:bx,y:yFlat,z:z1};
+      // Enforce exact rigid bone lengths along the flat line toward +z
+      const d1=vNorm(vSub(pip,mcp));
+      pip=vAdd(mcp,vScale(d1,lens[0]));
+      const d2=vNorm(vSub(dip,pip));
+      dip=vAdd(pip,vScale(d2,lens[1]));
+      const d3=vNorm(vSub(tip,dip));
+      tip=vAdd(dip,vScale(d3,lens[2]));
+    }else{
+      const tx=down?noteX(a.off):fx-0.4;
+      const tz=down?stringZ(a.s,tx):-(fW+1.0+(f===4?0.25:f===1?0.15:0));
+      const ty=down?0.46:1.75+(f===4?0.12:0);
+      const target={x:tx,y:ty,z:tz};
+      const pts=solveChain(mcp,target,lens,{x:-0.15,y:0.96,z:-0.2});
+      pip=pts[1];dip=pts[2];tip=pts[3];
+    }
+
+    fingers.push({
+      f,down,barre:isBarre,
+      barreZ0:isBarre?a.barreZ0:0,
+      barreZ1:isBarre?a.barreZ1:0,
+      s:a?a.s:2,off:a?a.off:homeOff,
+      mcp,pip,dip,tip,
+    });
   }
-  return {fingers,thumb,palm,wrist,win:w0,hw};
+
+  return {fingers,thumb,palm,wrist,metacarpals,win:w0,hw};
 }
 const X={L,SCALE,JOINT,HEAD,BRIDGE,TAIL,END,bodyHalf,MAXO,pressX,noteX,halfW,stringZ,dotZ,VIEWS,blendView,ambient,camFor,project,unproject,hitNote,
   timeline,at,band,clock,beatAt,play,pause,setTempo,seek,due,stripX,beatFromDrag,snapSec,writtenDia,staffStep,waitStart,waitHear,handPose};
@@ -9876,8 +9968,9 @@ addEventListener('keyup',e=>{
   const k=KMAP[e.code];if(!k)return;const h=kbHeld[k.s];const was=h[h.length-1]===k.o;
   kbHeld[k.s]=h.filter(o=>o!==k.o);
   if(was&&kbHeld[k.s].length){const back=kbHeld[k.s][kbHeld[k.s].length-1];glide(tuning[k.s]+back,0,k.s,0.06);kb.offs[k.s]=back;renderKb()}
+  if(typeof nvKick==='function'&&pOpen)nvKick();
 });
-addEventListener('blur',()=>{kbHeld[1]=[];kbHeld[2]=[];kbHeld[3]=[]});
+addEventListener('blur',()=>{kbHeld[1]=[];kbHeld[2]=[];kbHeld[3]=[];if(typeof nvKick==='function'&&pOpen)nvKick()});
 addEventListener('keydown',e=>{
   if(wrInView())return; // the Write view owns the keys (its own listener); no komuz plucks while writing
   const tg=e.target;if(tg&&((tg.tagName==='INPUT'&&tg.type!=='range')||tg.tagName==='TEXTAREA'||tg.tagName==='SELECT'||tg.isContentEditable))return;
@@ -9885,8 +9978,8 @@ addEventListener('keydown',e=>{
   const k=KMAP[e.code];
   if(k){e.preventDefault();kbSeen();if(e.repeat)return;kb.on=true;kb.note='';
     const h=kbHeld[k.s];
-    if(h.length&&voices[k.s])glide(tuning[k.s]+k.o,0,k.s,0.07);else pluck(tuning[k.s]+k.o,0,k.s);nvFlash(k.s,k.o);
-    kbHeld[k.s]=h.filter(o=>o!==k.o).concat(k.o);kb.offs[k.s]=k.o;renderKb();return}
+    if(h.length&&voices[k.s])glide(tuning[k.s]+k.o,0,k.s,0.07);else pluck(tuning[k.s]+k.o,0,k.s);
+    kbHeld[k.s]=h.filter(o=>o!==k.o).concat(k.o);kb.offs[k.s]=k.o;nvFlash(k.s,k.o);renderKb();return}
   if(!kb.on||pOpen)return; // Play mode: Space is play/pause (nvKeys), Enter is not a chord for the Chords list
   if(e.code==='Space'){e.preventDefault();if(!e.repeat)strum([3,2,1].map(st=>tuning[st]+kb.offs[st]));return}
   if(e.code==='Escape'){kb.offs={1:0,2:0,3:0};kb.note='';renderKb();return}
@@ -10508,19 +10601,43 @@ let nvFlashes=[]; // pressed spots {s,off,t0}
 let nvOut=null; // {cv,W,H,dpr,cam,bg}: nvDraw paints there instead (Home's komuz)
 const NVC={from:KNeck.VIEWS[NV.view],to:KNeck.VIEWS[NV.view],blend:1,amp:0,focus:22};
 const nvBand={a:0,b:0,on:0};
-/* smooth 3D articulated hand state (eased in nvStep, drawn in nvDraw when NV.hand is on) */
-const nvHandSt={on:0,fingers:null,thumb:null,palm:null,wrist:null};
+/* smooth 3D skeletal hand state (rigid bones eased in nvStep, drawn in nvDraw when NV.hand is on) */
+const nvHandSt={on:0,fingers:null,thumb:null,palm:null,wrist:null,metacarpals:null};
+const nvPtrHeld=new Map(); // live pointer holds on the 3D neck: pointerId -> { s, off }
+let nvFreeWin=1; // sticky hand position during free play: stays locked while held notes fit in [w..w+3]
 const nvHandMode=()=>{try{const m=/[?&]handStyle=(2|3|ghost|color)/.exec(location.search);if(m)return m[1]==='3'||m[1]==='color'?3:2}catch(e){}return NV.handStyle==='color'?3:2};
-function nvHandTarget(){
-  if(nvNow&&nvNow.cur)return KNeck.handPose(nvNow.cur,nvNow.win);
-  if(nvFlashes.length){
-    const lf=nvFlashes[nvFlashes.length-1];
-    if(lf&&lf.off>0){
-      const w=Math.max(1,Math.min(11,lf.off-1));
-      return KNeck.handPose({s:lf.s,f:Math.max(1,Math.min(4,lf.off-w+1)),off:lf.off,w,ex:[]},w);
+function nvLiveHeld(){
+  const list=[];
+  if(typeof kbHeld!=='undefined'){
+    for(const s of [1,2,3]){
+      for(const off of kbHeld[s]||[])if(off>0)list.push({s,off});
     }
   }
-  return KNeck.handPose(null,1);
+  for(const h of nvPtrHeld.values())if(h&&h.off>0)list.push({s:h.s,off:h.off});
+  return list;
+}
+function nvHandTarget(){
+  const held=nvLiveHeld();
+  const activeFl=nvFlashes.filter(f=>f&&f.off>0);
+  // While paused (or in free play):
+  // - Currently held notes stay down for as long as you hold them
+  // - Normal tapped notes linger gently (NV_FLASH = 0.6s) so you can clearly see which finger played
+  // - Sliding/moving to a new fret on the SAME string drops the old finger immediately (no double-finger tangle)
+  if(!nvPlaying&&(held.length||activeFl.length)){
+    const byStr=new Map();
+    for(const f of activeFl)byStr.set(f.s,{s:f.s,off:f.off,t0:f.t0});
+    for(const h of held)byStr.set(h.s,{s:h.s,off:h.off,t0:nvSec()});
+    const notes=[...byStr.values()].sort((a,b)=>a.t0-b.t0);
+    const lf=notes[notes.length-1];
+    if(lf.off<nvFreeWin)nvFreeWin=Math.max(1,lf.off);
+    else if(lf.off>nvFreeWin+3)nvFreeWin=Math.min(11,lf.off-3);
+    const toNote=f=>({s:f.s,f:f.s===3?'T':Math.max(1,Math.min(4,f.off-nvFreeWin+1)),off:f.off,w:nvFreeWin,d:1});
+    const main=toNote(lf);
+    const ex=notes.slice(0,-1).map(toNote);
+    return KNeck.handPose({...main,ex},nvFreeWin);
+  }
+  if(nvNow&&nvNow.cur){nvFreeWin=nvNow.win;return KNeck.handPose(nvNow.cur,nvNow.win)}
+  return KNeck.handPose(null,nvFreeWin);
 }
 function nvEasePt(a,b,k){
   const nx=nvEase(a.x,b.x,k),ny=nvEase(a.y,b.y,k),nz=nvEase(a.z,b.z,k);
@@ -10544,7 +10661,8 @@ function nvCamAt(tm){const port=nvPortrait();
   return c}
 /* lights a pressed spot for NV_FLASH s (with its note name when Note names is on) */
 function nvFlash(s,off){if(!pOpen)return;const t=nvSec();
-  nvFlashes=nvLit(nvFlashes,t).filter(f=>f.s!==s||f.off!==off).concat({s,off,t0:t});nvKick()}
+  // Replacing the note on the same string drops the previous flash fast (clean slide/glide), while other strings linger!
+  nvFlashes=nvLit(nvFlashes,t).filter(f=>f.s!==s).concat({s,off,t0:t});nvKick()}
 function nvKick(){if(!pOpen||nvRAF)return;nvRAF=requestAnimationFrame(nvFrame)}
 function nvStep(dt){
   if(nvSong){const a=KNeck.at(nvSong.tl,nvBeat()); // the neck follows the song's clock
@@ -10553,7 +10671,8 @@ function nvStep(dt){
   NVC.blend=rm?1:Math.min(1,NVC.blend+dt/0.8);
   NVC.amp=rm?0:nvEase(NVC.amp,ampTo,Math.min(1,dt*1.2));
   let easing=false;
-  if(nvNow){const b=KNeck.band(nvNow.win),k=rm?1:Math.min(1,dt*6);
+  const activeWin=(!nvPlaying&&nvFlashes.some(f=>f&&f.off>0))?nvFreeWin:(nvNow?nvNow.win:(NV.hand?nvFreeWin:null));
+  if(activeWin!=null){const b=KNeck.band(activeWin),k=rm?1:Math.min(1,dt*6);
     if(nvBand.on===0){nvBand.a=b.a;nvBand.b=b.b}
     nvBand.a=nvEase(nvBand.a,b.a,k);nvBand.b=nvEase(nvBand.b,b.b,k);nvBand.on=nvEase(nvBand.on,1,rm?1:Math.min(1,dt*4));
     easing=nvBand.a!==b.a||nvBand.b!==b.b||nvBand.on!==1}
@@ -10568,7 +10687,8 @@ function nvStep(dt){
   if(ht){
     const hk=rm?1:Math.min(1,dt*14);
     if(!nvHandSt.fingers){
-      nvHandSt.fingers=ht.fingers.map(fg=>({f:fg.f,down:fg.down?1:0,mcp:{...fg.mcp},pip:{...fg.pip},dip:{...fg.dip},tip:{...fg.tip}}));
+      nvHandSt.fingers=ht.fingers.map(fg=>({f:fg.f,down:fg.down?1:0,barre:fg.barre,barreZ0:fg.barreZ0,barreZ1:fg.barreZ1,off:fg.off,mcp:{...fg.mcp},pip:{...fg.pip},dip:{...fg.dip},tip:{...fg.tip}}));
+      nvHandSt.metacarpals=ht.metacarpals.map(mc=>({f:mc.f,from:{...mc.from},to:{...mc.to}}));
       nvHandSt.thumb={down:ht.thumb.down?1:0,base:{...ht.thumb.base},mid:{...ht.thumb.mid},tip:{...ht.thumb.tip}};
       nvHandSt.palm={...ht.palm};
       nvHandSt.wrist={...ht.wrist};
@@ -10582,14 +10702,16 @@ function nvStep(dt){
       if(td!==(ht.thumb.down?1:0))easing=true;
       nvHandSt.thumb.down=td;
       for(let i=0;i<4;i++){
+        const curM=nvHandSt.metacarpals[i],tgtM=ht.metacarpals[i];
+        if(nvEasePt(curM.from,tgtM.from,hk))easing=true;
+        if(nvEasePt(curM.to,tgtM.to,hk))easing=true;
         const curF=nvHandSt.fingers[i],tgtF=ht.fingers[i];
-        // Subtle upward lift arc when a finger glides horizontally across frets
-        const dx=Math.abs(tgtF.tip.x-curF.tip.x);
-        const arcTip={x:tgtF.tip.x,y:tgtF.tip.y+Math.min(1.4,dx*0.18),z:tgtF.tip.z};
+        curF.barre=tgtF.barre;curF.barreZ0=tgtF.barreZ0;curF.barreZ1=tgtF.barreZ1;curF.off=tgtF.off;
+        // Direct rigid joint easing (zero artificial noodle hop distortion)
         if(nvEasePt(curF.mcp,tgtF.mcp,hk))easing=true;
         if(nvEasePt(curF.pip,tgtF.pip,hk))easing=true;
         if(nvEasePt(curF.dip,tgtF.dip,hk))easing=true;
-        if(nvEasePt(curF.tip,arcTip,hk))easing=true;
+        if(nvEasePt(curF.tip,tgtF.tip,hk))easing=true;
         const dn=nvEase(curF.down,tgtF.down?1:0,rm?1:Math.min(1,dt*16));
         if(dn!==(tgtF.down?1:0))easing=true;
         curF.down=dn;
@@ -10655,46 +10777,38 @@ function nvDraw(tm){
   g.restore();
   // bridge
   poly([P(BR-.8,1.6,-3.6),P(BR+.8,1.6,-3.6),P(BR+.8,1.6,3.6),P(BR-.8,1.6,3.6)],'#B07A45');poly([P(BR-.8,0,3.6),P(BR+.8,0,3.6),P(BR+.8,1.6,3.6),P(BR-.8,1.6,3.6)],'#5E3418');
-  // Pass 1 of the 3D full left hand (BEHIND/UNDERNEATH the neck):
-  // Full-width smooth forearm/wrist entering from the player's (+z, +x) side into a rounded palm cradle behind the neck
-  if(!O&&NV.hand&&nvHandSt.on>.01&&nvHandSt.fingers&&nvHandSt.thumb&&nvHandSt.wrist){
-    const ha=nvHandSt.on,fgs=nvHandSt.fingers,th=nvHandSt.thumb,pm=nvHandSt.palm,wr=nvHandSt.wrist,st=nvHandMode();
-    const mcps=fgs.map(fg=>P(fg.mcp.x,fg.mcp.y,fg.mcp.z));
-    const tb=P(th.base.x,th.base.y,th.base.z),pC=P(pm.x,pm.y,pm.z),wP=P(wr.x,wr.y,wr.z);
-    // 1a. Full-width tapered forearm/wrist capsule from palm center out toward the player's left elbow (never pinches or crosses)
-    const fdx=wP.x-pC.x,fdy=wP.y-pC.y,flen=Math.hypot(fdx,fdy)||1;
-    const fnx=-fdy/flen,fny=fdx/flen;
-    const rPalm=Math.max(18,pC.k*2.7),rWrist=Math.max(14,wP.k*2.2);
-    g.save();
+  // Pass 1 of the 3D rigid-bone skeletal hand (BEHIND/UNDERNEATH the neck):
+  // Wrist carpus block + 4 metacarpal bones fanning cleanly to the knuckle sockets
+  if(!O&&NV.hand&&nvHandSt.on>.01&&nvHandSt.metacarpals&&nvHandSt.wrist){
+    const ha=nvHandSt.on,mcs=nvHandSt.metacarpals,wr=nvHandSt.wrist,st=nvHandMode();
+    const wP=P(wr.x,wr.y,wr.z);
+    g.save();g.lineCap='round';
+    // Translucent palm envelope around the metacarpals
+    const mcps=mcs.map(mc=>P(mc.to.x,mc.to.y,mc.to.z));
+    const froms=mcs.map(mc=>P(mc.from.x,mc.from.y,mc.from.z));
+    g.globalAlpha=ha*(st===2?0.24:0.52);
+    g.fillStyle=st===2?'rgba(241,231,216,0.28)':'#332823';
     g.beginPath();
-    g.moveTo(pC.x+fnx*rPalm,pC.y+fny*rPalm);
-    g.lineTo(wP.x+fnx*rWrist,wP.y+fny*rWrist);
-    g.lineTo(wP.x-fnx*rWrist,wP.y-fny*rWrist);
-    g.lineTo(pC.x-fnx*rPalm,pC.y-fny*rPalm);
-    g.closePath();
-    const wGr=g.createLinearGradient(pC.x,pC.y,wP.x,wP.y);
-    if(st===2){
-      g.globalAlpha=ha*0.58;
-      wGr.addColorStop(0,'rgba(245,232,216,0.26)');wGr.addColorStop(0.55,'rgba(245,232,216,0.14)');wGr.addColorStop(1,'rgba(245,232,216,0)');
-      g.fillStyle=wGr;g.fill();
-    }else{
-      g.globalAlpha=ha*0.90;
-      wGr.addColorStop(0,'#463831');wGr.addColorStop(0.55,'#352A25');wGr.addColorStop(1,'rgba(36,28,24,0)');
-      g.fillStyle=wGr;g.fill();
-    }
-    // 1b. Rounded palm pad connecting the thumb base (+z) seamlessly under the neck to all 4 knuckles (-z)
-    const pFill=st===2?'rgba(245,232,216,0.24)':'#463831';
-    const pStroke=st===2?'rgba(245,232,216,0.40)':'rgba(245,232,216,0.18)';
-    g.globalAlpha=ha*(st===2?0.62:0.92);
-    g.beginPath();
-    g.moveTo(tb.x,tb.y);
-    g.quadraticCurveTo((tb.x+mcps[0].x)/2-4,(tb.y+mcps[0].y)/2,mcps[0].x,mcps[0].y);
+    g.moveTo(froms[0].x,froms[0].y);
+    g.lineTo(mcps[0].x,mcps[0].y);
     for(let i=1;i<4;i++)g.lineTo(mcps[i].x,mcps[i].y);
-    g.quadraticCurveTo((mcps[3].x+pC.x)/2+6,(mcps[3].y+pC.y)/2+4,pC.x+fnx*rPalm*0.7,pC.y+fny*rPalm*0.7);
-    g.quadraticCurveTo(pC.x-fnx*rPalm*0.7,pC.y-fny*rPalm*0.7,tb.x,tb.y);
-    g.closePath();
-    g.fillStyle=pFill;g.fill();
-    g.strokeStyle=pStroke;g.lineWidth=1.4;g.stroke();
+    g.lineTo(froms[3].x,froms[3].y);
+    g.closePath();g.fill();
+    // Draw the 4 rigid metacarpal bones + wrist carpus joints
+    for(let i=0;i<4;i++){
+      const a=froms[i],b=mcps[i],bw=Math.max(4,(a.k+b.k)*0.34);
+      g.globalAlpha=ha*(st===2?0.58:0.84);
+      g.strokeStyle=st===2?'rgba(245,232,216,0.52)':'#58463E';
+      g.lineWidth=bw;
+      g.beginPath();g.moveTo(a.x,a.y);g.lineTo(b.x,b.y);g.stroke();
+      g.fillStyle=st===2?'rgba(255,244,232,0.72)':'#7A6358';
+      g.beginPath();g.arc(b.x,b.y,bw*0.58,0,Math.PI*2);g.fill();
+    }
+    // Wrist joint bar
+    g.globalAlpha=ha*(st===2?0.45:0.75);
+    g.strokeStyle=st===2?'rgba(245,232,216,0.44)':'#4E3E37';
+    g.lineWidth=Math.max(7,wP.k*0.95);
+    g.beginPath();g.moveTo(froms[0].x,froms[0].y);g.lineTo(froms[3].x,froms[3].y);g.stroke();
     g.restore();
   }
   // head: long and narrow with a rounded tip; the pegs (ears) stick out on the left as you face the komuz (the near side)
@@ -10718,20 +10832,21 @@ function nvDraw(tm){
   // nut
   line(P(0,.3,-half(0)),P(0,.3,half(0)),Math.max(3,P(0,0,0).k*1.6),'#CFCFCB');line(P(.15,.5,-half(0)),P(.15,.5,half(0)),1,'rgba(255,255,255,.8)');
   // semitone numbers past the far edge, upright
-  const win=nvNow?nvNow.win:null;
+  const win=(!nvPlaying&&nvFlashes.some(f=>f&&f.off>0))?nvFreeWin:(nvNow?nvNow.win:(NV.hand?nvFreeWin:null));
   g.textAlign='center';g.textBaseline='middle';
   if(!O)for(let o=1;o<=K.MAXO;o++){const p=P(noteX(o),1.2,-bh(noteX(o))-2.6),inW=win!=null&&o>=win&&o<=win+3;
     g.font=`${inW?600:400} ${Math.max(9,Math.min(15,p.k*2.4))}px ${nvFont}`;
     g.fillStyle=inW?'#F3C9B4':NV_DOTS.includes(o)?'rgba(241,231,216,.75)':'rgba(169,154,136,.6)';g.fillText(o,p.x,p.y)}
-  if(nvNow&&nvBand.on>.01&&!nums){const p=P((nvBand.a+nvBand.b)/2,1.2,-half(20)-6.5);g.font=`500 13px ${nvFont}`;g.fillStyle=`rgba(232,135,95,${nvBand.on})`;g.fillText('Position '+posTag(nvNow.win),p.x,p.y)}
+  if(win!=null&&nvBand.on>.01&&!nums){const p=P((nvBand.a+nvBand.b)/2,1.2,-half(20)-6.5);g.font=`500 13px ${nvFont}`;g.fillStyle=`rgba(232,135,95,${nvBand.on})`;g.fillText('Position '+posTag(win),p.x,p.y)}
   // strings
   for(let s=1;s<=3;s++){const p0=P(0,.35,sz(s,0)),p1=P(BR,1.7,sz(s,BR)),p2=P(TAIL,.3,sz(s,BR)*.6);line(p1,p2,1.2,'rgba(236,224,204,.7)');line(p0,p1,s===2?2:1.6,'rgba(236,224,204,.85)');line(p0,p1,.6,'rgba(255,255,255,.5)')}
   // an open string keeps its marks at the nut, and the whole string glows (below)
   const at=n=>{const x=noteX(n.off);return P(x,.4,sz(n.s,x))};
   // the song: faint rings on the notes after the next, an arc to the next, a glow and the finger number on the note in hand
   const cur=nvNow&&nvNow.cur,nxt=nvNow?nvNow.next:[];
-  if(cur)for(const x of [cur,...(cur.ex||[])])if(x.off===0){const p0=P(0,.35,sz(x.s,0)),p1=P(BR,1.7,sz(x.s,BR)),pl=nvPulse(nvGlow,rm);
-    glowLine(p0,p1,6+pl*3,1)}
+  // Every active string (open OR fretted) glows from the pressing finger (or nut if open) all the way down to the bridge
+  const glowFrom=(s,off,w,k)=>{const x0=off>0?noteX(off):0,y0=0.35+(x0/BR)*(1.7-0.35);glowLine(P(x0,y0,sz(s,x0)),P(BR,1.7,sz(s,BR)),w,k)};
+  if(cur)for(const x of [cur,...(cur.ex||[])]){const pl=nvPulse(nvGlow,rm);glowFrom(x.s,x.off,6+pl*3,1)}
   if(cur){
     // the next two notes: an arc and a ring to each, the farther one 50% more transparent; drawn farthest first
     [1,0].forEach(j=>{const n=nxt[j];if(!n)return;const a=j?.5:1,p=at(j?nxt[0]:cur),q=at(n),d=Math.hypot(p.x-q.x,p.y-q.y);
@@ -10751,144 +10866,112 @@ function nvDraw(tm){
     const by=Math.max(18,p.y-44-pulse*6);line({x:p.x,y:p.y-r*.6},{x:p.x,y:by+13},1,'rgba(241,231,216,.45)');
     g.fillStyle='#F1E7D8';g.beginPath();g.arc(p.x,by,13,0,7);g.fill();
     g.fillStyle='#14110F';g.font=`600 14px ${nvFont}`;g.fillText(nums?cur.off:(cur.f===0?'0':cur.f),p.x,by+.5)}
-  // pressed spots: a short glow, and the note's name above it
+  // pressed spots: a short glow, the vibrating string from finger to bridge, and the note's name above it
   for(const f of nvFlashes){const a=Math.max(0,1-(now-f.t0)/NV_FLASH),p=at(f),r=Math.max(7,p.k*1.4);
-    if(f.off===0){const p0=P(0,.35,sz(f.s,0)),p1=P(BR,1.7,sz(f.s,BR));glowLine(p0,p1,6,a)} // an open string pressed or keyed glows whole, fading with the flash
+    glowFrom(f.s,f.off,6,a); // vibrating segment from the finger (or nut if open) down to the bridge
     const gr=g.createRadialGradient(p.x,p.y,0,p.x,p.y,r*2.4);gr.addColorStop(0,`rgba(255,236,214,${.95*a})`);gr.addColorStop(.4,`rgba(232,135,95,${.5*a})`);gr.addColorStop(1,'rgba(232,135,95,0)');
     g.fillStyle=gr;g.beginPath();g.arc(p.x,p.y,r*2.4,0,7);g.fill();
     g.fillStyle=`rgba(255,244,232,${a})`;g.beginPath();g.arc(p.x,p.y,r*.45,0,7);g.fill();
     if(NV.names){const tx=nm(tuning[f.s]+f.off),y=Math.max(14,p.y-r*1.6-10);g.font=`600 13px ${nvFont}`;const w=g.measureText(tx).width+14;
       g.fillStyle=`rgba(20,17,15,${.8*a})`;g.beginPath();g.roundRect?g.roundRect(p.x-w/2,y-11,w,22,11):g.rect(p.x-w/2,y-11,w,22);g.fill();
       g.fillStyle=`rgba(241,231,216,${a})`;g.fillText(tx,p.x,y+.5)}}
-  // Pass 2 of the 3D full left hand (OVER the neck & strings): full tapered thumb hugging the near edge + 4 full tapered fingers
+  // Pass 2 of the 3D rigid-bone skeletal hand (OVER the neck & strings):
+  // True rigid phalanx bone capsules + anatomical joint spheres (zero rubber twisting/stretching) + flat barre contact highlight
   if(!O&&NV.hand&&nvHandSt.on>.01&&nvHandSt.fingers&&nvHandSt.thumb){
     const ha=nvHandSt.on,fgs=nvHandSt.fingers,th=nvHandSt.thumb,st=nvHandMode();
     const FCOLS=['','#D95F3B','#4C9668','#DC9B35','#4A7EC0'];
-    // Sample a smooth Catmull-Rom / quadratic spline and build a true tapered organic silhouette polygon (not a thin noodle)
-    const sampleCurve=(pts,n)=>{
-      const out=[];
-      for(let i=0;i<=n;i++){
-        const u=i/n;
-        let x,y;
-        if(pts.length===3){
-          const a=1-u;
-          x=a*a*pts[0].x+2*a*u*pts[1].x+u*u*pts[2].x;
-          y=a*a*pts[0].y+2*a*u*pts[1].y+u*u*pts[2].y;
-        }else{
-          const a=1-u;
-          x=a*a*a*pts[0].x+3*a*a*u*pts[1].x+3*a*u*u*pts[2].x+u*u*u*pts[3].x;
-          y=a*a*a*pts[0].y+3*a*a*u*pts[1].y+3*a*u*u*pts[2].y+u*u*u*pts[3].y;
-        }
-        out.push({x,y,u});
-      }
-      return out;
-    };
-    const buildTaperPoly=(pts,rBase,rTip)=>{
-      const S=sampleCurve(pts,14),L=[],R=[];
-      for(let i=0;i<S.length;i++){
-        const prev=S[Math.max(0,i-1)],next=S[Math.min(S.length-1,i+1)];
-        let dx=next.x-prev.x,dy=next.y-prev.y,len=Math.hypot(dx,dy)||1;
-        dx/=len;dy/=len;
-        const nx=-dy,ny=dx;
-        // Organic taper: fuller at knuckle base, gentle taper along phalanges, rounded fleshy pad at tip
-        const u=S[i].u;
-        const r=rBase*(1-u)+rTip*u+Math.sin(u*Math.PI)*rBase*0.08;
-        L.push({x:S[i].x+nx*r,y:S[i].y+ny*r});
-        R.push({x:S[i].x-nx*r,y:S[i].y-ny*r});
-      }
-      // Rounded cap at the fingertip AND rounded cap at the knuckle base so no flat cut edges ever show
-      const tip=S[S.length-1],pre=S[S.length-2];
-      const ang=Math.atan2(tip.y-pre.y,tip.x-pre.x);
-      const cap=[];
-      for(let k=1;k<6;k++){
-        const a=ang+Math.PI/2-(k/6)*Math.PI;
-        cap.push({x:tip.x+Math.cos(a)*rTip,y:tip.y+Math.sin(a)*rTip});
-      }
-      const b0=S[0],b1=S[1],ang0=Math.atan2(b1.y-b0.y,b1.x-b0.x);
-      const baseCap=[];
-      for(let k=1;k<6;k++){
-        const a=ang0-Math.PI/2-(k/6)*Math.PI;
-        baseCap.push({x:b0.x+Math.cos(a)*rBase,y:b0.y+Math.sin(a)*rBase});
-      }
-      return [...L,...cap,...R.reverse(),...baseCap];
-    };
-    // 1. Contact shadows on the fretboard under active pressing fingertips + thumb edge shadow
+    // 1. Contact shadows on the fretboard under active pressing fingertips (or full flat barre bar)
     for(const fg of fgs){
       if(fg.down<0.15)continue;
-      const sh=P(fg.tip.x,0.06,fg.tip.z),sr=Math.max(5.5,sh.k*1.15);
-      g.save();g.globalAlpha=ha*fg.down*(st===2?0.30:0.46);
-      g.fillStyle='#120804';g.beginPath();g.ellipse(sh.x,sh.y,sr*1.25,sr*0.72,0,0,Math.PI*2);g.fill();
+      if(fg.barre){
+        const bx=noteX(fg.off);
+        const s0=P(bx,0.06,fg.barreZ0-0.15),s1=P(bx,0.06,fg.barreZ1+0.15);
+        g.save();g.lineCap='round';g.globalAlpha=ha*fg.down*0.42;
+        g.strokeStyle='#120804';g.lineWidth=Math.max(9,s0.k*1.3);
+        g.beginPath();g.moveTo(s0.x,s0.y);g.lineTo(s1.x,s1.y);g.stroke();
+        g.restore();
+      }else{
+        const sh=P(fg.tip.x,0.06,fg.tip.z),sr=Math.max(5.5,sh.k*1.05);
+        g.save();g.globalAlpha=ha*fg.down*(st===2?0.28:0.44);
+        g.fillStyle='#120804';g.beginPath();g.ellipse(sh.x,sh.y,sr*1.15,sr*0.65,0,0,Math.PI*2);g.fill();
+        g.restore();
+      }
+    }
+    if((th.down||0)>0.15){
+      const ts=P(th.tip.x,0.08,th.tip.z),sr=Math.max(5,ts.k*1.05);
+      g.save();g.globalAlpha=ha*th.down*0.38;
+      g.fillStyle='#120804';g.beginPath();g.ellipse(ts.x,ts.y,sr*1.2,sr*0.65,0,0,Math.PI*2);g.fill();
       g.restore();
     }
-    {const ts=P(th.tip.x,0.1,th.tip.z-0.15),sr=Math.max(5,ts.k*1.05);
-      g.save();g.globalAlpha=ha*(st===2?0.22:0.38);
-      g.fillStyle='#120804';g.beginPath();g.ellipse(ts.x,ts.y,sr*1.35,sr*0.65,0,0,Math.PI*2);g.fill();
-      g.restore()}
-    // 2. Render each full tapered digit (thumb + 4 fingers) sorted back-to-front by camera depth
-    const drawTaperDigit=(pts,rBase,rTip,act,fNum,isThumb)=>{
-      const polyPts=buildTaperPoly(pts,rBase,rTip);
-      const endP=pts[pts.length-1],startP=pts[0];
-      g.save();
-      g.beginPath();
-      polyPts.forEach((p,i)=>i?g.lineTo(p.x,p.y):g.moveTo(p.x,p.y));
-      g.closePath();
-      if(st===2){
-        // Style 2: Frosted Ghost Full Hand (translucent frosted ivory with crisp rim, glowing warm terracotta active finger)
-        g.globalAlpha=ha*(isThumb?0.74:(0.50+0.46*act));
-        const gr=g.createLinearGradient(startP.x,startP.y,endP.x,endP.y);
-        if(act>0.5){gr.addColorStop(0,'rgba(240,170,126,0.34)');gr.addColorStop(1,'rgba(242,155,108,0.68)')}
-        else{gr.addColorStop(0,'rgba(245,232,216,0.22)');gr.addColorStop(1,'rgba(245,232,216,0.34)')}
-        g.fillStyle=gr;g.fill();
-        g.strokeStyle=act>0.5?'rgba(255,216,184,0.92)':'rgba(245,232,216,0.58)';
-        g.lineWidth=act>0.5?2.0:1.5;g.stroke();
-        if(act>0.5){
-          g.fillStyle='rgba(255,234,214,0.92)';g.beginPath();g.arc(endP.x,endP.y,rTip*0.74,0,Math.PI*2);g.fill();
-          g.fillStyle='#2B150C';g.font=`700 ${Math.max(9,Math.min(12,rTip*1.15))}px ${nvFont}`;
-          g.fillText(isThumb?'T':String(fNum),endP.x,endP.y+0.5);
-        }
-      }else{
-        // Style 3: Minimalist Matte Sculpted Full Hand + Tab-Color-Coded Fingertip Pads
-        g.globalAlpha=ha*(isThumb?0.92:(0.66+0.32*act));
-        const gr=g.createLinearGradient(startP.x,startP.y,endP.x,endP.y);
-        if(act>0.5){gr.addColorStop(0,'#4B3C35');gr.addColorStop(1,'#6A554B')}
-        else{gr.addColorStop(0,'#392E29');gr.addColorStop(1,'#4E4039')}
-        g.fillStyle=gr;g.fill();
-        g.strokeStyle=act>0.5?'rgba(255,234,216,0.48)':'rgba(245,232,216,0.22)';
-        g.lineWidth=1.5;g.stroke();
-        if(isThumb&&act>0.5){
-          g.globalAlpha=ha;
-          g.fillStyle='#C96A42';g.beginPath();g.arc(endP.x,endP.y,rTip*0.88,0,Math.PI*2);g.fill();
-          g.strokeStyle='#FFF4EA';g.lineWidth=1.8;g.stroke();
-          g.fillStyle='#FFF';g.font=`700 ${Math.max(9,Math.min(12,rTip*1.15))}px ${nvFont}`;
-          g.fillText('T',endP.x,endP.y+0.5);
-        }else if(!isThumb&&fNum){
-          const col=FCOLS[fNum]||'#E8875F';
-          g.globalAlpha=ha*(0.62+0.38*act);
-          g.fillStyle=col;g.beginPath();g.arc(endP.x,endP.y,rTip*(act>0.5?0.92:0.72),0,Math.PI*2);g.fill();
-          if(act>0.5){
-            g.strokeStyle='#FFF4EA';g.lineWidth=1.8;g.stroke();
-            g.fillStyle='#FFF';g.font=`700 ${Math.max(9,Math.min(12,rTip*1.15))}px ${nvFont}`;
-            g.fillText(String(fNum),endP.x,endP.y+0.5);
-          }
-        }
+    // 2. Render each rigid bone segment (proximal, middle, distal) + spherical knuckle/hinge joints, sorted back-to-front
+    const boneSegs=[];
+    const joints=[];
+    const pushChain=(pts,rBase,rTip,act,fNum,isThumb)=>{
+      for(let i=0;i<pts.length-1;i++){
+        const a=pts[i],b=pts[i+1];
+        const u=(i+0.5)/(pts.length-1);
+        const w=2*(rBase*(1-u)+rTip*u);
+        boneSegs.push({zc:(a.zc+b.zc)/2,a,b,w,act,fNum,isThumb});
       }
-      g.restore();
+      for(let i=0;i<pts.length;i++){
+        const p=pts[i],u=i/(pts.length-1);
+        const r=(rBase*(1-u)+rTip*u)*(i===pts.length-1?1.02:1.12);
+        joints.push({zc:p.zc,p,r,act,fNum,isThumb,isTip:i===pts.length-1});
+      }
     };
-    // Always draw the full tapered thumb in Pass 2 (hugs the +z edge when resting, curls onto string 3 when pressing!)
     const tb=P(th.base.x,th.base.y,th.base.z),tm2=P(th.mid.x,th.mid.y,th.mid.z),tt=P(th.tip.x,th.tip.y,th.tip.z);
-    const parts=[
-      {zc:(tb.zc+tm2.zc+tt.zc)/3,draw:()=>drawTaperDigit([tb,tm2,tt],Math.max(8.0,tb.k*1.02),Math.max(5.6,tt.k*0.72),th.down||0,0,true)}
-    ];
+    pushChain([tb,tm2,tt],Math.max(4.4,tb.k*0.62),Math.max(3.6,tt.k*0.50),th.down||0,0,true);
     for(const fg of fgs){
       const a0=P(fg.mcp.x,fg.mcp.y,fg.mcp.z),a1=P(fg.pip.x,fg.pip.y,fg.pip.z),a2=P(fg.dip.x,fg.dip.y,fg.dip.z),a3=P(fg.tip.x,fg.tip.y,fg.tip.z);
-      const scale=fg.f===4?0.86:fg.f===1?0.98:1.04;
-      parts.push({
-        zc:(a0.zc+a1.zc+a2.zc+a3.zc)/4,
-        draw:()=>drawTaperDigit([a0,a1,a2,a3],Math.max(7.2,a0.k*0.92*scale),Math.max(5.2,a3.k*0.66*scale),fg.down,fg.f,false)
-      });
+      const scale=fg.f===4?0.84:fg.f===1?0.96:1.0;
+      pushChain([a0,a1,a2,a3],Math.max(3.8,a0.k*0.52*scale),Math.max(3.0,a3.k*0.42*scale),fg.down,fg.f,false);
     }
-    parts.sort((u,v)=>v.zc-u.zc);
-    for(const pt of parts)pt.draw();
+    boneSegs.sort((u,v)=>v.zc-u.zc);
+    joints.sort((u,v)=>v.zc-u.zc);
+    g.save();g.lineCap='round';
+    for(const bs of boneSegs){
+      const act=bs.act>0.5;
+      g.globalAlpha=ha*(bs.isThumb?(act?0.95:0.58):(act?0.96:0.46));
+      // Outer bone shell / rim
+      g.strokeStyle=st===2
+        ?(act?'rgba(255,216,184,0.92)':'rgba(245,232,216,0.48)')
+        :(act?'rgba(255,238,220,0.45)':'rgba(245,232,216,0.22)');
+      g.lineWidth=bs.w+2.0;
+      g.beginPath();g.moveTo(bs.a.x,bs.a.y);g.lineTo(bs.b.x,bs.b.y);g.stroke();
+      // Rigid bone core gradient
+      const gr=g.createLinearGradient(bs.a.x,bs.a.y,bs.b.x,bs.b.y);
+      if(st===2){
+        if(act){gr.addColorStop(0,'#D9946A');gr.addColorStop(1,'#F4BE96')}
+        else{gr.addColorStop(0,'rgba(245,232,216,0.28)');gr.addColorStop(1,'rgba(245,232,216,0.42)')}
+      }else{
+        if(act){gr.addColorStop(0,'#52423A');gr.addColorStop(1,'#735D52')}
+        else{gr.addColorStop(0,'#392E29');gr.addColorStop(1,'#4F4039')}
+      }
+      g.strokeStyle=gr;g.lineWidth=bs.w;
+      g.beginPath();g.moveTo(bs.a.x,bs.a.y);g.lineTo(bs.b.x,bs.b.y);g.stroke();
+    }
+    // Draw joint spheres (MCP, PIP, DIP) + active fingertip badge / color cap
+    for(const j of joints){
+      const act=j.act>0.5;
+      g.globalAlpha=ha*(j.isThumb?(act?0.96:0.62):(act?0.98:0.50));
+      if(j.isTip){
+        const col=j.isThumb?'#C96A42':(FCOLS[j.fNum]||'#E8875F');
+        g.fillStyle=st===2?(act?'#FFE8D4':'rgba(245,232,216,0.52)'):col;
+        g.beginPath();g.arc(j.p.x,j.p.y,j.r*(act?1.35:0.95),0,Math.PI*2);g.fill();
+        if(act){
+          g.strokeStyle=st===2?'#8A3B2E':'#FFF4EA';g.lineWidth=1.8;g.stroke();
+          g.fillStyle=st===2?'#2B150C':'#FFF';
+          g.font=`700 ${Math.max(9,Math.min(12,j.r*1.55))}px ${nvFont}`;
+          g.fillText(j.isThumb?'T':String(j.fNum),j.p.x,j.p.y+0.5);
+        }
+      }else{
+        g.fillStyle=st===2?(act?'#F5CCA8':'rgba(245,232,216,0.58)'):(act?'#8C7466':'#5B4B43');
+        g.beginPath();g.arc(j.p.x,j.p.y,j.r*0.92,0,Math.PI*2);g.fill();
+        g.strokeStyle=st===2?'rgba(255,244,232,0.55)':'rgba(245,232,216,0.22)';
+        g.lineWidth=1;g.stroke();
+      }
+    }
+    g.restore();
   }
   if(!O)nvDrawStrip();
 }
@@ -10956,6 +11039,7 @@ if(window.ResizeObserver){const ro=new ResizeObserver(()=>nvSize());ro.observe($
     ptrs.set(ev.pointerId,{x:ev.clientX,y:ev.clientY});try{cv.setPointerCapture(ev.pointerId)}catch(_){}
     if(ptrs.size===2){const m=two();G={d0:m.d,z0:nvMag,x0:m.x,y0:m.y,lx:m.x,ly:m.y,moved:false}}
     const r=cv.getBoundingClientRect(),h=KNeck.hitNote(nvCamera||nvCamAt(performance.now()),ev.clientX-r.left,ev.clientY-r.top);if(!nvReach(h))return;
+    nvPtrHeld.set(ev.pointerId,{s:h.s,off:h.off});
     pluck(tuning[h.s]+h.off,0,h.s);nvFlash(h.s,h.off)});
   cv.addEventListener('pointermove',ev=>{if(!ptrs.has(ev.pointerId))return;ptrs.set(ev.pointerId,{x:ev.clientX,y:ev.clientY});
     if(!G||ptrs.size<2)return;const m=two();
@@ -10967,7 +11051,7 @@ if(window.ResizeObserver){const ro=new ResizeObserver(()=>nvSize());ro.observe($
     const c=nvCamera||nvCamAt(performance.now()),a=KNeck.project(c,c.tx,0,0),b=KNeck.project(c,c.tx+1,0,0),dx=b.x-a.x,dy=b.y-a.y,L2=dx*dx+dy*dy;
     if(L2>1e-6){nvPan-=((m.x-G.lx)*dx+(m.y-G.ly)*dy)/L2;nvPan=Math.max(-50,Math.min(70,nvPan))}
     G.lx=m.x;G.ly=m.y;nvKick()});
-  const up=ev=>{ptrs.delete(ev.pointerId);if(ptrs.size<2)G=null};
+  const up=ev=>{ptrs.delete(ev.pointerId);nvPtrHeld.delete(ev.pointerId);if(ptrs.size<2)G=null;nvKick()};
   cv.addEventListener('pointerup',up);cv.addEventListener('pointercancel',up);
   cv.addEventListener('contextmenu',e=>e.preventDefault());
 })();
