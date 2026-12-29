@@ -11,15 +11,18 @@ const N = new Function(html.slice(a, b) + '\nreturn {nvState, nvEase, nvLit, nvM
 
 test('nvState: defaults when nothing is saved', () => {
   for (const s of [null, undefined, 'x', 7])
-    assert.deepStrictEqual(N.nvState(s), { view: 'side', zoom: 0.35, show: 'tab', names: true, neck: 'fingers', bg: 'wall' });
+    assert.deepStrictEqual(N.nvState(s), { view: 'side', zoom: 0.35, show: 'tab', names: true, neck: 'fingers', bg: 'wall', hand: true, handStyle: 'ghost' });
 });
 test('nvState: keeps valid saved values, drops bad ones, clamps zoom', () => {
   assert.equal(N.nvState({ show: 'nums' }).show, 'nums');
-  assert.deepStrictEqual(N.nvState({ view: 'rise', zoom: 0.8, show: 'sheet', names: false, neck: 'nums', bg: 'wall' }), { view: 'rise', zoom: 0.8, show: 'sheet', names: false, neck: 'nums', bg: 'wall' });
-  assert.deepStrictEqual(N.nvState({ view: 'top', zoom: 'big', show: 'staff', names: 1 }), { view: 'side', zoom: 0.35, show: 'tab', names: true, neck: 'fingers', bg: 'wall' });
+  assert.deepStrictEqual(N.nvState({ view: 'rise', zoom: 0.8, show: 'sheet', names: false, neck: 'nums', bg: 'wall', hand: false, handStyle: 'color' }), { view: 'rise', zoom: 0.8, show: 'sheet', names: false, neck: 'nums', bg: 'wall', hand: false, handStyle: 'color' });
+  assert.deepStrictEqual(N.nvState({ view: 'top', zoom: 'big', show: 'staff', names: 1, hand: 'yes', handStyle: 'neon' }), { view: 'side', zoom: 0.35, show: 'tab', names: true, neck: 'fingers', bg: 'wall', hand: true, handStyle: 'ghost' });
   assert.strictEqual(N.nvState({ zoom: 3 }).zoom, 1);
   assert.strictEqual(N.nvState({ zoom: -1 }).zoom, 0);
   assert.strictEqual(N.nvState({ zoom: NaN }).zoom, 0.35);
+});
+test('nvMenu markup includes Show playing hand toggle (#nvHand)', () => {
+  assert.match(html, /id="nvHand"/);
 });
 test('nvEase: moves part way, then lands exactly on the target', () => {
   assert.strictEqual(N.nvEase(0, 1, 0.5), 0.5);
