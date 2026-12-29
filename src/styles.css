@@ -414,7 +414,36 @@ details.edit[open] summary::before{transform:rotate(45deg)}
 /* ---------- write (sheet editor) ---------- */
 /* touch-action:none: one finger on the staff places a note (no page scroll), two fingers pinch-zoom and pan (handled
    in JS); the page still scrolls by dragging anywhere outside the staff */
-.wr-staff{min-width:0;overflow-x:auto;overflow-y:hidden;background:var(--surface);color:var(--ink);border:1px solid var(--line);border-radius:var(--radius-xl);-webkit-overflow-scrolling:touch;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+.wr-staff{position:relative;min-width:0;overflow-x:auto;overflow-y:hidden;background:var(--surface);color:var(--ink);border:1px solid var(--line);border-radius:var(--radius-xl);-webkit-overflow-scrolling:touch;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+.wr-staff.wr-drawing{border-color:var(--accent);box-shadow:0 0 0 2px rgba(138,59,46,.14)}
+.wr-ink{position:absolute;top:0;left:0;z-index:4;touch-action:none;cursor:crosshair}
+.wr-ink[hidden]{display:none}
+.wr-draw-btn[aria-pressed="true"]{background:var(--accent);color:#FBF7F1;border-color:var(--accent)}
+.wr-draw-hint{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:0;font-size:.82rem;color:var(--muted);background:var(--accent-soft);border-radius:var(--radius-lg);padding:6px 10px}
+.wr-draw-hint[hidden]{display:none}
+.wr-guide-link{flex-shrink:0;border:1px solid var(--accent);background:var(--surface);color:var(--accent);border-radius:999px;font-size:.78rem;font-weight:600;padding:2px 9px;cursor:pointer}
+.wr-guide-link:hover{background:var(--accent);color:#FBF7F1}
+.wr-ink-toast{position:fixed;z-index:80;transform:translate(-50%,-100%);pointer-events:none;background:var(--ink);color:#FBF7F1;font-size:.82rem;font-weight:500;padding:5px 10px;border-radius:999px;opacity:0;transition:opacity .16s ease}
+.wr-ink-toast.show{opacity:.95}
+.wr-ink-toast[hidden]{display:none}
+.wr-guide-back{position:fixed;inset:0;z-index:90;background:rgba(28,22,19,.45);display:flex;align-items:center;justify-content:center;padding:16px}
+.wr-guide-back[hidden]{display:none}
+.wr-guide{width:min(420px,100%);background:var(--surface);color:var(--ink);border:1px solid var(--line-strong);border-radius:20px;box-shadow:0 20px 50px -18px rgba(28,22,19,.45);padding:18px;display:flex;flex-direction:column;gap:12px}
+.wr-guide-top{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.wr-guide-top h3{margin:0;font-size:1.05rem}
+.wr-guide-x{border:0;background:none;color:var(--muted);font-size:1.3rem;line-height:1;padding:4px 8px;border-radius:8px;cursor:pointer}
+.wr-guide-x:hover{background:var(--accent-soft);color:var(--ink)}
+.wr-guide-stage{background:#FBF7F1;border:1px solid var(--line);border-radius:14px;padding:12px;display:flex;align-items:center;justify-content:center;min-height:140px}
+.wr-guide-stage svg{width:100%;max-width:340px;height:124px;display:block}
+.wr-guide-stroke{stroke:#8A3B2E;stroke-width:3.5;stroke-linecap:round;stroke-linejoin:round;fill:none;stroke-dasharray:260;stroke-dashoffset:260;animation:wrInkDemo 1.9s ease-in-out infinite}
+.wr-guide-stroke.d2{animation-delay:.45s}
+@keyframes wrInkDemo{0%{stroke-dashoffset:260;opacity:0}12%{opacity:1}60%{stroke-dashoffset:0;opacity:1}85%{stroke-dashoffset:0;opacity:1}100%{stroke-dashoffset:0;opacity:0}}
+.wr-guide-step{margin:0;font-size:.98rem;font-weight:600}
+.wr-guide-desc{margin:0;font-size:.88rem;line-height:1.45;color:var(--muted)}
+.wr-guide-dots{display:flex;align-items:center;justify-content:center;gap:6px}
+.wr-guide-dot{width:8px;height:8px;border-radius:50%;border:0;padding:0;background:var(--line-strong);cursor:pointer;transition:transform .15s,background-color .15s}
+.wr-guide-dot.on{background:var(--accent);transform:scale(1.25)}
+.wr-guide-foot{display:flex;align-items:center;justify-content:space-between;gap:8px}
 .wr-staff:empty{min-height:104px}
 .wr-staff svg{display:block}
 .wr-staff .wr-playing path,.wr-staff .wr-playing rect{fill:var(--accent)!important;stroke:var(--accent)!important}

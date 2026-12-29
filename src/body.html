@@ -382,11 +382,13 @@
       <button class="wr-ib" id="wrPlay" aria-label="Play" title="Play (Space)"><svg class="ic" aria-hidden="true"><use href="#i-play"/></svg></button>
       <button class="wr-ib" id="wrUndo" aria-label="Undo" title="Undo (Ctrl+Z)" disabled><svg class="ic" aria-hidden="true"><use href="#i-arrow-counter-clockwise"/></svg></button>
       <button class="wr-ib" id="wrRedo" aria-label="Redo" title="Redo (Ctrl+Shift+Z)" disabled><svg class="ic" aria-hidden="true"><use href="#i-arrow-clockwise"/></svg></button>
+      <button class="btn ghost small wr-draw-btn" id="wrDrawBtn" aria-pressed="false" title="Draw notes, beams, ties and loops with your finger">Draw</button>
       <span class="sp"></span>
       <button class="wr-ib" id="wrZoomOut" aria-label="Smaller" title="Smaller"><svg class="ic" aria-hidden="true"><use href="#i-minus"/></svg></button>
       <span class="wr-zl" id="wrZoomLbl" aria-live="polite">100%</span>
       <button class="wr-ib" id="wrZoomIn" aria-label="Bigger" title="Bigger"><svg class="ic" aria-hidden="true"><use href="#i-plus"/></svg></button>
     </div>
+    <p class="wr-draw-hint" id="wrDrawHint" hidden><span>Stick = ♩ · Circle = 𝅝 · Line across = beam · Smile = tie · Loop = select · 2 fingers = zoom</span><button type="button" class="wr-guide-link" id="wrDrawGuideBtn" aria-label="Show Draw mode tutorial">? Guide</button></p>
     <p class="msg" id="wrMsg" hidden></p>
     <button class="btn ghost small" id="wrRetry" hidden>Try again</button>
     <div class="wr-staff" id="wrStaff"></div>
@@ -395,6 +397,7 @@
       <div class="wr-selbar" id="wrSelBar" role="group" aria-label="Selection" hidden>
         <span class="wr-seln" id="wrSelN" aria-live="polite"></span>
         <button class="btn ghost small" data-sel="copy" title="Copy (Ctrl+C)">Copy</button>
+        <button class="btn ghost small" data-sel="dup" title="Duplicate right after selection">Duplicate</button>
         <button class="btn ghost small" data-sel="cut" title="Cut (Ctrl+X)">Cut</button>
         <button class="btn ghost small" id="wrSelPaste" data-sel="paste" title="Paste over from the selection start (Ctrl+V)">Paste</button>
         <span class="wr-selgap" aria-hidden="true"></span>
