@@ -10607,11 +10607,24 @@ const nvPtrHeld=new Map(); // live pointer holds on the 3D neck: pointerId -> { 
 let nvFreeWin=1; // sticky hand position during free play: stays locked while held notes fit in [w..w+3]
 let nvIdleT=0; // idle animation clock (seconds since last note/tap)
 let nvConfuse=null; // { f: 1..4, t0: sec, off, s } when trying to play an unreachable note
-const NV_CONFUSE_DUR=1.45;
+const NV_CONFUSE_DUR=2.3;
+let nvSplay=null; // { t0: sec } chaotic keyboard-smash -> snap open -> drunk wobble -> exhausted shake behind neck
+const NV_SPLAY_DUR=3.2;
+let nvMashWin=[]; // recent large position jumps: [{ t, w }]
+let nvLastFreeWin=1;
 function nvTriggerConfuse(s,off){
   const f=off<nvFreeWin?1:4;
   nvConfuse={f,s,off,t0:nvSec()};
   nvIdleT=0;
+  nvKick();
+}
+function nvTriggerSplay(){
+  const t=nvSec();
+  if(nvSplay&&t-nvSplay.t0<NV_SPLAY_DUR*0.75)return;
+  nvSplay={t0:t};
+  nvConfuse=null;
+  nvIdleT=0;
+  nvMashWin=[];
   nvKick();
 }
 const nvHandMode=()=>{try{const m=/[?&]handStyle=(2|3|ghost|color)/.exec(location.search);if(m)return m[1]==='3'||m[1]==='color'?3:2}catch(e){}return NV.handStyle==='color'?3:2};
@@ -10639,8 +10652,24 @@ function nvHandTarget(){
     for(const h of held)byStr.set(h.s,{s:h.s,off:h.off,t0:nvSec()});
     const notes=[...byStr.values()].sort((a,b)=>a.t0-b.t0);
     const lf=notes[notes.length-1];
+    // Wide-stretch (>6 semitones apart on separate strings) -> confused reach/stun/scratch animation
+    if(held.length>=2){
+      let minO=99,maxO=-1;
+      for(const h of held){if(h.off<minO)minO=h.off;if(h.off>maxO)maxO=h.off}
+      if(maxO-minO>6&&!nvConfuse&&!nvSplay)nvTriggerConfuse(lf.s,lf.off);
+    }
+    // 5+ simultaneous keys held -> chaotic button-mash exhausted shake
+    if(held.length>=5&&!nvSplay)nvTriggerSplay();
+    const prevWin=nvFreeWin;
     if(lf.off<nvFreeWin)nvFreeWin=Math.max(1,lf.off);
     else if(lf.off>nvFreeWin+3)nvFreeWin=Math.min(11,lf.off-3);
+    // 4 chaotic large position jumps (>=2 frets) within 1.8s -> button-mash exhausted shake
+    if(Math.abs(nvFreeWin-prevWin)>=2){
+      const t=nvSec();
+      nvMashWin=nvMashWin.filter(e=>t-e.t<1.8);
+      nvMashWin.push({t,w:nvFreeWin});
+      if(nvMashWin.length>=4)nvTriggerSplay();
+    }
     const toNote=f=>({s:f.s,f:f.s===3?'T':Math.max(1,Math.min(4,f.off-nvFreeWin+1)),off:f.off,w:nvFreeWin,d:1});
     const main=toNote(lf);
     const ex=notes.slice(0,-1).map(toNote);
@@ -10699,11 +10728,36 @@ function nvStep(dt){
   // Ease the 3D playing hand smoothly toward the current note or tapped spot
   const nowS=nvSec();
   if(nvConfuse&&nowS-nvConfuse.t0>=NV_CONFUSE_DUR)nvConfuse=null;
-  const idleActive=NV.hand&&!nvPlaying&&!nvFlashes.length&&!nvLiveHeld().length&&!rm&&!LITE;
+  if(nvSplay&&nowS-nvSplay.t0>=NV_SPLAY_DUR)nvSplay=null;
+  const idleActive=NV.hand&&!nvPlaying&&!nvFlashes.length&&!nvLiveHeld().length&&!rm&&!LITE&&!nvSplay&&!nvConfuse;
   if(idleActive){nvIdleT+=dt;easing=true}else nvIdleT=0;
   const ht=NV.hand?nvHandTarget():null;
   if(ht){
     const hk=rm?1:Math.min(1,dt*14);
+    const splayT=nvSplay?nowS-nvSplay.t0:-1;
+    let palmT={...ht.palm},wristT={...ht.wrist};
+    let thBaseT={...ht.thumb.base},thMidT={...ht.thumb.mid},thTipT={...ht.thumb.tip};
+    // Video-matched exhausted shake: snap open -> drunk wobble -> deep forearm-twist shake BEHIND neck -> relief
+    if(nvSplay){
+      easing=true;
+      if(splayT>=1.35&&splayT<2.65){
+        const st=(splayT-1.35)/1.3;
+        const env=Math.sin(st*Math.PI);
+        const shake=Math.sin((splayT-1.35)*20)*env;
+        const dip=env*6.2;
+        palmT.y-=dip*0.65;palmT.z-=dip*0.85;palmT.x+=shake*1.3;
+        wristT.y-=dip*0.55;wristT.z-=dip*0.95;wristT.x+=shake*0.6;
+        thBaseT.y-=dip*0.65;thBaseT.z-=dip*0.8;
+        thMidT.y-=dip*0.6;thMidT.z-=dip*0.8+shake*1.1;
+        thTipT.y-=dip*0.5;thTipT.z-=dip*0.9+shake*1.8;
+      }else if(splayT>=0.22&&splayT<1.35){
+        const wob=Math.sin((splayT-0.22)*11)*0.75;
+        palmT.x+=wob*0.4;palmT.y+=0.9;
+        wristT.x+=wob*0.2;wristT.y+=0.4;
+      }else if(splayT<0.22){
+        palmT.y+=1.1;wristT.y+=0.6;
+      }
+    }
     if(!nvHandSt.fingers){
       nvHandSt.fingers=ht.fingers.map(fg=>({f:fg.f,down:fg.down?1:0,barre:fg.barre,barreZ0:fg.barreZ0,barreZ1:fg.barreZ1,off:fg.off,mcp:{...fg.mcp},pip:{...fg.pip},dip:{...fg.dip},tip:{...fg.tip}}));
       nvHandSt.metacarpals=ht.metacarpals.map(mc=>({f:mc.f,from:{...mc.from},to:{...mc.to}}));
@@ -10711,11 +10765,11 @@ function nvStep(dt){
       nvHandSt.palm={...ht.palm};
       nvHandSt.wrist={...ht.wrist};
     }else{
-      if(nvEasePt(nvHandSt.palm,ht.palm,hk))easing=true;
-      if(nvEasePt(nvHandSt.wrist,ht.wrist,hk))easing=true;
-      if(nvEasePt(nvHandSt.thumb.base,ht.thumb.base,hk))easing=true;
-      if(nvEasePt(nvHandSt.thumb.mid,ht.thumb.mid,hk))easing=true;
-      if(nvEasePt(nvHandSt.thumb.tip,ht.thumb.tip,hk))easing=true;
+      if(nvEasePt(nvHandSt.palm,palmT,hk))easing=true;
+      if(nvEasePt(nvHandSt.wrist,wristT,hk))easing=true;
+      if(nvEasePt(nvHandSt.thumb.base,thBaseT,hk))easing=true;
+      if(nvEasePt(nvHandSt.thumb.mid,thMidT,hk))easing=true;
+      if(nvEasePt(nvHandSt.thumb.tip,thTipT,hk))easing=true;
       const td=nvEase(nvHandSt.thumb.down||0,ht.thumb.down?1:0,rm?1:Math.min(1,dt*16));
       if(td!==(ht.thumb.down?1:0))easing=true;
       nvHandSt.thumb.down=td;
@@ -10749,21 +10803,58 @@ function nvStep(dt){
             tipT.y+=stAmt*0.35;
           }
         }
-        // Confused "can't reach" animation: wiggle reaching (0..0.65s), then curl back & scratch the neighbor finger (0.65..1.45s)
+        // Extended confused "can't reach" animation:
+        // 0..0.7s reach & wiggle, 0.7..1.4s stunned wide-open freeze, 1.4..2.3s scratch neighbor finger
         if(nvConfuse&&curF.f===nvConfuse.f){
           easing=true;
           const ct=nowS-nvConfuse.t0;
-          const nb=nvHandSt.fingers[curF.f===4?2:1]; // nearest neighbor finger (3 for pinkie, 2 for index)
-          if(ct<0.65){
+          const nb=nvHandSt.fingers[curF.f===4?2:1];
+          if(ct<0.7){
             const dir=curF.f===4?1:-1;
-            const wig=Math.sin(ct*34)*0.48;
-            tipT={x:tgtF.tip.x+dir*2.2+wig*0.5,y:tgtF.tip.y-0.55+Math.abs(wig)*0.55,z:tgtF.tip.z+wig*0.35};
+            const wig=Math.sin(ct*34)*0.52;
+            tipT={x:tgtF.tip.x+dir*2.3+wig*0.5,y:tgtF.tip.y-0.5+Math.abs(wig)*0.55,z:tgtF.tip.z+wig*0.35};
             dipT={x:tgtF.dip.x+dir*1.4+wig*0.3,y:tgtF.dip.y-0.25,z:tgtF.dip.z+wig*0.2};
             pipT={x:tgtF.pip.x+dir*0.7,y:tgtF.pip.y,z:tgtF.pip.z};
+          }else if(ct<1.4){
+            // Stunned open freeze
+            const dir=curF.f===4?1:-1;
+            tipT={x:tgtF.tip.x+dir*1.2,y:tgtF.tip.y+2.2,z:tgtF.tip.z-0.8};
+            dipT={x:tgtF.dip.x+dir*0.8,y:tgtF.dip.y+1.4,z:tgtF.dip.z-0.4};
+            pipT={x:tgtF.pip.x+dir*0.4,y:tgtF.pip.y+0.7,z:tgtF.pip.z-0.2};
           }else if(nb){
-            const sc=Math.sin((ct-0.65)*26)*0.42;
-            tipT={x:nb.pip.x+sc*0.45,y:nb.pip.y+0.55+Math.abs(sc)*0.3,z:nb.pip.z+0.25};
-            dipT={x:(tipT.x+tgtF.pip.x)/2,y:tipT.y+0.65,z:(tipT.z+tgtF.pip.z)/2};
+            const sc=Math.sin((ct-1.4)*24)*0.48;
+            tipT={x:nb.pip.x+sc*0.45,y:nb.pip.y+0.55+Math.abs(sc)*0.32,z:nb.pip.z+0.25};
+            dipT={x:(tipT.x+tgtF.pip.x)/2,y:tipT.y+0.68,z:(tipT.z+tgtF.pip.z)/2};
+          }
+        }
+        // Exhausted keyboard-smash animation: snap open -> drunk wobble -> deep forearm-twist shake behind neck -> relief
+        if(nvSplay){
+          const sp=(i-1.5)*1.25;
+          if(splayT<0.22){
+            // Snap wide open
+            tipT={x:tgtF.mcp.x+sp*1.5,y:tgtF.mcp.y+2.6,z:tgtF.mcp.z-2.2};
+            dipT={x:tgtF.mcp.x+sp*1.1,y:tgtF.mcp.y+1.8,z:tgtF.mcp.z-1.4};
+            pipT={x:tgtF.mcp.x+sp*0.65,y:tgtF.mcp.y+0.9,z:tgtF.mcp.z-0.7};
+          }else if(splayT<1.35){
+            // Drunk wobble
+            const w=Math.sin((splayT-0.22)*14+i*1.35);
+            const w2=Math.cos((splayT-0.22)*10+i*0.9);
+            tipT={x:tgtF.mcp.x+sp*1.3+w*0.9,y:tgtF.mcp.y+2.1+w2*0.8,z:tgtF.mcp.z-1.8+w*0.6};
+            dipT={x:tgtF.mcp.x+sp*0.9+w*0.5,y:tgtF.mcp.y+1.4+w2*0.4,z:tgtF.mcp.z-1.1+w*0.3};
+          }else if(splayT<2.65){
+            // Deep shake behind the neck with palm flipped down
+            const st=(splayT-1.35)/1.3;
+            const env=Math.sin(st*Math.PI);
+            const sh=Math.sin((splayT-1.35)*22+i*0.4)*env;
+            const dip=env*6.2;
+            tipT={x:tgtF.mcp.x+sp*0.9+sh*2.4,y:tgtF.mcp.y-dip*0.6+sh*0.9,z:tgtF.mcp.z-dip*1.05+sh*1.1};
+            dipT={x:tgtF.mcp.x+sp*0.7+sh*1.6,y:tgtF.mcp.y-dip*0.62,z:tgtF.mcp.z-dip*0.95+sh*0.6};
+            pipT={x:tgtF.mcp.x+sp*0.45+sh*0.9,y:tgtF.mcp.y-dip*0.64,z:tgtF.mcp.z-dip*0.85};
+          }else{
+            // Wide-open relief before settling back
+            const r=1-(splayT-2.65)/0.55;
+            tipT={x:tgtF.tip.x+sp*0.9*r,y:tgtF.tip.y+1.6*r,z:tgtF.tip.z-0.9*r};
+            dipT={x:tgtF.dip.x+sp*0.5*r,y:tgtF.dip.y+1.0*r,z:tgtF.dip.z-0.5*r};
           }
         }
         // Direct rigid joint easing (zero artificial noodle hop distortion)
@@ -10838,6 +10929,120 @@ function nvDraw(tm){
   poly([P(BR-.8,1.6,-3.6),P(BR+.8,1.6,-3.6),P(BR+.8,1.6,3.6),P(BR-.8,1.6,3.6)],'#B07A45');poly([P(BR-.8,0,3.6),P(BR+.8,0,3.6),P(BR+.8,1.6,3.6),P(BR-.8,1.6,3.6)],'#5E3418');
   // Pass 1 of the 3D rigid-bone skeletal hand (BEHIND/UNDERNEATH the neck):
   // Wrist carpus block + 4 metacarpal bones fanning cleanly to the knuckle sockets
+  const nvHandBehind=!!(nvSplay&&(now-nvSplay.t0)>=1.35&&(now-nvSplay.t0)<2.65);
+  const drawHandDigits=()=>{
+    if(!O&&NV.hand&&nvHandSt.on>.01&&nvHandSt.fingers&&nvHandSt.thumb){
+      const ha=nvHandSt.on,fgs=nvHandSt.fingers,th=nvHandSt.thumb,st=nvHandMode();
+      const FCOLS=['','#D95F3B','#4C9668','#DC9B35','#4A7EC0'];
+      // 1. Contact shadows on the fretboard under active pressing fingertips (only when in front of the neck)
+      if(!nvHandBehind){
+        for(const fg of fgs){
+          if(fg.down<0.15)continue;
+          if(fg.barre){
+            const bx=noteX(fg.off);
+            const s0=P(bx,0.06,fg.barreZ0-0.15),s1=P(bx,0.06,fg.barreZ1+0.15);
+            g.save();g.lineCap='round';g.globalAlpha=ha*fg.down*0.42;
+            g.strokeStyle='#120804';g.lineWidth=Math.max(9,s0.k*1.3);
+            g.beginPath();g.moveTo(s0.x,s0.y);g.lineTo(s1.x,s1.y);g.stroke();
+            g.restore();
+          }else{
+            const sh=P(fg.tip.x,0.06,fg.tip.z),sr=Math.max(5.5,sh.k*1.05);
+            g.save();g.globalAlpha=ha*fg.down*(st===2?0.28:0.44);
+            g.fillStyle='#120804';g.beginPath();g.ellipse(sh.x,sh.y,sr*1.15,sr*0.65,0,0,Math.PI*2);g.fill();
+            g.restore();
+          }
+        }
+        if((th.down||0)>0.15){
+          const ts=P(th.tip.x,0.08,th.tip.z),sr=Math.max(5,ts.k*1.05);
+          g.save();g.globalAlpha=ha*th.down*0.38;
+          g.fillStyle='#120804';g.beginPath();g.ellipse(ts.x,ts.y,sr*1.2,sr*0.65,0,0,Math.PI*2);g.fill();
+          g.restore();
+        }
+      }
+      // 2. Render each rigid bone segment (proximal, middle, distal) + spherical knuckle/hinge joints, sorted back-to-front
+      const boneSegs=[];
+      const joints=[];
+      const pushChain=(pts,rBase,rTip,act,fNum,isThumb)=>{
+        for(let i=0;i<pts.length-1;i++){
+          const a=pts[i],b=pts[i+1];
+          const u=(i+0.5)/(pts.length-1);
+          const w=2*(rBase*(1-u)+rTip*u);
+          boneSegs.push({zc:(a.zc+b.zc)/2,a,b,w,act,fNum,isThumb});
+        }
+        for(let i=0;i<pts.length;i++){
+          const p=pts[i],u=i/(pts.length-1);
+          const r=(rBase*(1-u)+rTip*u)*(i===pts.length-1?1.02:1.12);
+          joints.push({zc:p.zc,p,r,act,fNum,isThumb,isTip:i===pts.length-1});
+        }
+      };
+      const tb=P(th.base.x,th.base.y,th.base.z),tm2=P(th.mid.x,th.mid.y,th.mid.z),tt=P(th.tip.x,th.tip.y,th.tip.z);
+      pushChain([tb,tm2,tt],Math.max(4.4,tb.k*0.62),Math.max(3.6,tt.k*0.50),th.down||0,0,true);
+      for(const fg of fgs){
+        const a0=P(fg.mcp.x,fg.mcp.y,fg.mcp.z),a1=P(fg.pip.x,fg.pip.y,fg.pip.z),a2=P(fg.dip.x,fg.dip.y,fg.dip.z),a3=P(fg.tip.x,fg.tip.y,fg.tip.z);
+        const scale=fg.f===4?0.84:fg.f===1?0.96:1.0;
+        pushChain([a0,a1,a2,a3],Math.max(3.8,a0.k*0.52*scale),Math.max(3.0,a3.k*0.42*scale),fg.down,fg.f,false);
+      }
+      boneSegs.sort((u,v)=>v.zc-u.zc);
+      joints.sort((u,v)=>v.zc-u.zc);
+      g.save();g.lineCap='round';
+      for(const bs of boneSegs){
+        const act=bs.act>0.5;
+        g.globalAlpha=ha*(nvHandBehind?0.68:1)*(bs.isThumb?(act?0.95:0.58):(act?0.96:0.46));
+        g.strokeStyle=st===2
+          ?(act?'rgba(255,216,184,0.92)':'rgba(245,232,216,0.48)')
+          :(act?'rgba(255,238,220,0.45)':'rgba(245,232,216,0.22)');
+        g.lineWidth=bs.w+2.0;
+        g.beginPath();g.moveTo(bs.a.x,bs.a.y);g.lineTo(bs.b.x,bs.b.y);g.stroke();
+        const gr=g.createLinearGradient(bs.a.x,bs.a.y,bs.b.x,bs.b.y);
+        if(st===2){
+          if(act){gr.addColorStop(0,'#D9946A');gr.addColorStop(1,'#F4BE96')}
+          else{gr.addColorStop(0,'rgba(245,232,216,0.28)');gr.addColorStop(1,'rgba(245,232,216,0.42)')}
+        }else{
+          if(act){gr.addColorStop(0,'#52423A');gr.addColorStop(1,'#735D52')}
+          else{gr.addColorStop(0,'#392E29');gr.addColorStop(1,'#4F4039')}
+        }
+        g.strokeStyle=gr;g.lineWidth=bs.w;
+        g.beginPath();g.moveTo(bs.a.x,bs.a.y);g.lineTo(bs.b.x,bs.b.y);g.stroke();
+      }
+      for(const j of joints){
+        const act=j.act>0.5;
+        g.globalAlpha=ha*(nvHandBehind?0.68:1)*(j.isThumb?(act?0.96:0.62):(act?0.98:0.50));
+        if(j.isTip){
+          const col=j.isThumb?'#C96A42':(FCOLS[j.fNum]||'#E8875F');
+          g.fillStyle=st===2?(act?'#FFE8D4':'rgba(245,232,216,0.52)'):col;
+          g.beginPath();g.arc(j.p.x,j.p.y,j.r*(act?1.35:0.95),0,Math.PI*2);g.fill();
+          if(act){
+            g.strokeStyle=st===2?'#8A3B2E':'#FFF4EA';g.lineWidth=1.8;g.stroke();
+            g.fillStyle=st===2?'#2B150C':'#FFF';
+            g.font=`700 ${Math.max(9,Math.min(12,j.r*1.55))}px ${nvFont}`;
+            g.fillText(j.isThumb?'T':String(j.fNum),j.p.x,j.p.y+0.5);
+          }
+        }else{
+          g.fillStyle=st===2?(act?'#F5CCA8':'rgba(245,232,216,0.58)'):(act?'#8C7466':'#5B4B43');
+          g.beginPath();g.arc(j.p.x,j.p.y,j.r*0.92,0,Math.PI*2);g.fill();
+          g.strokeStyle=st===2?'rgba(255,244,232,0.55)':'rgba(245,232,216,0.22)';
+          g.lineWidth=1;g.stroke();
+        }
+      }
+      if(nvConfuse&&nvHandSt.fingers){
+        const cf=nvHandSt.fingers[nvConfuse.f-1];
+        if(cf){
+          const ct=now-nvConfuse.t0;
+          if(ct>1.25&&ct<NV_CONFUSE_DUR){
+            const fade=ct<1.45?(ct-1.25)/0.2:ct>NV_CONFUSE_DUR-0.25?(NV_CONFUSE_DUR-ct)/0.25:1;
+            const qp=P(cf.tip.x,cf.tip.y+2.2,cf.tip.z);
+            g.save();g.globalAlpha=Math.max(0,Math.min(1,fade))*ha;
+            g.fillStyle='#F1E7D8';g.beginPath();g.arc(qp.x,qp.y-10,10,0,Math.PI*2);g.fill();
+            g.fillStyle='#8A3B2E';g.font=`700 13px ${nvFont}`;
+            g.fillText('?',qp.x,qp.y-9.5);
+            g.restore();
+          }
+        }
+      }
+      g.restore();
+    }
+  };
+  if(nvHandBehind)drawHandDigits();
   if(!O&&NV.hand&&nvHandSt.on>.01&&nvHandSt.metacarpals&&nvHandSt.wrist){
     const ha=nvHandSt.on,mcs=nvHandSt.metacarpals,wr=nvHandSt.wrist,st=nvHandMode();
     const wP=P(wr.x,wr.y,wr.z);
@@ -10934,120 +11139,8 @@ function nvDraw(tm){
     if(NV.names){const tx=nm(tuning[f.s]+f.off),y=Math.max(14,p.y-r*1.6-10);g.font=`600 13px ${nvFont}`;const w=g.measureText(tx).width+14;
       g.fillStyle=`rgba(20,17,15,${.8*a})`;g.beginPath();g.roundRect?g.roundRect(p.x-w/2,y-11,w,22,11):g.rect(p.x-w/2,y-11,w,22);g.fill();
       g.fillStyle=`rgba(241,231,216,${a})`;g.fillText(tx,p.x,y+.5)}}
-  // Pass 2 of the 3D rigid-bone skeletal hand (OVER the neck & strings):
-  // True rigid phalanx bone capsules + anatomical joint spheres (zero rubber twisting/stretching) + flat barre contact highlight
-  if(!O&&NV.hand&&nvHandSt.on>.01&&nvHandSt.fingers&&nvHandSt.thumb){
-    const ha=nvHandSt.on,fgs=nvHandSt.fingers,th=nvHandSt.thumb,st=nvHandMode();
-    const FCOLS=['','#D95F3B','#4C9668','#DC9B35','#4A7EC0'];
-    // 1. Contact shadows on the fretboard under active pressing fingertips (or full flat barre bar)
-    for(const fg of fgs){
-      if(fg.down<0.15)continue;
-      if(fg.barre){
-        const bx=noteX(fg.off);
-        const s0=P(bx,0.06,fg.barreZ0-0.15),s1=P(bx,0.06,fg.barreZ1+0.15);
-        g.save();g.lineCap='round';g.globalAlpha=ha*fg.down*0.42;
-        g.strokeStyle='#120804';g.lineWidth=Math.max(9,s0.k*1.3);
-        g.beginPath();g.moveTo(s0.x,s0.y);g.lineTo(s1.x,s1.y);g.stroke();
-        g.restore();
-      }else{
-        const sh=P(fg.tip.x,0.06,fg.tip.z),sr=Math.max(5.5,sh.k*1.05);
-        g.save();g.globalAlpha=ha*fg.down*(st===2?0.28:0.44);
-        g.fillStyle='#120804';g.beginPath();g.ellipse(sh.x,sh.y,sr*1.15,sr*0.65,0,0,Math.PI*2);g.fill();
-        g.restore();
-      }
-    }
-    if((th.down||0)>0.15){
-      const ts=P(th.tip.x,0.08,th.tip.z),sr=Math.max(5,ts.k*1.05);
-      g.save();g.globalAlpha=ha*th.down*0.38;
-      g.fillStyle='#120804';g.beginPath();g.ellipse(ts.x,ts.y,sr*1.2,sr*0.65,0,0,Math.PI*2);g.fill();
-      g.restore();
-    }
-    // 2. Render each rigid bone segment (proximal, middle, distal) + spherical knuckle/hinge joints, sorted back-to-front
-    const boneSegs=[];
-    const joints=[];
-    const pushChain=(pts,rBase,rTip,act,fNum,isThumb)=>{
-      for(let i=0;i<pts.length-1;i++){
-        const a=pts[i],b=pts[i+1];
-        const u=(i+0.5)/(pts.length-1);
-        const w=2*(rBase*(1-u)+rTip*u);
-        boneSegs.push({zc:(a.zc+b.zc)/2,a,b,w,act,fNum,isThumb});
-      }
-      for(let i=0;i<pts.length;i++){
-        const p=pts[i],u=i/(pts.length-1);
-        const r=(rBase*(1-u)+rTip*u)*(i===pts.length-1?1.02:1.12);
-        joints.push({zc:p.zc,p,r,act,fNum,isThumb,isTip:i===pts.length-1});
-      }
-    };
-    const tb=P(th.base.x,th.base.y,th.base.z),tm2=P(th.mid.x,th.mid.y,th.mid.z),tt=P(th.tip.x,th.tip.y,th.tip.z);
-    pushChain([tb,tm2,tt],Math.max(4.4,tb.k*0.62),Math.max(3.6,tt.k*0.50),th.down||0,0,true);
-    for(const fg of fgs){
-      const a0=P(fg.mcp.x,fg.mcp.y,fg.mcp.z),a1=P(fg.pip.x,fg.pip.y,fg.pip.z),a2=P(fg.dip.x,fg.dip.y,fg.dip.z),a3=P(fg.tip.x,fg.tip.y,fg.tip.z);
-      const scale=fg.f===4?0.84:fg.f===1?0.96:1.0;
-      pushChain([a0,a1,a2,a3],Math.max(3.8,a0.k*0.52*scale),Math.max(3.0,a3.k*0.42*scale),fg.down,fg.f,false);
-    }
-    boneSegs.sort((u,v)=>v.zc-u.zc);
-    joints.sort((u,v)=>v.zc-u.zc);
-    g.save();g.lineCap='round';
-    for(const bs of boneSegs){
-      const act=bs.act>0.5;
-      g.globalAlpha=ha*(bs.isThumb?(act?0.95:0.58):(act?0.96:0.46));
-      // Outer bone shell / rim
-      g.strokeStyle=st===2
-        ?(act?'rgba(255,216,184,0.92)':'rgba(245,232,216,0.48)')
-        :(act?'rgba(255,238,220,0.45)':'rgba(245,232,216,0.22)');
-      g.lineWidth=bs.w+2.0;
-      g.beginPath();g.moveTo(bs.a.x,bs.a.y);g.lineTo(bs.b.x,bs.b.y);g.stroke();
-      // Rigid bone core gradient
-      const gr=g.createLinearGradient(bs.a.x,bs.a.y,bs.b.x,bs.b.y);
-      if(st===2){
-        if(act){gr.addColorStop(0,'#D9946A');gr.addColorStop(1,'#F4BE96')}
-        else{gr.addColorStop(0,'rgba(245,232,216,0.28)');gr.addColorStop(1,'rgba(245,232,216,0.42)')}
-      }else{
-        if(act){gr.addColorStop(0,'#52423A');gr.addColorStop(1,'#735D52')}
-        else{gr.addColorStop(0,'#392E29');gr.addColorStop(1,'#4F4039')}
-      }
-      g.strokeStyle=gr;g.lineWidth=bs.w;
-      g.beginPath();g.moveTo(bs.a.x,bs.a.y);g.lineTo(bs.b.x,bs.b.y);g.stroke();
-    }
-    // Draw joint spheres (MCP, PIP, DIP) + active fingertip badge / color cap
-    for(const j of joints){
-      const act=j.act>0.5;
-      g.globalAlpha=ha*(j.isThumb?(act?0.96:0.62):(act?0.98:0.50));
-      if(j.isTip){
-        const col=j.isThumb?'#C96A42':(FCOLS[j.fNum]||'#E8875F');
-        g.fillStyle=st===2?(act?'#FFE8D4':'rgba(245,232,216,0.52)'):col;
-        g.beginPath();g.arc(j.p.x,j.p.y,j.r*(act?1.35:0.95),0,Math.PI*2);g.fill();
-        if(act){
-          g.strokeStyle=st===2?'#8A3B2E':'#FFF4EA';g.lineWidth=1.8;g.stroke();
-          g.fillStyle=st===2?'#2B150C':'#FFF';
-          g.font=`700 ${Math.max(9,Math.min(12,j.r*1.55))}px ${nvFont}`;
-          g.fillText(j.isThumb?'T':String(j.fNum),j.p.x,j.p.y+0.5);
-        }
-      }else{
-        g.fillStyle=st===2?(act?'#F5CCA8':'rgba(245,232,216,0.58)'):(act?'#8C7466':'#5B4B43');
-        g.beginPath();g.arc(j.p.x,j.p.y,j.r*0.92,0,Math.PI*2);g.fill();
-        g.strokeStyle=st===2?'rgba(255,244,232,0.55)':'rgba(245,232,216,0.22)';
-        g.lineWidth=1;g.stroke();
-      }
-    }
-    // Draw a tiny playful "?" bubble above the confused finger while it scratches its neighbor
-    if(nvConfuse&&nvHandSt.fingers){
-      const cf=nvHandSt.fingers[nvConfuse.f-1];
-      if(cf){
-        const ct=now-nvConfuse.t0;
-        if(ct>0.2&&ct<NV_CONFUSE_DUR){
-          const fade=ct<0.35?(ct-0.2)/0.15:ct>NV_CONFUSE_DUR-0.25?(NV_CONFUSE_DUR-ct)/0.25:1;
-          const qp=P(cf.tip.x,cf.tip.y+2.2,cf.tip.z);
-          g.save();g.globalAlpha=Math.max(0,Math.min(1,fade))*ha;
-          g.fillStyle='#F1E7D8';g.beginPath();g.arc(qp.x,qp.y-10,10,0,Math.PI*2);g.fill();
-          g.fillStyle='#8A3B2E';g.font=`700 13px ${nvFont}`;
-          g.fillText('?',qp.x,qp.y-9.5);
-          g.restore();
-        }
-      }
-    }
-    g.restore();
-  }
+  // Pass 2 of the 3D rigid-bone skeletal hand (OVER the neck & strings when playing normally)
+  if(!nvHandBehind)drawHandDigits();
   if(!O)nvDrawStrip();
 }
 /* the strip under the neck: the song's tab (or its notes on a staff) scrolling past a playhead, the same px per beat in both */
