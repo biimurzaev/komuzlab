@@ -5,13 +5,14 @@ function toMusicXML(notes,title,tempo,fing){
   const pickup=(songScore&&songScore.pickup)||songPickup||0;
   return KTabLayout.toMusicXML(notes,{title,tempo,ts,pickup,fing:!!fing,sup:SUP}).xml;
 }
-let osmdReady=null,osmdInst=null,sheetZoom=0.85,sheetSteps=[],sheetCurStep=0,sheetNoteBeats=[],sheetRenderSeq=0,sheetLoadedSig='';
+let sheetSel=null,osmdReady=null,osmdInst=null,sheetZoom=0.85,sheetZoomTouched=false,sheetSteps=[],sheetCurStep=0,sheetNoteBeats=[],sheetRenderSeq=0,sheetLoadedSig='',sheetLastW=0;
 function getOSMD(){
   if(window.opensheetmusicdisplay&&window.opensheetmusicdisplay.OpenSheetMusicDisplay)return Promise.resolve(window.opensheetmusicdisplay.OpenSheetMusicDisplay);
   if(!osmdReady)osmdReady=loadScript('https://cdn.jsdelivr.net/npm/opensheetmusicdisplay@1.8.9/build/opensheetmusicdisplay.min.js').then(()=>window.opensheetmusicdisplay&&window.opensheetmusicdisplay.OpenSheetMusicDisplay);
   return osmdReady;
 }
 function songTitle(){return $('songTitle').value.trim()||'KomuzLab song'}
+function sheetEffZoom(w){return !sheetZoomTouched&&w>0&&w<520?0.68:sheetZoom}
 function sheetBuildTimeline(){
   sheetSteps=[];sheetCurStep=0;
   if(!osmdInst||!osmdInst.cursor)return;
@@ -40,11 +41,13 @@ function markSheet(i,scroll){
   if(targetStep<sheetCurStep){cursor.reset();sheetCurStep=0}
   while(sheetCurStep<targetStep&&!cursor.Iterator.EndReached){cursor.next();sheetCurStep++}
 }
-function sheetSyncZoomUI(){const el=$('shZoomVal');if(el)el.textContent=Math.round(sheetZoom*100)+'%'}
+function sheetSyncZoomUI(){const el=$('shZoomVal'),w=$('sheetOut')?$('sheetOut').clientWidth:0;if(el)el.textContent=Math.round(sheetEffZoom(w)*100)+'%'}
 function sheetSetZoom(z){
+  sheetZoomTouched=true;
   sheetZoom=Math.max(0.5,Math.min(1.4,Math.round(z*100)/100));
   sheetSyncZoomUI();
-  if(osmdInst&&osmdInst.Sheet&&!$('sheetView').hidden){
+  const out=$('sheetOut');
+  if(osmdInst&&osmdInst.Sheet&&!$('sheetView').hidden&&out&&out.clientWidth>40){
     osmdInst.Zoom=sheetZoom;
     osmdInst.render();
     if(osmdInst.cursor){osmdInst.cursor.show();osmdInst.cursor.reset();sheetCurStep=0}
@@ -52,7 +55,14 @@ function sheetSetZoom(z){
 }
 async function drawSheet(){
   const out=$('sheetOut'),seq=++sheetRenderSeq;
+  if(!out||$('sheetView').hidden)return;
   if(!staffNotes.length){out.innerHTML='<p class="msg" style="padding:12px">No notes yet.</p>';sheetSteps=[];sheetNoteBeats=[];sheetLoadedSig='';return}
+  // Wait one frame if layout width has not settled yet (prevents OSMD division-by-zero NaN SVG attributes!)
+  if(out.clientWidth<=40){
+    await new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)));
+    if(seq!==sheetRenderSeq||$('sheetView').hidden||out.clientWidth<=40)return;
+  }
+  const w=out.clientWidth,effZ=sheetEffZoom(w);
   const ts=(songScore&&songScore.bars&&songScore.bars[0]&&songScore.bars[0].ts)||songTs||[4,4];
   const pickup=(songScore&&songScore.pickup)||songPickup||0;
   const fing=$('shFing').checked;
@@ -60,16 +70,24 @@ async function drawSheet(){
   sheetNoteBeats=built.noteBeats;
   const sig=built.xml;
   const sm=$('sheetMsg');if(sm)sm.textContent=`Tap anywhere on the score to jump there · Treble clef (8vb) in ${ts[0]}/${ts[1]}`;
-  if(sig===sheetLoadedSig&&osmdInst&&osmdInst.Sheet){sheetSyncZoomUI();return}
+  if(sig===sheetLoadedSig&&osmdInst&&osmdInst.Sheet){
+    if(Math.abs(w-sheetLastW)>8){
+      sheetLastW=w;osmdInst.Zoom=effZ;osmdInst.render();
+      if(osmdInst.cursor){osmdInst.cursor.show();osmdInst.cursor.reset();sheetCurStep=0}
+      sheetBuildTimeline();
+    }
+    sheetSyncZoomUI();return;
+  }
   try{
     const OSMD=await getOSMD();
-    if(seq!==sheetRenderSeq)return;
-    if(!osmdInst){
+    if(seq!==sheetRenderSeq||$('sheetView').hidden||out.clientWidth<=40)return;
+    // Recreate cleanly if container was emptied or previous render hit a hidden-resize edge case
+    if(!osmdInst||!out.firstChild){
       out.innerHTML='';
       osmdInst=new OSMD(out,{
-        autoResize:true,
+        autoResize:false,
         backend:'svg',
-        drawingParameters:'default',
+        drawingParameters:'compacttight',
         drawTitle:false,
         drawSubtitle:false,
         drawComposer:false,
@@ -81,8 +99,9 @@ async function drawSheet(){
       });
     }
     await osmdInst.load(built.xml);
-    if(seq!==sheetRenderSeq)return;
-    osmdInst.Zoom=sheetZoom;
+    if(seq!==sheetRenderSeq||$('sheetView').hidden||out.clientWidth<=40)return;
+    sheetLastW=out.clientWidth;
+    osmdInst.Zoom=sheetEffZoom(sheetLastW);
     osmdInst.render();
     osmdInst.cursor.show();
     osmdInst.cursor.reset();
@@ -95,6 +114,7 @@ async function drawSheet(){
     out.innerHTML='<p class="msg err" style="padding:12px">Could not load the sheet music renderer. Check your connection and try again.</p>';
   }
 }
+{let shRszT=0;window.addEventListener('resize',()=>{if($('sheetView').hidden)return;clearTimeout(shRszT);shRszT=setTimeout(()=>{if(!$('sheetView').hidden&&$('sheetOut').clientWidth>40)drawSheet()},180)})}
 $('sheetOut').addEventListener('click',e=>{
   if(!staffNotes.length||!sheetNoteBeats.length)return;
   const svg=$('sheetOut').querySelector('svg');if(!svg)return;
@@ -109,6 +129,7 @@ $('sheetOut').addEventListener('click',e=>{
   });
   const ni=Math.min(staffNotes.length-1,bestIdx);
   const n=staffNotes[ni];if(!n)return;
+  sheetSel=ni;
   if(player.on){stopPlay();playRange(ni,staffNotes.length-1,null,tabsEnd)}
   else{pluck(n.m,0,n.s);(n.ex||[]).forEach(x=>pluck(x.m,0,x.s));markNow(ni)}
 });

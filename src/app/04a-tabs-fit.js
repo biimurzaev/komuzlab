@@ -22,13 +22,14 @@ let convToks=null;
 let songMel=null,songOct=null,chordMode='melody',lastGood=null,lastGoodKey='',curOct=0,shownAsWritten=true,octMiss=false;
 let songSecOct={}; // {section label: octaves}: a section moved by the player, saved with the song (secOct)
 function renderOctRow(mel){const o=songOct??curOct;$('octVal').textContent=(o>0?'+':'')+o;$('octAuto').setAttribute('aria-pressed',songOct==null);
-  const has=!!mel&&mel.some(x=>x[0].length>1);$('chordCtl').hidden=!has;$('chMel').setAttribute('aria-pressed',chordMode!=='together');$('chTog').setAttribute('aria-pressed',chordMode==='together')}
+  if($('chMel'))$('chMel').setAttribute('aria-pressed',fingerMode!=='struck');
+  if($('chTog'))$('chTog').setAttribute('aria-pressed',fingerMode==='struck')}
 function ensureMel(){if(!songMel)songMel=KCore.melFromTab($('tabInput').value,tabTuning||tuning)}
 $('octDown').onclick=()=>{ensureMel();songOct=(songOct??curOct)-1;renderTabs();saveDraft()};
 $('octUp').onclick=()=>{ensureMel();songOct=(songOct??curOct)+1;renderTabs();saveDraft()};
 $('octAuto').onclick=()=>{ensureMel();songOct=null;renderTabs();saveDraft()};
-$('chMel').onclick=()=>{ensureMel();chordMode='melody';renderTabs();saveDraft()};
-$('chTog').onclick=()=>{ensureMel();chordMode='together';renderTabs();saveDraft()};
+if($('chMel'))$('chMel').onclick=()=>typeof setFingerMode==='function'?setFingerMode('melody'):(ensureMel(),chordMode='melody',renderTabs(),saveDraft());
+if($('chTog'))$('chTog').onclick=()=>typeof setFingerMode==='function'?setFingerMode('struck'):(ensureMel(),chordMode='together',renderTabs(),saveDraft());
 let tabRecTun=''; // the tuning the panel above the tab was filled for
 const octWords=k=>(Math.abs(k)>1?'two octaves ':'an octave ')+(k<0?'lower':'higher');
 /* rows of recommended tunings: Do Re Mi names, whether every note plays as written, hand movement, retuning */
@@ -68,7 +69,7 @@ function renderMissBox(mel,fit){
     :`${plural(n,'note')} ${are} out of reach in ${tn}${named.length?': '+secs.map(x=>miss.filter(y=>y.sec===x).length+' in '+(x==null?'the opening':x)).join(', '):''}.`;
   $('missText').textContent=txt+' They show in red and play at their written pitch.';
   const opts=$('missOpts');opts.innerHTML='';
-  const fewer=(o)=>{try{const r=KCore.fitMelody(mel,tuning,{chordMode,partial:true,fast:true,...o});return r.toks&&r.missing.length<n}catch(e){return false}};
+  const fewer=(o)=>{try{const r=KCore.fitMelody(mel,tuning,fitModeOpts({chordMode,partial:true,fast:true,...o}));return r.toks&&r.missing.length<n}catch(e){return false}};
   named.forEach(sec=>[-1,1].forEach(d=>{const so2={...songSecOct,[sec]:(songSecOct[sec]|0)+d};if(!so2[sec])delete so2[sec];
     if(Math.abs(so2[sec]|0)>2||!fewer({oct:fit.oct,secOct:so2}))return;
     const b=document.createElement('button');b.className='btn ghost small';b.textContent=sec+' an octave '+(d<0?'lower':'higher');
@@ -102,9 +103,9 @@ function renderTabs(){
   const P=tabPitches(toks,tabTuning);
   const mel=songMel||KCore.melFromTab($('tabInput').value,tabTuning);
   const moved=Object.keys(songSecOct).some(k=>songSecOct[k]);
-  const asWritten=!songMel&&songOct==null&&!moved&&tuningKey(tabTuning)===tuningKey(tuning);shownAsWritten=asWritten;
+  const asWritten=!songMel&&songOct==null&&!moved&&tuningKey(tabTuning)===tuningKey(tuning)&&fingerMode!=='struck';shownAsWritten=asWritten;
   // never refused: notes out of reach stay in the tab as red miss tokens (played at their written pitch)
-  const fit=asWritten?{toks,oct:0,missing:[]}:(mel.length?fitOnce(mel,tuning,{oct:songOct,chordMode,secOct:songSecOct,partial:true}):{toks:null,oct:0,missing:[]});
+  const fit=asWritten?{toks,oct:0,missing:[]}:(mel.length?fitOnce(mel,tuning,fitModeOpts({oct:songOct,chordMode,secOct:songSecOct,partial:true})):{toks:null,oct:0,missing:[]});
   const missing=fit.missing||[];octMiss=false;
   if(fit.toks&&!asWritten){curOct=fit.oct;if(!missing.length){lastGood=fit.toks;lastGoodKey=tuningKey(tuning)}}
   renderOctRow(mel);renderSecOctRow();

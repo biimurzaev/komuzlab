@@ -229,6 +229,16 @@ test('key names: signature with Do-Re-Mi major / minor', () => {
   assert.equal(W.wrKeyName(7), '7♯ — Do♯ major / La♯ minor');
 });
 
+test('note and key names support A B C mode when abc=true', () => {
+  assert.equal(W.wrNoteName(37, 0, true), 'E5');
+  assert.equal(W.wrNoteName(34, -1, true), 'B♭4');
+  assert.equal(W.wrNoteName(31, 1, true), 'F♯4');
+  assert.equal(W.wrNoteName(28, 0, true), 'C4');
+  assert.equal(W.wrKeyName(-1, true), '1♭ — F major / D minor');
+  assert.equal(W.wrKeyName(0, true), 'no ♯/♭ — C major / A minor');
+  assert.equal(W.wrKeyName(3, true), '3♯ — A major / F♯ minor');
+});
+
 test('custom time signatures and pickup beats', () => {
   assert.deepEqual(W.wrParseTs('5', '8'), [5, 8]);
   assert.deepEqual(W.wrParseTs(7, 16), [7, 16]);

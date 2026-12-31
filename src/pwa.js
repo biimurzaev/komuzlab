@@ -12,8 +12,8 @@ function pwaEligible(env){
   let framed=true;try{framed=window.top!==window.self}catch(e){framed=true}
   let ok=false;try{ok=pwaEligible({hasSW:'serviceWorker' in navigator,secure:window.isSecureContext,framed,host:location.hostname})}catch(e){}
   if(!ok)return;
-  // libraries the user may not have opened online yet: the launch screen's 3D and the Write view's score engraver
-  const WARM=['https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js','https://cdn.jsdelivr.net/npm/vexflow@4.2.5/build/cjs/vexflow.js'];
+  // libraries the user may not have opened online yet: the launch screen's 3D, Practice's OSMD sheet viewer, and Write's VexFlow engraver
+  const WARM=['https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js','https://cdn.jsdelivr.net/npm/opensheetmusicdisplay@1.8.9/build/opensheetmusicdisplay.min.js','https://cdn.jsdelivr.net/npm/vexflow@4.2.5/build/cjs/vexflow.js'];
   const add=(tag,attrs)=>{const el=document.createElement(tag);for(const k in attrs)el.setAttribute(k,attrs[k]);document.head.appendChild(el)};
   let note=null,hideT=0;
   function show(text,action){

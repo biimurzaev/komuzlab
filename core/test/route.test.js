@@ -18,6 +18,7 @@ test('launch, play mode, legacy and unknown routes', () => {
   for (const h of ['', '#', '#/', undefined]) assert.deepStrictEqual(R.parseRoute(h), { screen: 'launch' });
   assert.deepStrictEqual(R.parseRoute('#/play-mode'), { screen: 'play', mode: true });
   assert.deepStrictEqual(R.parseRoute('#play'), { screen: 'play', mode: true, legacy: true });
+  assert.deepStrictEqual(R.parseRoute('#/tuner'), { screen: 'tune' });
   for (const h of ['#/nope', '#lab', '#/Play', '#/songs/x', '#shelf', '#/tabs']) assert.strictEqual(R.parseRoute(h), null);
 });
 test('old view names map to routes and back', () => {

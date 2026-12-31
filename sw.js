@@ -7,7 +7,7 @@
 const VERSION = 'dev';
 const SHELL = 'komuzlab-shell-' + VERSION;
 const RUNTIME = 'komuzlab-runtime-v1'; // versioned library URLs never change, so this cache outlives app versions
-const SHELL_URLS = ['./', 'manifest.webmanifest', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/icon-maskable-512.png', 'icons/komuz.svg', 'icons/apple-touch-icon.png'];
+const SHELL_URLS = ['./', 'manifest.webmanifest', 'songbook.json', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/icon-maskable-512.png', 'icons/komuz.svg', 'icons/apple-touch-icon.png'];
 const SHELL_PATHS = new Set(SHELL_URLS.map((u) => new URL(u, self.location.href).pathname));
 const RUNTIME_HOSTS =['fonts.googleapis.com', 'fonts.gstatic.com', 'cdn.jsdelivr.net'];
 

@@ -25,20 +25,21 @@ function reachOf(t){return {lo:Math.min(t[1],t[2],t[3]),hi:Math.max(t[1],t[2],t[
 const melPack=m=>m.map(x=>({p:x[0],b:x[1],sec:x[2]||null,sl:!!x[3]})),melUnpack=m=>Array.isArray(m)?m.map(x=>Array.isArray(x)?x:[x.p,x.b,x.sec||null,!!x.sl]):null;
 function melOf(n){return n.map(x=>[Array.isArray(x[5])&&x[5].length?x[5].slice():[x[0]],x[1],x[2]||null,!!x[3]])}
 function fitSong(sg,t,opts={}){
-  const mel=melUnpack(sg.mel)||melOf(sg.n),r=KCore.fitMelody(mel,t,{oct:opts.oct,chordMode:opts.chordMode,secOct:opts.secOct,partial:!!opts.partial,fast:!!opts.fast});
+  const mel=melUnpack(sg.mel)||melOf(sg.n),pm=opts.playMode||fingerMode,hf=opts.harmonyFilter!=null?opts.harmonyFilter:harmonyOpt;
+  const r=KCore.fitMelody(mel,t,{oct:opts.oct,chordMode:pm==='struck'?'together':(opts.chordMode||'melody'),playMode:pm,harmonyFilter:hf,secOct:opts.secOct,partial:!!opts.partial,fast:!!opts.fast});
   return r.toks?{sc:r.cost,sh:12*r.oct,oct:r.oct,r:{toks:r.toks,cost:r.cost},folded:0,mel}:null;
 }
 /* tunings that fit, best first (KCore.recommendTunings): every tuning that plays it as written, then whole-song
    shifts (oct); least hand movement, outer strings at Si♭ or below, near the current tuning only as a tie-break */
 function recommendFor(sg,opts={}){
-  const mel=melUnpack(sg.mel)||melOf(sg.n);
-  const recs=KCore.recommendTunings(mel,{cur:tuning,lo:LO,hi:HI,limit:opts.limit||5,secOct:opts.secOct,closest:true});
-  return recs.map(x=>{const f=fitSong({mel},x.t,{oct:x.oct,chordMode:opts.chordMode,secOct:opts.secOct,partial:!!x.misses,fast:true});return f?{t:x.t,oct:x.oct,sc:x.score,f,misses:x.misses||0}:null}).filter(Boolean);
+  const mel=melUnpack(sg.mel)||melOf(sg.n),pm=opts.playMode||fingerMode,hf=opts.harmonyFilter!=null?opts.harmonyFilter:harmonyOpt;
+  const recs=KCore.recommendTunings(mel,{cur:tuning,lo:LO,hi:HI,limit:opts.limit||5,secOct:opts.secOct,playMode:pm,harmonyFilter:hf,closest:true});
+  return recs.map(x=>{const f=fitSong({mel},x.t,{oct:x.oct,chordMode:pm==='struck'?'together':(opts.chordMode||'melody'),playMode:pm,harmonyFilter:hf,secOct:opts.secOct,partial:!!x.misses,fast:true});return f?{t:x.t,oct:x.oct,sc:x.score,f,misses:x.misses||0}:null}).filter(Boolean);
 }
 const moves=r=>Math.max(0,r.toks.filter(t=>t.pos!=null).length-1);
 const plural=(n,w)=>n+' '+w+(n===1?'':'s');
 let libOpen=null,lastFit=null;
-function openLib(sg,opts={}){const prevSong={songMel,songOct,songSecOct,chordMode,lastGood,lastGoodKey,curOct,songScore,songTs,songPickup};songScore=sg.score&&sg.score.bars&&sg.score.bars.length?sg.score:null;songTs=sg.ts||null;songPickup=sg.pickup||0;songMel=melUnpack(sg.mel)||melOf(sg.n);songOct=null;songSecOct={};chordMode=sg.chordMode||(songMel.some(x=>x[0].length>1)?'together':'melody');lastGood=null;lastGoodKey='';curOct=0;if(sg.keep)opts={...opts,keepKey:true};setSwing(sg.swing);if(sg.tempo){$('tempo').value=sg.tempo;$('tempoVal').textContent=sg.tempo}
+function openLib(sg,opts={}){const prevSong={songMel,songOct,songSecOct,chordMode,lastGood,lastGoodKey,curOct,songScore,songTs,songPickup};songScore=sg.score&&sg.score.bars&&sg.score.bars.length?sg.score:null;songTs=sg.ts||null;songPickup=sg.pickup||0;songMel=melUnpack(sg.mel)||melOf(sg.n);songOct=null;songSecOct={};chordMode=fingerMode==='struck'?'together':'melody';lastGood=null;lastGoodKey='';curOct=0;if(sg.keep)opts={...opts,keepKey:true};setSwing(sg.swing);if(sg.tempo){$('tempo').value=sg.tempo;$('tempoVal').textContent=sg.tempo}
   if(!songMel.length){({songMel,songOct,songSecOct,chordMode,lastGood,lastGoodKey,curOct,songScore,songTs,songPickup}=prevSong);$('libMsg').className='msg err';$('libMsg').textContent=sg.title+' has no notes.';return false}
   if(sg.tuning&&!opts.keepTuning){const st=safeT(sg.tuning);if(tuningKey(st)!==tuningKey(tuning)){tuning=st;renderTuning()}}
   // the tab behind the song keeps every note: as written in this tuning, else a whole-song octave here, else the best tuning
@@ -47,7 +48,7 @@ function openLib(sg,opts={}){const prevSong={songMel,songOct,songSecOct,chordMod
   if(!use)use=fitSong(sg,tuning,{...opts,fast:true});
   if(!use&&rec){use=rec.f;useT=rec.t;if(!sg.tuning&&tuningKey(useT)!==tuningKey(tuning)){tuning={...useT};renderTuning()}}
   let meta=sg.n?sg.n.map(x=>({sec:x[2]||null,sl:!!x[3]})):null;
-  if(!use){const r=KCore.fitMelody(songMel,tuning,{chordMode,partial:true,fast:true}),gone=new Set(r.missing.map(x=>x.i)); // nothing in range plays it whole
+  if(!use){const r=KCore.fitMelody(songMel,tuning,fitModeOpts({chordMode,partial:true,fast:true})),gone=new Set(r.missing.map(x=>x.i)); // nothing in range plays it whole
     use={r:{toks:r.toks.filter(t=>!t.miss),cost:r.cost}};if(meta)meta=meta.filter((x,i)=>!gone.has(i))}
   $('libMsg').textContent='';libOpen=sg;
   $('tabInput').value=decorate(use.r.toks,meta).map(tokText).join(' ');

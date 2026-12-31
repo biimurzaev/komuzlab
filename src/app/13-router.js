@@ -25,6 +25,7 @@ function parseRoute(h){
   if(h===''||h==='#'||h==='#/')return{screen:'launch'};
   const m=/^#\/([a-z-]+)\/?$/.exec(h);if(!m)return null;
   if(m[1]==='play-mode')return{screen:'play',mode:true};
+  if(m[1]==='tuner')return{screen:'tune'};
   return routeToView(m[1])?{screen:m[1]}:null;
 }
 /* the launch screen shows for '', '#' and '#/'; on a cold open (init) "Skip intro next time" sends those to the songs
@@ -138,7 +139,7 @@ $('navTog').onclick=()=>navMenu();
 /* ⋯ menu beside the six sections: Show intro lives here on a laptop (in the phone menu it sits at the foot of the list) */
 function navMoreSet(open){const b=$('navMore'),p=$('navMorePop');if(!b)return;p.hidden=!open;b.setAttribute('aria-expanded',open)}
 $('navMore').onclick=e=>{e.stopPropagation();const open=$('navMorePop').hidden;navMoreSet(open);if(open)try{$('navMorePop').querySelector('a').focus({preventScroll:true})}catch(_){}};
-$('navMorePop').addEventListener('click',()=>navMoreSet(false));
+$('navMorePop').addEventListener('click',e=>{if(e.target.closest('a'))navMoreSet(false)});
 addEventListener('click',e=>{if(!e.target.closest('.knav-more'))navMoreSet(false)});
 addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('navMorePop').hidden){navMoreSet(false);try{$('navMore').focus()}catch(_){}}});
 /* Skip to content: focus the current screen's content in place; following href="#main" would leave the route (→ Songs) */
@@ -163,5 +164,59 @@ if(d&&d.tuning){tuning=safeT(d.tuning);tabTuning=null}else tabTuning={1:52,2:45,
 $('chordInput').value='';$('tabInput').value='';
 try{localStorage.removeItem('komuz-sound')}catch(e){}
 setTimeout(()=>{try{loadSamples()}catch(e){}},200); // decode the recordings early, so the first note is not late
+function wrSyncNoteSys(){
+  const names=noteSys==='abc'?['C','D','E','F','G','A','B']:['Do','Re','Mi','Fa','Sol','La','Si'];
+  document.querySelectorAll('.wr-sf[data-step]').forEach(b=>{const i=Number(b.dataset.step);if(names[i])b.textContent=names[i]});
+  if(typeof wrInfo==='function')wrInfo();
+  if(typeof view!=='undefined'&&view==='write'&&typeof renderWrite==='function')renderWrite();
+}
+function syncGlobalPrefsUI(){
+  document.querySelectorAll('[data-notesys]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.notesys===noteSys)));
+  document.querySelectorAll('[data-fmode]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.fmode===fingerMode)));
+  document.querySelectorAll('[data-harmopt]').forEach(cb=>{cb.checked=!!harmonyOpt});
+  document.querySelectorAll('.g-harm').forEach(el=>{el.hidden=fingerMode!=='struck'});
+}
+function setNoteSys(v){
+  const nv=v==='abc'?'abc':'solfege';if(nv===noteSys){syncGlobalPrefsUI();return}
+  noteSys=nv;try{localStorage.setItem('komuz-notes',nv)}catch(e){}
+  syncGlobalPrefsUI();
+  renderTuning();
+  if(typeof renderTuner==='function')renderTuner();
+  if(typeof micLockMsg==='function')micLockMsg();
+  if(typeof refreshView==='function')refreshView();
+  if(typeof ctxUpdate==='function')ctxUpdate();
+  if(typeof libRender==='function')libRender();
+  if(typeof bkRender==='function')bkRender();
+  if(typeof homeRender==='function')homeRender();
+  wrSyncNoteSys();
+  if(typeof humDraw==='function'&&$('humWin')&&!$('humWin').hidden)humDraw();
+  if(typeof nvTuneSync==='function')nvTuneSync();
+  if(typeof nvKick==='function')nvKick();
+}
+function setFingerMode(v){
+  const nv=v==='struck'?'struck':'melody';if(nv===fingerMode){syncGlobalPrefsUI();return}
+  fingerMode=nv;chordMode=nv==='struck'?'together':'melody';
+  try{localStorage.setItem('komuz-play-mode',nv)}catch(e){}
+  syncGlobalPrefsUI();
+  if($('tabInput').value.trim()||songMel){ensureMel();renderTabs();saveDraft();if(typeof pOpen!=='undefined'&&pOpen&&typeof nvLoad==='function')nvLoad()}
+  else if(typeof nvChordSync==='function')nvChordSync();
+}
+function setHarmonyOpt(on){
+  harmonyOpt=!!on;try{localStorage.setItem('komuz-harmony',harmonyOpt?'1':'0')}catch(e){}
+  syncGlobalPrefsUI();
+  if(fingerMode==='struck'&&($('tabInput').value.trim()||songMel)){ensureMel();renderTabs();saveDraft();if(typeof pOpen!=='undefined'&&pOpen&&typeof nvLoad==='function')nvLoad()}
+}
+document.addEventListener('click',e=>{
+  const nb=e.target.closest('[data-notesys]');if(nb){e.stopPropagation();setNoteSys(nb.dataset.notesys);return}
+  const fb=e.target.closest('[data-fmode]');if(fb){e.stopPropagation();setFingerMode(fb.dataset.fmode);return}
+});
+document.addEventListener('change',e=>{
+  if(e.target&&e.target.matches('[data-harmopt]'))setHarmonyOpt(e.target.checked);
+});
+function mobPrefsSet(open){const b=$('mobPrefsBtn'),p=$('mobPrefsPop');if(!b||!p)return;p.hidden=!open;b.setAttribute('aria-expanded',String(open))}
+if($('mobPrefsBtn'))$('mobPrefsBtn').onclick=e=>{e.stopPropagation();mobPrefsSet($('mobPrefsPop').hidden)};
+addEventListener('click',e=>{if($('mobPrefsPop')&&!$('mobPrefsPop').hidden&&!e.target.closest('#mobPrefs'))mobPrefsSet(false)});
+addEventListener('keydown',e=>{if(e.key==='Escape'&&$('mobPrefsPop')&&!$('mobPrefsPop').hidden){mobPrefsSet(false);try{$('mobPrefsBtn').focus()}catch(_){}}});
+syncGlobalPrefsUI();wrSyncNoteSys();
 renderKeys();renderTuning();renderNeck();refreshView();renderKb();initStore();
 addEventListener('hashchange',()=>onRoute(false));onRoute(true);

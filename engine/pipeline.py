@@ -341,7 +341,18 @@ def trim_wav(wav_path: Path, workdir: Path, max_sec: int = 20) -> Path:
     return clipped
 
 
-ARENA_MODELS = ("nocturne", "atlas", "metronome", "lyra", "swagger", "virtuoso", "solo_piano")
+ARENA_MODELS = (
+    "nocturne",
+    "atlas",
+    "metronome",
+    "lyra",
+    "swagger",
+    "virtuoso",
+    "solo_piano",
+    "solo_komuz",
+)
+VALID_SPLIT_LAYOUTS = ("2_hand", "3_way")
+VALID_LH_STYLES = ("balanced", "grand", "bass_chords", "simple", "power_octaves")
 
 
 def _handsplit_root() -> Path:
@@ -379,21 +390,25 @@ def score_result_to_komuz_bundle(score, vocal_active_hbs: set[int] | None = None
 
     # Identify bars containing lyrics as fallback signal when vocal_active_hbs isn't passed
     lyric_bars = {(int(s) // spm) + 1 for s in score.lyrics.keys()}
-
-    # Top RH melody note per unique start slot
-    rh_by_slot: dict[int, object] = {}
-    for n in score.rh_notes:
-        s = n.start_slot if n.start_slot is not None else grid.time_to_slot(n.start_s)
-        prev = rh_by_slot.get(s)
-        if prev is None or n.pitch > prev.pitch:
-            rh_by_slot[s] = n
+    raw_vocal = list(getattr(score, "vocal_notes", None) or [])
+    mode_name = str(getattr(score, "mode", "") or "")
+    is_solo_inst = mode_name in ("solo_piano", "solo_komuz")
 
     vocal_notes: list[dict] = []
     lead_notes: list[dict] = []
-    for s in sorted(rh_by_slot.keys()):
-        n = rh_by_slot[s]
+
+    def _top_by_slot(notes_seq) -> dict[int, object]:
+        by_s: dict[int, object] = {}
+        for n in notes_seq:
+            s = n.start_slot if n.start_slot is not None else grid.time_to_slot(n.start_s)
+            prev = by_s.get(s)
+            if prev is None or n.pitch > prev.pitch:
+                by_s[s] = n
+        return by_s
+
+    def _note_to_ev(s: int, n) -> dict:
         dur_slots = n.duration_slots if n.duration_slots is not None else max(1, grid.time_to_slot(n.end_s) - s)
-        ev = {
+        return {
             "midi": int(n.pitch),
             "t0": round(float(n.start_s), 3),
             "t1": round(float(n.end_s), 3),
@@ -401,13 +416,27 @@ def score_result_to_komuz_bundle(score, vocal_active_hbs: set[int] | None = None
             "dur": round(dur_slots / 4.0, 3),
             "vel": round(max(0.1, min(1.0, float(n.velocity) / 127.0)), 3),
         }
-        hb = s // half
-        bar = (s // spm) + 1
-        is_vocal = (hb in vocal_active_hbs) if vocal_active_hbs is not None else (bar in lyric_bars)
-        if is_vocal:
-            vocal_notes.append(ev)
-        else:
-            lead_notes.append(ev)
+
+    if raw_vocal:
+        # True 3-Way Split: dedicated isolated vocal melody + dedicated instrumental lead
+        voc_by_slot = _top_by_slot(raw_vocal)
+        lead_by_slot = _top_by_slot(score.rh_notes)
+        vocal_notes = [_note_to_ev(s, voc_by_slot[s]) for s in sorted(voc_by_slot.keys())]
+        lead_notes = [_note_to_ev(s, lead_by_slot[s]) for s in sorted(lead_by_slot.keys())]
+    else:
+        rh_by_slot = _top_by_slot(score.rh_notes)
+        for s in sorted(rh_by_slot.keys()):
+            ev = _note_to_ev(s, rh_by_slot[s])
+            if is_solo_inst:
+                lead_notes.append(ev)
+                continue
+            hb = s // half
+            bar = (s // spm) + 1
+            is_vocal = (hb in vocal_active_hbs) if vocal_active_hbs is not None else (bar in lyric_bars)
+            if is_vocal:
+                vocal_notes.append(ev)
+            else:
+                lead_notes.append(ev)
 
     # Lowest LH note per unique start slot as bassline
     lh_by_slot: dict[int, object] = {}
@@ -466,6 +495,8 @@ def score_result_to_komuz_bundle(score, vocal_active_hbs: set[int] | None = None
         "key": score.key_signature.name,
         "model": score.mode,
         "model_codename": score.model_codename or score.mode.upper(),
+        "split_layout": str(getattr(score, "split_layout", "3_way" if raw_vocal else "2_hand")),
+        "lyrics_source": str(getattr(score, "lyrics_source", "") or ""),
         "ts": [int(grid.beats_per_measure), 4],
         "duration": round(float(grid.duration_s), 2),
         "downbeat_offset_s": round(float(grid.downbeat_offset_s), 4),
@@ -494,20 +525,22 @@ def score_data_json_to_komuz_bundle(data: dict) -> dict:
 
     lyrics_raw = data.get("lyrics") or []
     lyric_bars = {(int(l["slot"]) // spm) + 1 for l in lyrics_raw if l.get("slot") is not None}
+    raw_vocal_json = data.get("vocal_notes") or []
+    mode = str(data.get("mode", "nocturne"))
+    is_solo_inst = mode in ("solo_piano", "solo_komuz")
 
-    rh_by_slot: dict[int, dict] = {}
-    for n in data.get("rh_notes") or []:
-        s = int(n["slot"])
-        prev = rh_by_slot.get(s)
-        if prev is None or int(n["pitch"]) > int(prev["pitch"]):
-            rh_by_slot[s] = n
+    def _top_json_by_slot(items: list[dict]) -> dict[int, dict]:
+        by_s: dict[int, dict] = {}
+        for n in items:
+            s = int(n["slot"])
+            prev = by_s.get(s)
+            if prev is None or int(n["pitch"]) > int(prev["pitch"]):
+                by_s[s] = n
+        return by_s
 
-    vocal_notes: list[dict] = []
-    lead_notes: list[dict] = []
-    for s in sorted(rh_by_slot.keys()):
-        n = rh_by_slot[s]
+    def _json_note_to_ev(s: int, n: dict) -> dict:
         dur_slots = max(1, int(n.get("dur", 1)))
-        ev = {
+        return {
             "midi": int(n["pitch"]),
             "t0": round(float(n["start_s"]), 3),
             "t1": round(float(n["end_s"]), 3),
@@ -515,11 +548,26 @@ def score_data_json_to_komuz_bundle(data: dict) -> dict:
             "dur": round(dur_slots / 4.0, 3),
             "vel": round(max(0.1, min(1.0, float(n.get("velocity", 90)) / 127.0)), 3),
         }
-        bar = (s // spm) + 1
-        if bar in lyric_bars:
-            vocal_notes.append(ev)
-        else:
-            lead_notes.append(ev)
+
+    vocal_notes: list[dict] = []
+    lead_notes: list[dict] = []
+    if raw_vocal_json:
+        voc_by_slot = _top_json_by_slot(raw_vocal_json)
+        lead_by_slot = _top_json_by_slot(data.get("rh_notes") or [])
+        vocal_notes = [_json_note_to_ev(s, voc_by_slot[s]) for s in sorted(voc_by_slot.keys())]
+        lead_notes = [_json_note_to_ev(s, lead_by_slot[s]) for s in sorted(lead_by_slot.keys())]
+    else:
+        rh_by_slot = _top_json_by_slot(data.get("rh_notes") or [])
+        for s in sorted(rh_by_slot.keys()):
+            ev = _json_note_to_ev(s, rh_by_slot[s])
+            if is_solo_inst:
+                lead_notes.append(ev)
+                continue
+            bar = (s // spm) + 1
+            if bar in lyric_bars:
+                vocal_notes.append(ev)
+            else:
+                lead_notes.append(ev)
 
     lh_by_slot: dict[int, dict] = {}
     for n in data.get("lh_notes") or []:
@@ -574,13 +622,14 @@ def score_data_json_to_komuz_bundle(data: dict) -> dict:
         if l.get("slot") is not None
     ]
 
-    mode = str(data.get("mode", "nocturne"))
     return {
         "title": str(data.get("title", "Transcribed Song")),
         "bpm": bpm,
         "key": str(data.get("key", "")),
         "model": mode,
         "model_codename": str(data.get("model_codename") or mode.upper()),
+        "split_layout": str(data.get("split_layout") or ("3_way" if raw_vocal_json else "2_hand")),
+        "lyrics_source": str(data.get("lyrics_source") or ""),
         "ts": [bpm_div, 4],
         "duration": round(float(data.get("duration_s", 0.0)), 2),
         "downbeat_offset_s": round(float(data.get("downbeat_offset_s", 0.0)), 4),
@@ -621,20 +670,36 @@ def transcribe_with_arena(
     workdir: Path,
     model: str = "nocturne",
     max_sec: int | None = 35,
+    split_layout: str = "3_way",
+    lh_style: str = "balanced",
+    custom_lyrics: str = "",
 ) -> dict:
-    """Run HandSplit Studio's 6-Model Arena engine and return a KomuzLab bundle."""
+    """Run HandSplit Studio's Arena / Transkun / Komuz engine and return a KomuzLab bundle."""
     chosen = (model or "nocturne").strip().lower()
     if chosen not in ARENA_MODELS:
         raise ValueError(f"Unsupported model: {chosen!r}. Choose one of: {', '.join(ARENA_MODELS)}")
+    eff_layout = "2_hand" if chosen in ("solo_piano", "solo_komuz") else (split_layout or "3_way").strip().lower()
+    if eff_layout not in VALID_SPLIT_LAYOUTS:
+        raise ValueError(f"Unsupported split_layout: {eff_layout!r}. Choose one of: {', '.join(VALID_SPLIT_LAYOUTS)}")
+    eff_lh = (lh_style or "balanced").strip().lower()
+    if eff_lh not in VALID_LH_STYLES:
+        raise ValueError(f"Unsupported lh_style: {eff_lh!r}. Choose one of: {', '.join(VALID_LH_STYLES)}")
     _ensure_handsplit_on_path()
     from piano_transcriber.models import JobConfig
     from piano_transcriber.pipeline import run_transcription
 
     src_wav = trim_wav(wav_path, workdir, max_sec=max_sec) if max_sec and max_sec > 0 else wav_path
     job_dir = workdir / "arena_job"
-    cfg = JobConfig(mode=chosen, lh_style="balanced", include_lyrics=True)  # type: ignore[arg-type]
+    include_lyrics = chosen not in ("solo_piano", "solo_komuz")
+    cfg = JobConfig(
+        mode=chosen,  # type: ignore[arg-type]
+        lh_style=eff_lh,  # type: ignore[arg-type]
+        split_layout=eff_layout,  # type: ignore[arg-type]
+        include_lyrics=include_lyrics,
+        custom_lyrics=(custom_lyrics or "").strip(),
+    )
     score = run_transcription(src_wav, job_dir, cfg, title=title)
-    voc_hbs = _vocal_active_hbs_from_wav(job_dir / "stems" / "vocals.wav", score.grid)
+    voc_hbs = _vocal_active_hbs_from_wav(job_dir / "stems" / "vocals.wav", score.grid) if include_lyrics else set()
     return score_result_to_komuz_bundle(score, vocal_active_hbs=voc_hbs if voc_hbs else None)
 
 
@@ -644,10 +709,22 @@ def transcribe_song(
     workdir: Path,
     max_sec: int | None = 20,
     model: str | None = None,
+    split_layout: str = "3_way",
+    lh_style: str = "balanced",
+    custom_lyrics: str = "",
 ) -> dict:
     """Run the transcription pipeline (Arena when model is given, legacy fallback otherwise)."""
     if model:
-        return transcribe_with_arena(wav_path, title, workdir, model=model, max_sec=max_sec)
+        return transcribe_with_arena(
+            wav_path,
+            title,
+            workdir,
+            model=model,
+            max_sec=max_sec,
+            split_layout=split_layout,
+            lh_style=lh_style,
+            custom_lyrics=custom_lyrics,
+        )
     if max_sec and max_sec > 0:
         wav_path = trim_wav(wav_path, workdir, max_sec=max_sec)
     stems = separate_stems(wav_path, workdir)

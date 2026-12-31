@@ -8,8 +8,14 @@ const ICO=n=>`<svg class="ic" aria-hidden="true"><use href="#i-${n}"/></svg>`;
 function icoText(el,n,t){el.innerHTML=ICO(n)+(t?`<span>${t}</span>`:'')}
 const NAMES=['C','D♭','D','E♭','E','F','G♭','G','A♭','A','B♭','B'];
 const SOLF=['Do','Re♭','Re','Mi♭','Mi','Fa','Sol♭','Sol','La♭','La','Si♭','Si'];
-const nm=m=>SOLF[((m%12)+12)%12]; // note names on screen: Do Re Mi (NAMES stays for chord symbols like Dm)
-const so=m=>SOLF[((m%12)+12)%12];
+let noteSys=(()=>{try{return localStorage.getItem('komuz-notes')==='abc'?'abc':'solfege'}catch(e){return 'solfege'}})();
+let fingerMode=(()=>{try{return localStorage.getItem('komuz-play-mode')==='struck'?'struck':'melody'}catch(e){return 'melody'}})();
+let harmonyOpt=(()=>{try{const v=localStorage.getItem('komuz-harmony');return v==null?true:v==='1'}catch(e){return true}})();
+const nm=m=>(noteSys==='abc'?NAMES:SOLF)[((m%12)+12)%12]; // global note names: Do Re Mi or A B C
+const so=m=>nm(m);
+const SOLF_TO_ABC={'Re♭':'D♭','Mi♭':'E♭','Sol♭':'G♭','La♭':'A♭','Si♭':'B♭','Do♯':'C♯','Fa♯':'F♯','Sol♯':'G♯','Do':'C','Re':'D','Mi':'E','Fa':'F','Sol':'G','La':'A','Si':'B'};
+function fmtNoteStr(s){if(!s||noteSys!=='abc')return s;return String(s).replace(/Re♭|Mi♭|Sol♭|La♭|Si♭|Do♯|Fa♯|Sol♯|Sol|Do|Re|Mi|Fa|La|Si/g,k=>SOLF_TO_ABC[k]||k)}
+function fitModeOpts(o={}){return fingerMode==='struck'?{...o,playMode:'struck',harmonyFilter:harmonyOpt,chordMode:'together'}:{...o,playMode:'melody',harmonyFilter:false,chordMode:o.chordMode||'melody'}}
 const oct=m=>Math.floor(m/12)-1;
 const SUP={1:'¹',2:'²',3:'³'};
 // strings indexed 1..3: 1 = farthest from face, 3 = nearest. The middle string (2) is always the highest.
