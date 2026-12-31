@@ -38,3 +38,10 @@ test('every song in songbook.json is fingered with the current Komuz fingering a
   }
   assert.deepStrictEqual(stale, [], 'Stale or unfitted songbook tabs: ' + stale.join(', '));
 });
+
+test('global note system and fingering mode controls exist in komuzlab.html', () => {
+  const page = fs.readFileSync(path.join(__dirname, '..', '..', 'komuzlab.html'), 'utf8');
+  for (const attr of ['data-notesys="solfege"', 'data-notesys="abc"', 'data-fmode="melody"', 'data-fmode="struck"', 'data-harmopt']) {
+    assert.ok(page.includes(attr), 'Missing global control: ' + attr);
+  }
+});

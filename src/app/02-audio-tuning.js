@@ -110,7 +110,7 @@ function renderTuning(){
     el.appendChild(d);
   });
   const pr=$('presets');pr.innerHTML='<span class="lbl">Presets</span>';
-  PRESETS.forEach(p=>{const b=document.createElement('button');b.className='chip';b.textContent=p.n;
+  PRESETS.forEach(p=>{const b=document.createElement('button');b.className='chip';b.textContent=tuningName(p.t);
     b.setAttribute('aria-pressed',tuningKey(p.t)===tuningKey(tuning));b.onclick=()=>{tuning={...p.t};refresh();strum([tuning[3],tuning[2],tuning[1]])};pr.appendChild(b)});
 }
 function setSound(mode){mode='komuz';soundMode=mode;$('sndKomuz').setAttribute('aria-pressed',mode==='komuz');$('sndSimple').setAttribute('aria-pressed',mode==='simple');lsSet('komuz-sound',mode);

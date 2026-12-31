@@ -703,9 +703,9 @@ const nvRng=()=>nvRange(nvSong.tl,$('nvSec').value);
 function nvPlayUI(){icoText($('nvPlay'),nvPlaying?'pause':'play',nvPlaying?'Pause':'Play');icoText($('nvQPlay'),nvPlaying?'pause':'play',nvPlaying?'Pause':'Play');$('nvQPlay').hidden=$('nvQBack').hidden=$('nvQClose').hidden=$('nvSongCtl').hidden;{const o=$('nvQOpen'),has=!$('nvSongCtl').hidden;o.classList.toggle('nv-qplay',!has);o.classList.toggle('nv-qsm',has);o.setAttribute('aria-label',has?'Open another song':'Open a song');o.title=has?'Open another song':''}if(typeof nvQCamSync==='function')nvQCamSync()}
 /* build the song from the current tab; with no notes, only the instrument shows */
 /* chords: the same Melody only / Play together choice as the Play screen (chordMode), shown when the song has chords */
-function nvChordSync(){const has=!!songMel&&songMel.some(x=>x[0].length>1);$('nvChord').hidden=!has;
-  $('nvChord').querySelectorAll('[data-nvch]').forEach(b=>b.setAttribute('aria-pressed',String((chordMode==='together')===(b.dataset.nvch==='together'))))}
-function nvSetChord(v){if((chordMode==='together')===(v==='together'))return;ensureMel();chordMode=v;renderTabs();saveDraft();nvLoad()}
+function nvChordSync(){const el=$('nvChord');if(!el)return;el.hidden=false;
+  el.querySelectorAll('[data-fmode]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.fmode===fingerMode)))}
+function nvSetChord(v){if(typeof setFingerMode==='function')setFingerMode(v==='together'?'struck':v);else{ensureMel();chordMode=v;renderTabs();saveDraft();nvLoad()}}
 document.querySelectorAll('[data-nvch]').forEach(b=>b.onclick=()=>nvSetChord(b.dataset.nvch));
 function nvLoad(){nvStop();nvPan=0;nvChordSync();
   const tl=staffNotes.some(n=>!n.miss)?KNeck.timeline(staffNotes,{swing:player.swing?swT:null}):null;

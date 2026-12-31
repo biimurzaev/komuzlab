@@ -87,9 +87,11 @@ function wrDragDia(dia0,dy,step,clef){
 /* the dia of staff step `step` (0 = Do/C … 6 = Si/B) nearest to dia `ref` (always within 3 steps) */
 function wrNearDia(step,ref){let d=wrMod7(step-ref);if(d>3)d-=7;return ref+d}
 const WR_SOLF=['Do','Re','Mi','Fa','Sol','La','Si'];
+const WR_ABC=['C','D','E','F','G','A','B'];
 const WR_ACC_SIGN={'-2':'♭♭','-1':'♭','0':'','1':'♯','2':'♯♯'};
-/* 'Mi5', 'Si♭4', 'Fa♯4': solfège name of the staff step, accidental, octave of the written note */
-const wrNoteName=(dia,alter)=>WR_SOLF[wrMod7(dia)]+(WR_ACC_SIGN[alter|0]||'')+Math.floor(dia/7);
+const wrStepNames=abc=>(abc!=null?abc:(typeof noteSys!=='undefined'&&noteSys==='abc'))?WR_ABC:WR_SOLF;
+/* 'Mi5' / 'E5', 'Si♭4' / 'B♭4', 'Fa♯4' / 'F♯4': note name of the staff step, accidental, octave */
+const wrNoteName=(dia,alter,abc)=>wrStepNames(abc)[wrMod7(dia)]+(WR_ACC_SIGN[alter|0]||'')+Math.floor(dia/7);
 /* one semitone up (dir 1) or down (-1) from (dia, alter), respelt: a natural if there is one, else a sharp going up /
    a flat going down -> {dia, alter} */
 function wrSemitone(dia,alter,dir){
@@ -160,10 +162,10 @@ function wrZoomStep(z,dir){
 }
 /* key signature (fifths) -> "1♭ — Fa major / Re minor" */
 const wrSig=f=>f?Math.abs(f)+(f<0?'♭':'♯'):'no ♯/♭';
-function wrKeyName(f){
-  const maj=wrMod7(4*f),min=wrMod7(maj+5);
+function wrKeyName(f,abc){
+  const maj=wrMod7(4*f),min=wrMod7(maj+5),N=wrStepNames(abc);
   const acc=(lo,hi)=>f>=hi?'♯':f<=lo?'♭':'';
-  return wrSig(f)+' — '+WR_SOLF[maj]+acc(-2,6)+' major / '+WR_SOLF[min]+acc(-5,3)+' minor';
+  return wrSig(f)+' — '+N[maj]+acc(-2,6)+' major / '+N[min]+acc(-5,3)+' minor';
 }
 /* custom time signature -> [n, d] or null (n 1..32 whole, d one of 2 4 8 16) */
 function wrParseTs(n,d){

@@ -78,12 +78,33 @@
       <li style="--i:3"><a href="#/write" data-route="write"><svg class="ic" aria-hidden="true"><use href="#i-pencil-simple-line"/></svg>Create</a></li>
       <li style="--i:4" class="knav-intro"><a href="#/import" data-route="import"><svg class="ic" aria-hidden="true"><use href="#i-tray-arrow-down"/></svg>Import file or audio</a></li>
       <li style="--i:5" class="knav-intro"><a href="#/" data-route="launch"><svg class="ic" aria-hidden="true"><use href="#i-play-circle"/></svg>Show intro</a></li>
-      <li style="--i:6" class="knav-ac" id="acPhone" hidden></li>
+      <li style="--i:6" class="knav-prefs">
+        <div class="g-pref"><span class="lbl">Notes</span><div class="seg" role="group" aria-label="Note names"><button type="button" data-notesys="solfege">Do Re Mi</button><button type="button" data-notesys="abc">A B C</button></div></div>
+        <div class="g-pref"><span class="lbl">Fingering</span><div class="seg" role="group" aria-label="Fingering mode"><button type="button" data-fmode="melody">Only plucks</button><button type="button" data-fmode="struck">Full Struck</button></div></div>
+        <label class="opt g-harm" hidden><input type="checkbox" data-harmopt><span>Match key &amp; block clashes</span></label>
+      </li>
+      <li style="--i:7" class="knav-ac" id="acPhone" hidden></li>
     </ul>
     <div class="knav-more"><button type="button" id="navMore" aria-expanded="false" aria-controls="navMorePop" aria-haspopup="true" aria-label="More"><svg class="ic" viewBox="0 0 256 256" aria-hidden="true"><circle cx="60" cy="128" r="14"/><circle cx="128" cy="128" r="14"/><circle cx="196" cy="128" r="14"/></svg></button>
-      <div class="knav-pop" id="navMorePop" hidden><a href="#/import"><svg class="ic" aria-hidden="true"><use href="#i-tray-arrow-down"/></svg>Import file or audio</a><a href="#/"><svg class="ic" aria-hidden="true"><use href="#i-play-circle"/></svg>Show intro</a><div class="knav-ac" id="acPop" hidden></div></div></div>
+      <div class="knav-pop" id="navMorePop" hidden>
+        <div class="g-prefs-pop">
+          <div class="g-pref"><span class="lbl">Notes</span><div class="seg" role="group" aria-label="Note names"><button type="button" data-notesys="solfege">Do Re Mi</button><button type="button" data-notesys="abc">A B C</button></div></div>
+          <div class="g-pref"><span class="lbl">Fingering</span><div class="seg" role="group" aria-label="Fingering mode"><button type="button" data-fmode="melody">Only plucks</button><button type="button" data-fmode="struck">Full Struck</button></div></div>
+          <label class="opt g-harm" hidden><input type="checkbox" data-harmopt><span>Match key &amp; block clashes</span></label>
+        </div>
+        <a href="#/import"><svg class="ic" aria-hidden="true"><use href="#i-tray-arrow-down"/></svg>Import file or audio</a><a href="#/"><svg class="ic" aria-hidden="true"><use href="#i-play-circle"/></svg>Show intro</a><div class="knav-ac" id="acPop" hidden></div></div></div>
   </nav>
 </header>
+<div class="mob-prefs" id="mobPrefs">
+  <button type="button" class="mob-prefs-btn" id="mobPrefsBtn" aria-label="Notes and fingering settings" aria-expanded="false" aria-controls="mobPrefsPop"><svg class="ic" aria-hidden="true"><use href="#i-gear-six"/></svg></button>
+  <div class="knav-pop mob-prefs-pop" id="mobPrefsPop" hidden>
+    <div class="g-prefs-pop" style="margin-bottom:0;border-bottom:0;padding-bottom:var(--space-75)">
+      <div class="g-pref"><span class="lbl">Notes</span><div class="seg" role="group" aria-label="Note names"><button type="button" data-notesys="solfege">Do Re Mi</button><button type="button" data-notesys="abc">A B C</button></div></div>
+      <div class="g-pref"><span class="lbl">Fingering</span><div class="seg" role="group" aria-label="Fingering mode"><button type="button" data-fmode="melody">Only plucks</button><button type="button" data-fmode="struck">Full Struck</button></div></div>
+      <label class="opt g-harm" hidden><input type="checkbox" data-harmopt><span>Match key &amp; block clashes</span></label>
+    </div>
+  </div>
+</div>
 <main id="main" tabindex="-1">
 <section data-screen="launch" aria-label="Welcome to KomuzLab" hidden><div class="kl-launch" id="klLaunch"></div></section>
 <section data-screen="home" aria-label="Home" hidden>
@@ -259,9 +280,14 @@
       <span class="mono" id="octVal">0</span>
       <button class="chip" id="octUp" aria-label="Whole song an octave higher">+</button>
       <button class="chip" id="octAuto" aria-pressed="true">Auto</button>
-      <span id="chordCtl" hidden style="display:contents"><span class="lbl" style="margin-left:12px">Chords</span>
-      <button class="chip" id="chMel" aria-pressed="true">Melody only</button>
-      <button class="chip" id="chTog" aria-pressed="false">Play together</button></span>
+      <span id="chordCtl" style="display:contents"><span class="lbl" style="margin-left:12px">Fingering</span>
+      <button class="chip" id="chMel" data-fmode="melody" aria-pressed="true">Only plucks</button>
+      <button class="chip" id="chTog" data-fmode="struck" aria-pressed="false">Full Struck</button>
+      <label class="opt g-harm" hidden><input type="checkbox" data-harmopt><span>Match key &amp; block clashes</span></label></span>
+    </div>
+    <div class="row" id="noteSysRow"><span class="lbl">Notes</span>
+      <button class="chip" type="button" data-notesys="solfege" aria-pressed="true">Do Re Mi</button>
+      <button class="chip" type="button" data-notesys="abc" aria-pressed="false">A B C</button>
     </div>
     <div class="row" id="secOctRow" hidden><span class="lbl">Moved</span></div>
     <div class="row" id="secRow" hidden><span class="lbl">Sections</span></div>
@@ -764,7 +790,7 @@
       <button class="btn small" id="nvPlay"><svg class="ic" aria-hidden="true"><use href="#i-play"/></svg><span>Play</span></button>
       <label class="nv-lab"><span class="nv-tl">Tempo</span> <input type="range" id="nvTempo" min="40" max="160" step="5" value="100" aria-label="Tempo"><span class="mono" id="nvTempoV">100</span></label>
       <select id="nvSec" aria-label="Section"><option value="">Whole song</option></select>
-      <span class="seg" id="nvChord" role="group" aria-label="Chords" hidden><button data-nvch="melody">Melody</button><button data-nvch="together">Chords</button></span>
+      <span class="seg" id="nvChord" role="group" aria-label="Fingering"><button type="button" data-fmode="melody">Only plucks</button><button type="button" data-fmode="struck">Full Struck</button></span>
       <button class="chip" id="nvLoop" aria-pressed="false"><svg class="ic" aria-hidden="true"><use href="#i-arrow-clockwise"/></svg><span>Loop</span></button>
       <div class="seg" id="nvShow" role="group" aria-label="Show"><button data-nvshow="sheet">Sheet</button><button data-nvshow="tab">Fingers</button><button data-nvshow="nums">Numbers</button></div>
     </span>
@@ -782,6 +808,11 @@
         <div class="seg" id="nvNeckShow" role="group" aria-label="On the neck"><button data-nvneck="fingers">Fingers 1–4 + position</button><button data-nvneck="nums">Numbers 1–15</button></div>
         <div class="lbl">Sound</div>
         <div class="seg" role="group" aria-label="Sound"><button data-strum="pluck">Pluck</button><button data-strum="all">All strings</button><button data-strum="12">Strings 1+2</button></div>
+        <div class="lbl">Notes</div>
+        <div class="seg" role="group" aria-label="Note names"><button type="button" data-notesys="solfege">Do Re Mi</button><button type="button" data-notesys="abc">A B C</button></div>
+        <div class="lbl">Fingering</div>
+        <div class="seg" role="group" aria-label="Fingering mode"><button type="button" data-fmode="melody">Only plucks</button><button type="button" data-fmode="struck">Full Struck</button></div>
+        <label class="opt g-harm" hidden><input type="checkbox" data-harmopt><span>Match key &amp; block clashes</span></label>
         <label class="opt"><input type="checkbox" id="nvNames"><span>Note names</span></label>
         <label class="opt"><input type="checkbox" id="nvHand"><span>Show playing hand</span></label>
         <div class="seg" id="nvHandStyle" role="group" aria-label="Hand style"><button data-nvhs="ghost">Ghost</button><button data-nvhs="color">Color tips</button></div>

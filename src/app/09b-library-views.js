@@ -21,7 +21,7 @@ function favMenu(x,btn){menuOpen(btn,m=>{
   menuItem(m,'Remove',b=>armed(b,'Remove from your library?',()=>{menuClose();favRemove(x)}),{danger:true})})}
 /* a shared-library result: the uploader under the title, ♡ when signed in (not on your own songs) */
 function sharedRow(h){const sg=h.song,own=!!acctUid&&h.owner===acctUid,lv=h.level||(typeof h.ease==='number'?KLib.levelOf(h.ease):null);
-  return libRow({title:h.title||'Untitled',meta:[h.artist,h.tuningName||(sg.tuning?tuningName(normT(sg.tuning)):null)].filter(Boolean).join(' · '),level:lv,strip:stripOf(sg),
+  return libRow({title:h.title||'Untitled',meta:[h.artist,h.tuningName?fmtNoteStr(h.tuningName):(sg.tuning?tuningName(normT(sg.tuning)):null)].filter(Boolean).join(' · '),level:lv,strip:stripOf(sg),
     by:{name:own?'You':h.uploaderName||'Komuz player',avatar:h.uploaderAvatar},tag:h.pinned?'Recommended':null,
     open:()=>openItem(sharedItem(h)),menu:b=>sharedMenu(h,b),fav:acct&&!own?{on:!!favOf(h.id),fn:b=>favTap(h,b)}:null})}
 function sharedMenu(h,btn){const own=!!acctUid&&h.owner===acctUid;menuOpen(btn,m=>{
@@ -123,8 +123,8 @@ function sharedNote(text,act){const n=$('shNote');n.textContent='';n.hidden=!tex
 function sharedDraw(){const el=$('libList');if(!el||LB.tab!=='shared')return;
   const names=new Set([tuning,...KLib.COMMON_TUNINGS].map(t=>KLib.normTuning(t)).filter(Boolean).map(tuningName));
   SH.rows.forEach(h=>{if(h.tuningName)names.add(h.tuningName)});if(SH.tune)names.add(SH.tune);
-  const ft=$('shTune'),sig=[...names].join('|');
-  if(ft.dataset.sig!==sig){ft.dataset.sig=sig;ft.innerHTML='<option value="">All tunings</option>'+[...names].map(n=>`<option>${escH(n)}</option>`).join('')}
+  const ft=$('shTune'),sig=[...names].join('|')+'|'+noteSys;
+  if(ft.dataset.sig!==sig){ft.dataset.sig=sig;ft.innerHTML='<option value="">All tunings</option>'+[...names].map(n=>`<option value="${escH(n)}">${escH(fmtNoteStr(n))}</option>`).join('')}
   ft.value=SH.tune;$('shLevel').value=SH.level;
   const q=LB.q,filt=!!(SH.tune||SH.level);let rows=SH.rows.map(sharedRow),note='',act=null;
   const again={t:'Try again',fn:()=>sharedLoad(false)};

@@ -199,3 +199,71 @@ test('new engine detects A major on the Mi-La-Mi phrase and blocks harsh clashes
   assert.equal(K.isConsonant(57, 52), true);  // A over E = 5th (clean)
   assert.equal(K.isConsonant(65, 52), false); // F over E = minor 2nd (clash!)
 });
+
+test('playMode struck: strong spots add open drone strings in [S3, S1, S2] order and respect harmonyFilter', () => {
+  const mlm = { 1: 52, 2: 57, 3: 52 }; // Mi · La · Mi
+  const phrase = [
+    [[57], 0.5, null, false],
+    [[59], 0.5, null, false],
+    [[61], 0.5, null, false],
+    [[62], 1.5, null, false],
+  ];
+  const melOnly = K.fitMelody(phrase, mlm, { playMode: 'melody' });
+  assert.ok(melOnly.toks);
+  assert.ok(melOnly.toks.filter(K.isNote).every(n => !n.extra || !n.extra.length), 'melody mode emits single plucks only');
+
+  const struck = K.fitMelody(phrase, mlm, { playMode: 'struck', harmonyFilter: true });
+  assert.ok(struck.toks);
+  const notes = struck.toks.filter(K.isNote);
+  assert.equal(notes.length, phrase.length);
+  // First note (strong spot i=0) gets open drone(s) including S3=0
+  assert.ok(notes[0].extra && notes[0].extra.some(x => x.f === 0 && x.s === 3), 'i=0 gets open S3 drone');
+  // Weak short note (i=1, d=0.5) stays a clean single pluck
+  assert.ok(!notes[1].extra || !notes[1].extra.length, 'weak short note stays single pluck');
+  // Long note (i=3, d=1.5) gets open drone(s)
+  assert.ok(notes[3].extra && notes[3].extra.length >= 1, 'long note >=1.25 gets open drone');
+
+  // Clash test: F natural (65) over open E (52) is a minor 2nd (1 semitone clash)
+  const clashMel = [[[65], 2, null, false]];
+  const filtered = K.fitMelody(clashMel, mlm, { playMode: 'struck', harmonyFilter: true });
+  const fNote = filtered.toks.find(K.isNote);
+  assert.ok(!fNote.extra || fNote.extra.every(x => mlm[x.s] !== 52), 'harmonyFilter blocks clashing open E drone under F');
+
+  const raw = K.fitMelody(clashMel, mlm, { playMode: 'struck', harmonyFilter: false });
+  const rNote = raw.toks.find(K.isNote);
+  assert.ok(rNote.extra && rNote.extra.some(x => x.f === 0 && mlm[x.s] === 52), 'without harmonyFilter, open E drone rings freely');
+});
+
+test('playMode struck: 3 -> 2 -> 1 DP chord fallback ladder with index barre + ring rule', () => {
+  const mlm = { 1: 52, 2: 57, 3: 52 };
+  // F#3 (54) + G#3 (56) + A3 (57): true 3-string barre at window 2 (S3 fret 2 barre f:1, S1 fret 4 ring f:3, S2 open f:0)
+  const barreMel = [[[54, 56, 57], 2, null, false]];
+  const melOnly = K.fitMelody(barreMel, mlm, { playMode: 'melody', oct: 0 });
+  const mNote = melOnly.toks.find(K.isNote);
+  assert.equal(mNote.extra, undefined, 'melody mode reduces chord to top melody note');
+
+  const struck = K.fitMelody(barreMel, mlm, { playMode: 'struck', harmonyFilter: false, oct: 0 });
+  assert.ok(struck.toks);
+  const sNote = struck.toks.find(K.isNote);
+  const all = [sNote, ...(sNote.extra || [])];
+  assert.equal(all.length, 3, 'struck mode keeps all 3 strings of playable barre chord');
+  assert.ok(all.some(n => n.s === 3 && (n.f === 1 || n.f === 3)), 'S3 participates in barre/ring chord shape');
+  assert.ok(all.some(n => n.f === 1) && all.some(n => n.f === 3), 'uses index barre (f:1) + ring (f:3) rule');
+
+  // Unplayable literal 3-note shape [54, 57, 63] gracefully falls back via 3->2->1 ladder and keeps top melody note 63
+  const fbMel = [[[54, 57, 63], 2, null, false]];
+  const fb = K.fitMelody(fbMel, mlm, { playMode: 'struck', harmonyFilter: false, oct: 0 });
+  assert.ok(fb.toks);
+  const fNote = fb.toks.find(K.isNote);
+  assert.equal(K.pitchOf(mlm, fNote, fNote.w), 63, 'top melody note preserved in fallback');
+  assert.ok(fNote.extra && fNote.extra.length >= 1, 'fallback still produces struck voicing');
+});
+
+test('recommendTunings: playMode struck with harmonyFilter boosts key-matching open strings', () => {
+  const kuu = [57, 59, 61, 61, 62, 62, 59, 59, 61, 59, 57, 57, 61, 57, 59, 61, 62, 64, 64, 61, 64].map(p => [[p], 0.5, null, false]);
+  const recs = K.recommendTunings(kuu, { playMode: 'struck', harmonyFilter: true });
+  assert.ok(recs.length > 0);
+  recs.forEach(x => {
+    assert.ok(x.t[2] > x.t[1] && x.t[2] > x.t[3], 'S2 stays strictly highest');
+  });
+});

@@ -249,6 +249,7 @@ function wrChordAdd(pt,dia){const ev=wrEvAt(pt);if(!ev||dia==null||wrChordFull(p
 /* chords by name for the current tuning: each string plays one chord note within 7 half steps of open; the root and
    the third must sound; the cheapest hand shape first. Only chords that contain the note's own pitch are offered. */
 const WR_PC=['Do','Do♯','Re','Mi♭','Mi','Fa','Fa♯','Sol','Sol♯','La','Si♭','Si'];
+const WR_PC_ABC=['C','C♯','D','E♭','E','F','F♯','G','G♯','A','B♭','B'];
 function wrChordOpts(pc,key){
   const st=[tuning[3],tuning[2],tuning[1]],out=[];
   const scale=[0,2,4,5,7,9,11].map(x=>(((key||0)*7%12)+12+x)%12); // the major scale of the key signature
@@ -263,7 +264,7 @@ function wrChordOpts(pc,key){
       if(!best||cost<best.cost)best={cost,ms:[a,b,c]}}
     if(!best)continue;
     const inKey=pcs.slice(0,3).every(x=>scale.includes(x));
-    out.push({name:WR_PC[root]+q,pcs,ms:best.ms,cost:best.cost+(inKey?0:12)+(q==='7'?6:0)});
+    out.push({name:(noteSys==='abc'?WR_PC_ABC:WR_PC)[root]+q,pcs,ms:best.ms,cost:best.cost+(inKey?0:12)+(q==='7'?6:0)});
   }
   out.sort((a,b)=>a.cost-b.cost);
   return out.slice(0,8);

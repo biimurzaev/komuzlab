@@ -258,7 +258,7 @@ function openTuneDlg(songOnly){
     const paintPresets=()=>{
       pr.innerHTML='<span class="lbl">Quick tunings</span>';
       PRESETS.forEach(p=>{
-        const b=document.createElement('button');b.type='button';b.className='chip';b.textContent=p.n;
+        const b=document.createElement('button');b.type='button';b.className='chip';b.textContent=tuningName(p.t);
         b.setAttribute('aria-pressed',tuningKey(p.t)===tuningKey(tuning));
         b.onclick=()=>{tuning={...p.t};refresh();strum([tuning[3],tuning[2],tuning[1]]);paintAll()};
         pr.appendChild(b);

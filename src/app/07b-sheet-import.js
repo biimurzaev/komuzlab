@@ -348,15 +348,15 @@ $('shClaude').onclick=async()=>{if(!lastScan)return;const m=$('shMsg');m.classNa
   catch(err){m.className='msg err';m.textContent=sheetErr(err)+(sheet?' The in-app reading is still below.':'');if(sheet){$('shResult').hidden=false;$('shClaude').hidden=false}}$('shBusy').hidden=true};
 /* turn a melody into a saved lab song without leaving the page; tries as written, then whole-song octave lower/shift, else saves with a partial-fit warning */
 function songTextFor(sg,opts={}){
-  const mel=melUnpack(sg.mel)||melOf(sg.n),cm=opts.chordMode||'melody';
-  let useT=tuning,f=fitSong({mel},tuning,{chordMode:cm});
+  const mel=melUnpack(sg.mel)||melOf(sg.n),cm=fingerMode==='struck'?'together':(opts.chordMode||'melody');
+  let useT=tuning,f=fitSong({mel},tuning,{chordMode:cm,playMode:fingerMode,harmonyFilter:harmonyOpt});
   if(!f){
-    const recs=recommendFor({...sg,mel},{chordMode:cm}).filter(x=>!x.misses);
-    if(recs[0]){useT=recs[0].t;f=fitSong({mel},useT,{chordMode:cm})}
+    const recs=recommendFor({...sg,mel},{chordMode:cm,playMode:fingerMode,harmonyFilter:harmonyOpt}).filter(x=>!x.misses);
+    if(recs[0]){useT=recs[0].t;f=fitSong({mel},useT,{chordMode:cm,playMode:fingerMode,harmonyFilter:harmonyOpt})}
   }
   if(f)return {tab:f.r.toks.map(tokText).join(' '),tabTuning:{...useT},folded:0,mel,oct:f.oct||null,chordMode:cm,missing:0};
   // Still doesn't fit whole even an octave lower: keep every note intact and save with a warning
-  const p=KCore.fitMelody(mel,tuning,{chordMode:cm,partial:true,fast:true});
+  const p=KCore.fitMelody(mel,tuning,{chordMode:cm,playMode:fingerMode,harmonyFilter:harmonyOpt,partial:true,fast:true});
   const toks=p&&p.toks?p.toks.filter(t=>!t.miss):[];
   return {tab:toks.map(tokText).join(' '),tabTuning:{...tuning},folded:0,mel,oct:p&&p.oct?p.oct:null,chordMode:cm,missing:p&&p.missing?p.missing.length:mel.length};
 }
