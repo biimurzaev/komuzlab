@@ -25,6 +25,7 @@ function parseRoute(h){
   if(h===''||h==='#'||h==='#/')return{screen:'launch'};
   const m=/^#\/([a-z-]+)\/?$/.exec(h);if(!m)return null;
   if(m[1]==='play-mode')return{screen:'play',mode:true};
+  if(m[1]==='tuner')return{screen:'tune'};
   return routeToView(m[1])?{screen:m[1]}:null;
 }
 /* the launch screen shows for '', '#' and '#/'; on a cold open (init) "Skip intro next time" sends those to the songs

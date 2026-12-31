@@ -709,6 +709,7 @@ button.lr-tag:disabled{opacity:.45;cursor:default}
 .nv-top{position:absolute;top:0;left:0;right:0;z-index:2;display:flex;align-items:center;justify-content:space-between;gap:var(--space-100);padding:var(--space-75);background:linear-gradient(rgba(10,7,6,.55),rgba(10,7,6,0));pointer-events:none}
 .nv-top>*{pointer-events:auto}
 .nv-top .nv-tb{width:40px;height:40px;border-radius:12px;background:rgba(28,24,21,.6);border:1px solid rgba(244,232,214,.16);color:#F1E7D8}
+.nv-top .nv-tb:hover,.nv-top .nv-tb[aria-expanded="true"]{background:#F1E7D8;color:#1C1815;border-color:#F1E7D8}
 .nv-tune:hover{border-color:rgba(241,231,216,.36)}.nv-tune:focus-visible{outline:2px solid #F1E7D8;outline-offset:2px}
 .nv-tune{pointer-events:auto;cursor:pointer;background:rgba(15,15,14,.45);border:1px solid rgba(241,231,216,.16);border-radius:999px;padding:6px 14px;min-height:36px;font-family:inherit;justify-self:center;color:#F1E7D8;font-size:15px;line-height:20px;font-weight:500;text-shadow:0 1px 3px rgba(0,0,0,.6);text-align:center}
 .nv-bar.nv-panel{position:absolute;top:60px;left:var(--space-75);z-index:5;width:min(440px,calc(100% - 24px));max-height:calc(100% - 72px);overflow-y:auto;border:1px solid var(--line);border-radius:16px;box-shadow:0 12px 32px rgba(0,0,0,.35);flex-wrap:wrap!important}
@@ -743,6 +744,8 @@ button.lr-tag:disabled{opacity:.45;cursor:default}
 .nv-bar select{height:32px;border:1px solid var(--line-strong);border-radius:var(--radius-lg);background:var(--surface);color:var(--ink);padding:0 var(--space-75);font-size:14px;line-height:20px}
 .nv-bar .seg{flex:none}
 .nv-bar .seg button{min-height:32px;padding:var(--space-50) var(--space-100);white-space:nowrap}
+.nv-bar.nv-panel .seg{display:flex;width:100%}
+.nv-bar.nv-panel .seg button{flex:1 1 0;min-width:0;height:auto;min-height:34px;padding:5px 6px;white-space:normal;font-size:12.5px;line-height:15px;text-align:center;overflow-wrap:break-word}
 .pbtn{display:grid;place-items:center;width:40px;height:40px;padding:0;border-radius:var(--radius-lg);border:1px solid var(--line-strong);background:var(--surface);color:var(--ink);flex:none;transition:background-color var(--t-color) var(--ease),transform var(--t-color) var(--ease)}
 .pbtn:hover{background:var(--accent-soft)}
 .nv-mwrap{position:relative;flex:none}
@@ -995,12 +998,12 @@ body.on-launch .topbar,body.on-launch .skip{display:none}
 [data-screen="write"]:not(.wr-on) #v-write,.wr-bar{display:none!important}
 [data-screen="write"].wr-on>:not(#v-write){display:none!important}
 .wr-on #v-write{position:fixed;inset:0;z-index:60;overflow:auto;overscroll-behavior:contain;margin:0;border:0;border-radius:0;padding:0 12px 120px;background:#E9E4DA}
-.wr-on .wr-bar{display:flex!important;position:sticky;top:0;z-index:3;align-items:center;justify-content:space-between;gap:12px;margin:0 -12px;padding:8px 12px;background:var(--surface);border-bottom:1px solid var(--line)}
+.wr-on .wr-bar{display:flex!important;position:sticky;top:0;z-index:3;align-items:center;justify-content:space-between;gap:12px;margin:0 -12px;padding:8px 12px;width:calc(100% + 24px);max-width:none!important;background:var(--surface);border-bottom:1px solid var(--line)}
 .wr-on #v-write>div:nth-child(2)>h2{display:none}
 .wr-bar-t{flex:1;min-width:0;text-align:center;font-weight:500;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .wr-x{display:grid;place-items:center;width:40px;height:40px;border:0;border-radius:50%;background:none;color:var(--ink);cursor:pointer}.wr-x .ic{width:22px;height:22px}
 .wr-on .wr-staff{background:#fff;border:0;box-shadow:0 1px 4px rgba(42,33,28,.18);border-radius:2px}
-body.wr-full .tabbar{display:none!important}
+body.wr-full .tabbar,body.wr-full .lp-dock,body:not(.lp-docked) .lp-dock{display:none!important}
 body.wr-full .fab-play{bottom:calc(16px + env(safe-area-inset-bottom,0px))}
 .wr-on #v-write{display:flex!important;flex-direction:column;width:100%;max-width:100vw}
 .wr-on #v-write>*{min-width:0;max-width:100%}
@@ -1104,7 +1107,7 @@ body:not(.wr-full) .fab-play[data-mode="write"]{display:none!important}
   .lp-rest{display:block;margin:0;font-size:15px;line-height:20px;color:var(--muted)}
   .tab-map #lpRest svg{margin-top:6px;cursor:default;font-family:var(--font)}
 }
-.lp-dock{position:fixed;left:0;right:0;bottom:calc(56px + env(safe-area-inset-bottom,0px));z-index:53;background:var(--accent);color:var(--on-accent);view-transition-name:lpdock}
+.lp-dock{position:fixed;left:0;right:0;bottom:calc(62px + env(safe-area-inset-bottom,0px));z-index:53;background:var(--accent);color:var(--on-accent);view-transition-name:lpdock}
 .lp-dock button{border:0;background:none;color:inherit;font:inherit;cursor:pointer;touch-action:manipulation}
 .lp-dock button:focus-visible,.lp-dock input:focus-visible{outline:2px solid var(--on-accent);outline-offset:2px}
 .lp-ctl{display:grid;grid-template-columns:1fr 64px 1fr;align-items:center;gap:12px;height:84px;padding:0 12px;max-width:520px;margin:0 auto}
@@ -1720,8 +1723,8 @@ body:not(.wr-full) .fab-play[data-mode="write"]{display:none!important}
             <span id="shZoomVal" class="zoom-label">85%</span>
             <button type="button" class="btn ghost small" id="shZoomIn" aria-label="Zoom in">+</button>
           </div>
-          <button class="btn ghost small" id="dlSvg"><svg class="ic" aria-hidden="true"><use href="#i-download-simple"/></svg><span>SVG</span></button>
-          <button class="btn ghost small" id="dlXml"><svg class="ic" aria-hidden="true"><use href="#i-download-simple"/></svg><span>MusicXML</span></button>
+          <button class="btn ghost small" id="dlSvg"><svg class="ic" aria-hidden="true"><use href="#i-tray-arrow-down"/></svg><span>SVG</span></button>
+          <button class="btn ghost small" id="dlXml"><svg class="ic" aria-hidden="true"><use href="#i-tray-arrow-down"/></svg><span>MusicXML</span></button>
         </div>
       </div>
       <div class="sheet-shell">
@@ -1765,7 +1768,7 @@ body:not(.wr-full) .fab-play[data-mode="write"]{display:none!important}
       <button type="button" class="cr-tile cr-primary" id="crNew"><svg class="ic" aria-hidden="true"><use href="#i-pencil-simple-line"/></svg><b>Write a sheet</b><small>Start a blank komuz score</small></button>
       <button type="button" class="cr-tile" id="crHum"><svg class="ic" aria-hidden="true"><use href="#i-microphone"/></svg><b>Hum a tune</b><small>Turn your voice into notes</small></button>
       <button type="button" class="cr-tile" id="crImport"><svg class="ic" aria-hidden="true"><use href="#i-tray-arrow-down"/></svg><b>Import sheet</b><small>PDF, photo, MIDI or XML</small></button>
-      <button type="button" class="cr-tile" id="crSong"><svg class="ic" aria-hidden="true"><use href="#i-music"/></svg><b>Song or Link</b><small>Paste a link or audio → Mix &amp; Match</small></button>
+      <button type="button" class="cr-tile" id="crSong"><svg class="ic" aria-hidden="true"><use href="#i-music-notes"/></svg><b>Song or Link</b><small>Paste a link or audio → Mix &amp; Match</small></button>
     </div>
     <p class="cr-alt"><a href="#/import">Analyze an audio recording or import a KomuzLab songs file →</a></p>
     <h2 class="cr-h">Your songs</h2>
@@ -7913,11 +7916,7 @@ function mount(root,opts={}){
     try{THREE=await import('https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js')}catch(e){return false}
     if(!I.alive)return false;
     let renderer;
-    const exportPng=/[?&]bg=komuz\b/.test(location.search);
-    try{renderer=new THREE.WebGLRenderer({canvas:glc,alpha:true,antialias:!LITE,preserveDrawingBuffer:exportPng,powerPreference:'high-performance'})}catch(e){return false}
-    if(exportPng){
-      setTimeout(()=>{if(!I.alive)return;try{const a=document.createElement('a');a.download='komuz-'+MODELS[cur].id+'-transparent.png';a.href=glc.toDataURL('image/png');document.body.appendChild(a);a.click();a.remove()}catch(e){}},1200);
-    }
+    try{renderer=new THREE.WebGLRenderer({canvas:glc,alpha:true,antialias:!LITE,powerPreference:'high-performance'})}catch(e){return false}
     if(!renderer.getContext()){try{renderer.dispose()}catch(e){}return false}
     /* a throw while building the scene must not leave a live WebGL context behind */
     try{return build3D(THREE,renderer)}catch(e){console.warn('KomuzLab launch: 3D scene failed',e);try{renderer.dispose();renderer.forceContextLoss()}catch(_){}return false}
@@ -8727,13 +8726,14 @@ function toMusicXML(notes,title,tempo,fing){
   const pickup=(songScore&&songScore.pickup)||songPickup||0;
   return KTabLayout.toMusicXML(notes,{title,tempo,ts,pickup,fing:!!fing,sup:SUP}).xml;
 }
-let osmdReady=null,osmdInst=null,sheetZoom=0.85,sheetSteps=[],sheetCurStep=0,sheetNoteBeats=[],sheetRenderSeq=0,sheetLoadedSig='';
+let sheetSel=null,osmdReady=null,osmdInst=null,sheetZoom=0.85,sheetZoomTouched=false,sheetSteps=[],sheetCurStep=0,sheetNoteBeats=[],sheetRenderSeq=0,sheetLoadedSig='',sheetLastW=0;
 function getOSMD(){
   if(window.opensheetmusicdisplay&&window.opensheetmusicdisplay.OpenSheetMusicDisplay)return Promise.resolve(window.opensheetmusicdisplay.OpenSheetMusicDisplay);
   if(!osmdReady)osmdReady=loadScript('https://cdn.jsdelivr.net/npm/opensheetmusicdisplay@1.8.9/build/opensheetmusicdisplay.min.js').then(()=>window.opensheetmusicdisplay&&window.opensheetmusicdisplay.OpenSheetMusicDisplay);
   return osmdReady;
 }
 function songTitle(){return $('songTitle').value.trim()||'KomuzLab song'}
+function sheetEffZoom(w){return !sheetZoomTouched&&w>0&&w<520?0.68:sheetZoom}
 function sheetBuildTimeline(){
   sheetSteps=[];sheetCurStep=0;
   if(!osmdInst||!osmdInst.cursor)return;
@@ -8762,11 +8762,13 @@ function markSheet(i,scroll){
   if(targetStep<sheetCurStep){cursor.reset();sheetCurStep=0}
   while(sheetCurStep<targetStep&&!cursor.Iterator.EndReached){cursor.next();sheetCurStep++}
 }
-function sheetSyncZoomUI(){const el=$('shZoomVal');if(el)el.textContent=Math.round(sheetZoom*100)+'%'}
+function sheetSyncZoomUI(){const el=$('shZoomVal'),w=$('sheetOut')?$('sheetOut').clientWidth:0;if(el)el.textContent=Math.round(sheetEffZoom(w)*100)+'%'}
 function sheetSetZoom(z){
+  sheetZoomTouched=true;
   sheetZoom=Math.max(0.5,Math.min(1.4,Math.round(z*100)/100));
   sheetSyncZoomUI();
-  if(osmdInst&&osmdInst.Sheet&&!$('sheetView').hidden){
+  const out=$('sheetOut');
+  if(osmdInst&&osmdInst.Sheet&&!$('sheetView').hidden&&out&&out.clientWidth>40){
     osmdInst.Zoom=sheetZoom;
     osmdInst.render();
     if(osmdInst.cursor){osmdInst.cursor.show();osmdInst.cursor.reset();sheetCurStep=0}
@@ -8774,7 +8776,14 @@ function sheetSetZoom(z){
 }
 async function drawSheet(){
   const out=$('sheetOut'),seq=++sheetRenderSeq;
+  if(!out||$('sheetView').hidden)return;
   if(!staffNotes.length){out.innerHTML='<p class="msg" style="padding:12px">No notes yet.</p>';sheetSteps=[];sheetNoteBeats=[];sheetLoadedSig='';return}
+  // Wait one frame if layout width has not settled yet (prevents OSMD division-by-zero NaN SVG attributes!)
+  if(out.clientWidth<=40){
+    await new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)));
+    if(seq!==sheetRenderSeq||$('sheetView').hidden||out.clientWidth<=40)return;
+  }
+  const w=out.clientWidth,effZ=sheetEffZoom(w);
   const ts=(songScore&&songScore.bars&&songScore.bars[0]&&songScore.bars[0].ts)||songTs||[4,4];
   const pickup=(songScore&&songScore.pickup)||songPickup||0;
   const fing=$('shFing').checked;
@@ -8782,16 +8791,24 @@ async function drawSheet(){
   sheetNoteBeats=built.noteBeats;
   const sig=built.xml;
   const sm=$('sheetMsg');if(sm)sm.textContent=`Tap anywhere on the score to jump there · Treble clef (8vb) in ${ts[0]}/${ts[1]}`;
-  if(sig===sheetLoadedSig&&osmdInst&&osmdInst.Sheet){sheetSyncZoomUI();return}
+  if(sig===sheetLoadedSig&&osmdInst&&osmdInst.Sheet){
+    if(Math.abs(w-sheetLastW)>8){
+      sheetLastW=w;osmdInst.Zoom=effZ;osmdInst.render();
+      if(osmdInst.cursor){osmdInst.cursor.show();osmdInst.cursor.reset();sheetCurStep=0}
+      sheetBuildTimeline();
+    }
+    sheetSyncZoomUI();return;
+  }
   try{
     const OSMD=await getOSMD();
-    if(seq!==sheetRenderSeq)return;
-    if(!osmdInst){
+    if(seq!==sheetRenderSeq||$('sheetView').hidden||out.clientWidth<=40)return;
+    // Recreate cleanly if container was emptied or previous render hit a hidden-resize edge case
+    if(!osmdInst||!out.firstChild){
       out.innerHTML='';
       osmdInst=new OSMD(out,{
-        autoResize:true,
+        autoResize:false,
         backend:'svg',
-        drawingParameters:'default',
+        drawingParameters:'compacttight',
         drawTitle:false,
         drawSubtitle:false,
         drawComposer:false,
@@ -8803,8 +8820,9 @@ async function drawSheet(){
       });
     }
     await osmdInst.load(built.xml);
-    if(seq!==sheetRenderSeq)return;
-    osmdInst.Zoom=sheetZoom;
+    if(seq!==sheetRenderSeq||$('sheetView').hidden||out.clientWidth<=40)return;
+    sheetLastW=out.clientWidth;
+    osmdInst.Zoom=sheetEffZoom(sheetLastW);
     osmdInst.render();
     osmdInst.cursor.show();
     osmdInst.cursor.reset();
@@ -8817,6 +8835,7 @@ async function drawSheet(){
     out.innerHTML='<p class="msg err" style="padding:12px">Could not load the sheet music renderer. Check your connection and try again.</p>';
   }
 }
+{let shRszT=0;window.addEventListener('resize',()=>{if($('sheetView').hidden)return;clearTimeout(shRszT);shRszT=setTimeout(()=>{if(!$('sheetView').hidden&&$('sheetOut').clientWidth>40)drawSheet()},180)})}
 $('sheetOut').addEventListener('click',e=>{
   if(!staffNotes.length||!sheetNoteBeats.length)return;
   const svg=$('sheetOut').querySelector('svg');if(!svg)return;
@@ -8831,6 +8850,7 @@ $('sheetOut').addEventListener('click',e=>{
   });
   const ni=Math.min(staffNotes.length-1,bestIdx);
   const n=staffNotes[ni];if(!n)return;
+  sheetSel=ni;
   if(player.on){stopPlay();playRange(ni,staffNotes.length-1,null,tabsEnd)}
   else{pluck(n.m,0,n.s);(n.ex||[]).forEach(x=>pluck(x.m,0,x.s));markNow(ni)}
 });
@@ -14537,6 +14557,7 @@ function parseRoute(h){
   if(h===''||h==='#'||h==='#/')return{screen:'launch'};
   const m=/^#\/([a-z-]+)\/?$/.exec(h);if(!m)return null;
   if(m[1]==='play-mode')return{screen:'play',mode:true};
+  if(m[1]==='tuner')return{screen:'tune'};
   return routeToView(m[1])?{screen:m[1]}:null;
 }
 /* the launch screen shows for '', '#' and '#/'; on a cold open (init) "Skip intro next time" sends those to the songs
@@ -15306,8 +15327,8 @@ function pwaEligible(env){
   let framed=true;try{framed=window.top!==window.self}catch(e){framed=true}
   let ok=false;try{ok=pwaEligible({hasSW:'serviceWorker' in navigator,secure:window.isSecureContext,framed,host:location.hostname})}catch(e){}
   if(!ok)return;
-  // libraries the user may not have opened online yet: the launch screen's 3D and the Write view's score engraver
-  const WARM=['https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js','https://cdn.jsdelivr.net/npm/vexflow@4.2.5/build/cjs/vexflow.js'];
+  // libraries the user may not have opened online yet: the launch screen's 3D, Practice's OSMD sheet viewer, and Write's VexFlow engraver
+  const WARM=['https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js','https://cdn.jsdelivr.net/npm/opensheetmusicdisplay@1.8.9/build/opensheetmusicdisplay.min.js','https://cdn.jsdelivr.net/npm/vexflow@4.2.5/build/cjs/vexflow.js'];
   const add=(tag,attrs)=>{const el=document.createElement(tag);for(const k in attrs)el.setAttribute(k,attrs[k]);document.head.appendChild(el)};
   let note=null,hideT=0;
   function show(text,action){

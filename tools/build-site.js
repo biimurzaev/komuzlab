@@ -6,6 +6,7 @@
 const fs = require('fs'), path = require('path'), crypto = require('crypto');
 const root = path.join(__dirname, '..'), out = path.join(root, 'site');
 const files = { 'index.html': 'komuzlab.html', 'manifest.webmanifest': 'manifest.webmanifest' };
+if (fs.existsSync(path.join(root, 'songbook.json'))) files['songbook.json'] = 'songbook.json';
 for (const f of fs.readdirSync(path.join(root, 'icons'))) files['icons/' + f] = 'icons/' + f;
 // site-config.json ({supabaseUrl, supabaseAnonKey}: the public anon key only, never the service key) turns on sign-in
 // and the shared library. It is not in git (copy site-config.example.json); without it the site gets an empty one ({}),

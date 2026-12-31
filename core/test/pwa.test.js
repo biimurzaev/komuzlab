@@ -34,8 +34,13 @@ test('manifest is relative to the site folder', () => {
   }
   assert.ok(m.icons.some(i => i.purpose === 'maskable'));
 });
-test('every precached shell file exists', () => {
+test('every precached shell file exists and includes songbook.json, and pwa warms OSMD', () => {
   const sw = fs.readFileSync(path.join(root, 'sw.js'), 'utf8');
   const urls = JSON.parse(sw.match(/const SHELL_URLS = (\[[^\]]*\])/)[1].replace(/'/g, '"'));
+  assert.ok(urls.includes('songbook.json'), 'sw.js SHELL_URLS must include songbook.json');
   for (const u of urls) if (u !== './') assert.ok(fs.existsSync(path.join(root, u)), u);
+  const buildSite = fs.readFileSync(path.join(root, 'tools', 'build-site.js'), 'utf8');
+  assert.match(buildSite, /songbook\.json/, 'tools/build-site.js must copy songbook.json into site/');
+  const pwa = fs.readFileSync(path.join(root, 'src', 'pwa.js'), 'utf8');
+  assert.match(pwa, /opensheetmusicdisplay/, 'src/pwa.js WARM must pre-warm OpenSheetMusicDisplay for offline Sheet Music');
 });
