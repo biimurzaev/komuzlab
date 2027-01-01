@@ -138,7 +138,16 @@ function pitchYIN(x,sr){ // x: mono frame. Returns Hz or null
   let run=0;d[0]=1;for(let tau=1;tau<=maxLag+1;tau++){run+=d[tau];d[tau]=run?d[tau]*tau/run:1}
   let best=-1;for(let tau=minLag;tau<=maxLag;tau++){if(d[tau]<0.12){while(tau+1<=maxLag&&d[tau+1]<d[tau])tau++;best=tau;break}}
   if(best<0)return null;
-  const a=d[best-1],b=d[best],c=d[best+1],den=a-2*b+c;const tb=den?best+0.5*(a-c)/den:best;
+  // Real komuz strings often have a strong 2nd harmonic (weak fundamental on phone/laptop mics).
+  // Check 2x and 3x lag: if a lower fundamental dip is strictly deeper than the harmonic dip, lock onto it.
+  let chosen=best;
+  for(const k of [2,3]){
+    const c0=Math.round(best*k),lo=Math.max(minLag,Math.floor(c0*0.92)),hi=Math.min(maxLag,Math.ceil(c0*1.08));
+    if(lo>hi||hi>maxLag)continue;
+    let mb=lo;for(let tau=lo+1;tau<=hi;tau++)if(d[tau]<d[mb])mb=tau;
+    if(mb>lo&&mb<hi&&d[mb]<d[chosen]*0.72&&d[chosen]>0.008)chosen=mb;
+  }
+  const a=d[chosen-1],b=d[chosen],c=d[chosen+1],den=a-2*b+c;const tb=den?chosen+0.5*(a-c)/den:chosen;
   return sr/tb;
 }
 function micLockMsg(){$('mtLock').textContent=micLock?`Tuning string ${micLock} only (${nm(tuning[micLock])}). Tap it again for the nearest string`:'Picks the nearest string; tap one below to tune only that one'}

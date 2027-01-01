@@ -83,14 +83,14 @@ const beatFromDrag=(beat,dx,px)=>beat-dx/px;
 function snapSec(tl,beat,dir){
   if(dir<0){let r=0;for(const s of tl.secs)if(s.b<beat-1)r=s.b;return r}
   for(const s of tl.secs)if(s.b>beat)return s.b;return tl.len}
-/* ---- Wait for me: is the note heard the one asked for? In tune (40 cents, octave errors do not count), held 120 ms.
+/* ---- Wait for me: is the note heard the one asked for? Within 70 cents (octave errors do not count), held 80 ms.
    A note that was just played must be plucked again: its old ringing does not count (armed by a rise in level) ---- */
 const waitStart=(want,prev)=>({want,armed:!want.some(m=>prev&&prev.includes(m)),floor:Infinity,since:null,last:-Infinity,wm:null,wt:0,heard:null,done:false});
 function waitHear(s,hz,rms,now){
   const floor=Math.min(s.floor,rms),armed=s.armed||(rms>floor*1.6&&rms>.008);
   if(hz==null)return {...s,floor,armed,since:now-s.last>80?null:s.since,wm:null,heard:null};
-  const m=69+12*Math.log2(hz/440),near=s.want.some(w=>Math.abs(m-w)<=.4);
-  if(near&&armed){const since=s.since==null?now:s.since;return {...s,floor,armed,since,last:now,wm:null,heard:null,done:now-since>=120}}
+  const m=69+12*Math.log2(hz/440),near=s.want.some(w=>Math.abs(m-w)<=.7);
+  if(near&&armed){const since=s.since==null?now:s.since;return {...s,floor,armed,since,last:now,wm:null,heard:null,done:now-since>=80}}
   if(near)return {...s,floor,armed,since:null,wm:null,heard:null};
   const r=Math.round(m),wt=s.wm===r?s.wt:now;
   return {...s,floor,armed,since:null,wm:r,wt,heard:now-wt>=120?r:null};
