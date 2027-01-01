@@ -194,24 +194,87 @@ try{new ResizeObserver(staffWidthChanged).observe($('staff'))}catch(e){addEventL
 const writtenDia=KNeck.writtenDia;
 /* the song on the neck: every note the tab uses (bigger = more often), open string to 14; the note in hand glows */
 let tabMapCur=-1,tabMapFor=null;
-function tabMapPaint(){const box=$('tabMap'),svg=$('tabMapSvg');if(!box||!svg)return;
-  const ns=staffNotes.filter(n=>!n.miss&&n.s);if(!ns.length){box.hidden=true;tabMapFor=null;return}box.hidden=false;
-  const X=o=>14+o*20.4,Y=k=>14+(k-1)*12,MK=[2,4,5,7,9,12];
-  if(tabMapFor!==staffNotes){tabMapFor=staffNotes;const cnt=new Map();ns.forEach(n=>{const o=Math.max(0,Math.min(14,n.off|0)),k=n.s+','+o;cnt.set(k,(cnt.get(k)||0)+1)});
-    const mx=Math.max(...cnt.values());let h='<rect x="24" y="4" width="294" height="44" rx="4" fill="#6E311D"/><rect x="0" y="4" width="24" height="44" rx="4" fill="#4A2313"/>';
-    for(let o=1;o<=14;o++)h+='<rect x="'+(X(o)-10.2)+'" y="4" width="0.8" height="44" fill="rgba(255,226,200,.16)"/>';
-    MK.forEach(o=>{h+='<circle cx="'+X(o)+'" cy="44" r="1.6" fill="#F3ECE0" opacity=".8"/>'});
-    h+='<rect x="23" y="4" width="2.4" height="44" fill="#CFCFCB"/>';
-    for(let k=1;k<=3;k++)h+='<rect x="0" y="'+(Y(k)-.6)+'" width="320" height="1.2" fill="rgba(236,224,204,.85)"/>';
-    cnt.forEach((c,key)=>{const [k,o]=key.split(',').map(Number),r=2.6+3.6*Math.sqrt(c/mx);h+='<circle cx="'+X(o)+'" cy="'+Y(k)+'" r="'+r.toFixed(1)+'" fill="rgba(232,135,95,'+(.25+.75*c/mx).toFixed(2)+')"/>'});
-    const fr=ns.map(n=>n.off|0).filter(o=>o>0).sort((a,b)=>a-b),lo=fr[Math.floor(fr.length*.1)],hi=fr[Math.floor(fr.length*.9)];
-    $('tmSub').textContent='Brighter is played more'+(fr.length?' · hand at '+(lo===hi?'fret '+lo:lo+'–'+hi):'');ctxUpdate();
-    for(let o=0;o<=14;o++)h+='<text x="'+X(o)+'" y="62" text-anchor="middle" font-size="8.5" fill="'+(MK.includes(o)?'#F1E7D8':'#A99A88')+'" font-family="var(--font)">'+o+'</text>';
-    svg.innerHTML=h+'<g id="tmCur"></g>'}
-  const cur=tabMapCur>=0&&staffNotes[tabMapCur]&&!staffNotes[tabMapCur].miss?staffNotes[tabMapCur]:null;let o='';
-  if(cur&&cur.f>0&&cur.w!=null){const a=Math.max(1,cur.w),x0=X(a)-10,x1=X(Math.min(14,a+3))+10;o+='<rect x="'+x0+'" y="4" width="'+(x1-x0)+'" height="44" fill="rgba(255,196,150,.2)" stroke="rgba(255,196,150,.7)"/>'}
-  if(cur){const cx=X(Math.max(0,Math.min(14,cur.off|0))),cy=Y(cur.s);o+='<circle cx="'+cx+'" cy="'+cy+'" r="9" fill="rgba(232,135,95,.45)"/><circle cx="'+cx+'" cy="'+cy+'" r="5" fill="#FFE3CF"/>'}
-  $('tmCur').innerHTML=o}
+function hmColor(ratio){
+  if(ratio<=0)return '#171310';
+  const r=Math.round(92+ratio*150),g=Math.round(62+Math.sin(ratio*Math.PI*0.85)*110),b=Math.round(28+(1-ratio)*14);
+  return `rgb(${r},${g},${b})`;
+}
+function tabMapPaint(){
+  const box=$('tabMap'),svg=$('tabMapSvg'),tl=$('tmTimeline');if(!box||!svg)return;
+  const ns=staffNotes.filter(n=>!n.miss&&n.s);if(!ns.length){box.hidden=true;tabMapFor=null;if(tl)tl.innerHTML='';return}box.hidden=false;
+  // Build full heat map counts (including chord & drone extras!) from lastAnalysis or staffNotes
+  const hm={1:Array.from({length:15},(_,o)=>({total:0,open:0,thumb:0,barre:0,ring:0,midi:tuning[1]+o})),
+    2:Array.from({length:15},(_,o)=>({total:0,open:0,thumb:0,barre:0,ring:0,midi:tuning[2]+o})),
+    3:Array.from({length:15},(_,o)=>({total:0,open:0,thumb:0,barre:0,ring:0,midi:tuning[3]+o}))};
+  const segs=lastAnalysis&&lastAnalysis.segments||[];
+  const st=lastAnalysis&&lastAnalysis.stats||null;
+  if(lastAnalysis&&lastAnalysis.heatmap){
+    [1,2,3].forEach(s=>{for(let o=0;o<=14;o++)if(lastAnalysis.heatmap[s][o])hm[s][o]={...lastAnalysis.heatmap[s][o]}});
+  }else{
+    ns.forEach(n=>{[n,...(n.ex||[])].forEach(a=>{const o=Math.max(0,Math.min(14,a.off|0));if(hm[a.s]&&hm[a.s][o]){hm[a.s][o].total++;if(a.f===0)hm[a.s][o].open++}})});
+  }
+  const activeW=tmSelWin!=null?tmSelWin:(segs[0]?segs[0].w:((ns.find(x=>x.f>0)||{}).w||2));
+  const maxHit=Math.max(1,...[1,2,3].flatMap(s=>hm[s].map(c=>c.total)));
+  const L=60,CW=40.5,RH=31,top=18,gap=4;
+  const cx=o=>L+o*CW+CW/2;
+  let h='';
+  for(let o=0;o<=14;o++){
+    h+=`<text x="${cx(o).toFixed(1)}" y="11" text-anchor="middle" font-size="9.5" fill="${onDot(o)?'#F1E7D8':'#9E8F7E'}" font-family="var(--font)">${o===0?'OPEN':'+'+o}</text>`;
+  }
+  [1,2,3].forEach((s,ri)=>{
+    const y=top+ri*(RH+gap);
+    h+=`<text x="4" y="${y+13}" font-size="10.5" font-weight="600" fill="#F1E7D8">S${s}</text>`;
+    h+=`<text x="4" y="${y+24}" font-size="9" fill="#9E8F7E">${s===1?'far':s===2?'high':'near'}</text>`;
+    for(let o=0;o<=14;o++){
+      const c=hm[s][o],x=L+o*CW,ratio=c.total/maxHit,bg=c.total?hmColor(ratio):'#171310';
+      const inWin=s===3?(o===activeW+1||o===activeW+2):(o>=activeW&&o<=activeW+3);
+      const stroke=inWin?(s===3?'#6FB3F2':'#48C78E'):(o===0?'#594F40':'#2E2620');
+      const sw=inWin?'1.8':'0.8';
+      const darkText=c.total>0&&ratio>0.62;
+      const ntName=so(c.midi);
+      h+=`<rect x="${x.toFixed(1)}" y="${y}" width="${(CW-3).toFixed(1)}" height="${RH}" rx="5" fill="${bg}" stroke="${stroke}" stroke-width="${sw}"/>`;
+      h+=`<text x="${(x+(CW-3)/2).toFixed(1)}" y="${y+(c.total?12.5:19)}" text-anchor="middle" font-size="9.5" font-weight="700" fill="${darkText?'#16110A':'#EFE4CE'}">${ntName}</text>`;
+      if(c.total){
+        const tag=c.thumb?'T':c.barre?'B':c.ring?'R':(o===0?'O':'');
+        h+=`<text x="${(x+(CW-3)/2).toFixed(1)}" y="${y+24.5}" text-anchor="middle" font-size="9" font-weight="700" fill="${darkText?'#1E150F':'#FFE4C9'}">×${c.total}${tag?' '+tag:''}</text>`;
+      }
+    }
+  });
+  const cur=tabMapCur>=0&&staffNotes[tabMapCur]&&!staffNotes[tabMapCur].miss?staffNotes[tabMapCur]:null;
+  if(cur){
+    const y=top+(cur.s-1)*(RH+gap),x=L+Math.max(0,Math.min(14,cur.off|0))*CW;
+    h+=`<rect x="${(x-1).toFixed(1)}" y="${y-1}" width="${(CW-1).toFixed(1)}" height="${RH+2}" rx="6" fill="none" stroke="#FFFFFF" stroke-width="2.2"/>`;
+  }
+  svg.setAttribute('viewBox','0 0 680 124');
+  svg.innerHTML=h;
+  if(st){
+    const pTxt=st.fitsInOnePosition?'1 fixed position (0 jumps)':`${st.positionsUsed} pos · ${st.jumpCount} jump${st.jumpCount===1?'':'s'}`;
+    const s3Txt=st.s3Total?` · S3: ${st.s3Open} open, ${st.s3Thumb} thumb${st.s3Barre?', '+st.s3Barre+' barre':''}`:'';
+    $('tmSub').textContent=`${pTxt} · Ease ${st.score}/100 · Box ${posTag(activeW)} (frets ${activeW}–${activeW+3})${s3Txt}`;
+  }else{
+    $('tmSub').textContent=`Showing 4-finger box at ${posTag(activeW)} (frets ${activeW}–${activeW+3})`;
+  }
+  // Clickable position timeline chips
+  if(tl){
+    if(segs.length){
+      tl.hidden=false;tl.innerHTML='';
+      segs.slice(0,18).forEach((sg,si)=>{
+        if(si>0&&sg.jumpFrom){
+          const ar=document.createElement('span');ar.className='tm-jmp '+sg.jumpFrom.ease;
+          ar.textContent=`→ ${sg.jumpFrom.ease}`;tl.appendChild(ar);
+        }
+        const b=document.createElement('button');b.type='button';b.className='tm-seg';
+        b.setAttribute('aria-pressed',String(sg.w===activeW));
+        b.innerHTML=`<span>${sg.label?escH(sg.label)+': ':''}Pos ${sg.posTag}</span><small>${sg.noteCount}n</small>`;
+        b.onclick=()=>{tmSelWin=sg.w;tabMapPaint()};
+        tl.appendChild(b);
+      });
+      if(segs.length>18){const m=document.createElement('span');m.className='tm-sub';m.textContent=`+${segs.length-18} more`;tl.appendChild(m)}
+    }else{tl.hidden=true;tl.innerHTML=''}
+  }
+  tabMapFor=staffNotes;
+  ctxUpdate();
+}
 function renderStaff(){queueMicrotask(tabMapPaint);
   const el=$('staff');el.innerHTML='';staffRows=[];
   if(!staffNotes.length){el.innerHTML='<p class="msg">No notes yet. Open a melody from Songs, or write one under Edit the tab.</p>';return}
@@ -223,15 +286,14 @@ function renderStaff(){queueMicrotask(tabMapPaint);
   staffBars=KTabLayout.barNotes(bars).map((x,i)=>({...x,b:bars[i]}));
   const lines=KTabLayout.toLines(bars,per);
   const W=Math.max(200,boxW-(ph?0:36))/sc,L=ph?18:24,PAD=14,bw=(W-L-3)/per,names=!!viewOpt.names,dots=viewOpt.dots!==false;{const lg=$('tabLegend').querySelector('.lg-dot');if(lg)lg.hidden=!dots}
-  const top=ph&&!bars.some(b=>b.marks.some(m=>m.sec!=null))?2:16,tabTop=top,posY=tabTop+11,lineY=s=>tabTop+(ph?26:28)+(s-1)*(ph?22:25);
+  const top=ph&&!bars.some(b=>b.marks.some(m=>m.sec!=null))?2:16,tabTop=top,posY=tabTop+11,lineY=s=>tabTop+(ph?26:28)+(s-1)*(ph?24:25);
   const H=lineY(3)+16+(names?16:0);
   const noteX=[];let lastSec=null;
-  // phones: one note size for the whole song, set by its closest notes
-  let phR=12;if(ph)bars.forEach(b=>{const t=b.events.filter(e=>!e.cont).map(e=>e.start);for(let k=1;k<t.length;k++)phR=Math.min(phR,(t[k]-t[k-1])/b.cell*(bw-2*PAD)/2-1)});phR=Math.max(10,phR);
   lines.forEach((line,li)=>{
     const bx=j=>L+j*bw,xIn=(b,j,t)=>bx(j)+PAD+((b.offset+t)/b.cell)*(bw-2*PAD);
     let gap=Infinity;line.forEach((b,j)=>{const xs=b.events.filter(e=>!e.cont).map(e=>xIn(b,j,e.start));for(let k=1;k<xs.length;k++)gap=Math.min(gap,xs[k]-xs[k-1])});
-    const R=ph?phR:Math.max(8,Math.min(12,gap/2-1)),FS=Math.max(11,R+1);
+    const R=ph?Math.max(6.5,Math.min(11.5,gap/2-1.2)):Math.max(8,Math.min(12,gap/2-1)),FS=Math.max(ph?9.5:11,Math.round(R+1));
+    let lastPosX=-999;
     const endX=bx(line.length),lastLine=li===lines.length-1;
     let h=`<svg viewBox="0 0 ${W.toFixed(1)} ${H}" role="${ph?'group':'img'}" aria-label="${line.length>1?'Bars '+line[0].n+' to '+line[line.length-1].n:'Bar '+line[0].n}">`;
     // phones: tap a bar to start from it (and to loop it)
@@ -259,7 +321,7 @@ function renderStaff(){queueMicrotask(tabMapPaint);
       }else{
         if(from<0)from=e.ni;to=e.ni;noteX[e.ni]={li,x};
         const y=lineY(n.s),col=n.f?`var(--f${n.f})`:'var(--surface)';
-        if(n.showPos)h+=`<text x="${ph?Math.max(x,bx(j)+29):x}" y="${posY}" text-anchor="middle" font-size="${ph?12:11}" fill="var(--accent)" font-weight="600">[${posTag(n.w)}]</text>`;
+        if(n.showPos){const px=ph?Math.max(x,bx(j)+28):x;if(!ph||px-lastPosX>=26){h+=`<text x="${px}" y="${posY}" text-anchor="middle" font-size="${ph?10.5:11}" fill="var(--accent)" font-weight="600">[${posTag(n.w)}]</text>`;lastPosX=px}}
         if(e.dur>1||e.tieOut)all.forEach(a=>{const ey=lineY(a.s);if(xe>x+8)h+=`<line x1="${x+8}" y1="${ey}" x2="${xe}" y2="${ey}" stroke="${a.f?`var(--f${a.f})`:'var(--muted)'}" stroke-width="5" stroke-linecap="round" opacity=".45"/>`});
         const ex=n.ex||[];
         if(ex.length){const ys=all.map(a=>lineY(a.s));h+=`<line x1="${x}" y1="${Math.min(...ys)}" x2="${x}" y2="${Math.max(...ys)}" stroke="var(--muted)" stroke-width="2.5" stroke-linecap="round"/>`}
@@ -441,9 +503,9 @@ $('tabInput').addEventListener('input',onTabInput);
 $('tabRecNo').onclick=()=>{$('tabRec').hidden=true};
 $('adoptConv').onclick=()=>{if(!convToks||convToks.some(t=>t.miss))return;$('tabInput').value=convToks.map(tokText).join(' ');tabTuning={...tuning};renderTabs();saveDraft()};
 $('findTabTuning').onclick=()=>{
-  const {toks}=parseTab($('tabInput').value);const P=tabPitches(toks,tabTuning||tuning).map(p=>p.m);if(!P.length)return;
-  const list=allTunings().map(t=>{const r=fingerMelody(P,t);return {t,r,score:r.cost+dist(t,tuning)*0.25}}).filter(x=>x.r.toks).sort((a,b)=>a.score-b.score);
-  const top=list.slice(0,6).map(x=>{const n=x.r.toks.filter(t=>t.pos!=null).length;x.note=n<=1?'one position':(n-1)+' position change'+(n>2?'s':'');return x});
-  renderSuggestions($('tabSugg'),top,t=>{tuning={...t};refresh()});
+  const mel=songMel||KCore.melFromTab($('tabInput').value,tabTuning||tuning);if(!mel.length)return;
+  const recs=recommendFor({mel},{limit:6});
+  const top=recs.map(x=>{const st=x.stats||{},mv=st.jumpCount!=null?st.jumpCount:moves(x.f.r);const octT=x.oct?` (${octWords(x.oct)})`:'';const note=(mv===0?'1 position':mv+' position change'+(mv>1?'s':''))+(st.score!=null?` · ${st.score}/100`:'')+octT;return {t:x.t,note}});
+  renderSuggestions($('tabSugg'),top,t=>{tuning={...t};songPosLock=null;refresh()});
 };
 

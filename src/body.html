@@ -234,10 +234,29 @@
       <p class="msg" id="songMsg"></p>
     </div>
   </div></div>
+  <section class="brain-bar" id="brainBar" hidden aria-label="Optimal tunings and positions">
+    <div class="bb-head">
+      <span class="bb-title">Tuning Brain</span>
+      <span class="bb-meta" id="brainMeta"></span>
+      <button type="button" class="bb-mob-tog" id="tmMobTog" aria-expanded="false" aria-controls="tabMap">Heat map</button>
+    </div>
+    <div class="bb-row" id="brainTunings" role="group" aria-label="Top optimal tunings"></div>
+    <div class="bb-row bb-pos" id="brainPosRow" hidden role="group" aria-label="Hand position"></div>
+  </section>
   <section class="tab-map" id="tabMap" hidden aria-label="The song on the neck">
-    <span class="tm-ttl">Where your fingers go</span>
+    <div class="tm-hd">
+      <span class="tm-ttl">Where your fingers go</span>
+      <span class="tm-leg" aria-hidden="true">
+        <span><i class="tm-sw win"></i>4-finger box</span>
+        <span><i class="tm-sw thm"></i>S3 thumb zone</span>
+        <span><i class="tm-sw ht"></i>Heat</span>
+      </span>
+    </div>
     <p class="lp-rest" id="lpRestT"></p><div class="lp-rest" id="lpRest"></div>
-    <svg id="tabMapSvg" viewBox="0 0 320 66" role="img" aria-label="Where the song's notes sit on the neck, open string to 14. Opens Play mode"></svg>
+    <div class="tm-hm-wrap">
+      <svg id="tabMapSvg" viewBox="0 0 680 124" role="img" aria-label="Where the song's notes sit on the neck, open string to 14. Opens Play mode"></svg>
+      <div class="tm-tl" id="tmTimeline" role="group" aria-label="Position timeline"></div>
+    </div>
     <div class="tm-row"><p class="tm-sub" id="tmSub"></p><button type="button" class="tm-go" id="tabMapGo">Play in 3D</button></div>
   </section>
   <!-- TABS (first, right under the song bar; the neck follows, folded on phones) -->

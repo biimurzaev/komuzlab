@@ -3,8 +3,9 @@ let store=null,songs=[],songsDocs=null;
 function lsGet(k){try{return JSON.parse(localStorage.getItem(k)||'null')}catch(e){return null}}
 function lsSet(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}
 function currentSong(title){const tt={...(tabTuning||tuning)};const mel=songMel||KCore.melFromTab($('tabInput').value,tt);
-  const shown=!shownAsWritten&&convToks&&!convToks.some(t=>t.miss);const so_=Object.keys(songSecOct).filter(k=>songSecOct[k]);
-  return {swing:player.swing,title,tuning:{...tuning},chords:$('chordInput').value,chordPins,tab:shown?convToks.map(tokText).join(' '):$('tabInput').value,tabTuning:shown?{...tuning}:tt,mel:melPack(mel),oct:songOct,secOct:so_.length?Object.fromEntries(so_.map(k=>[k,songSecOct[k]])):null,chordMode,updated:Date.now()}}
+  const missN=convToks?convToks.filter(t=>t.miss).length:0;
+  const shown=!shownAsWritten&&convToks&&KCore.isAcceptableFit(mel.length,missN);const so_=Object.keys(songSecOct).filter(k=>songSecOct[k]);
+  return {swing:player.swing,title,tuning:{...tuning},chords:$('chordInput').value,chordPins,tab:shown?convToks.map(tokText).filter(Boolean).join(' '):$('tabInput').value,tabTuning:shown?{...tuning}:tt,mel:melPack(mel),oct:songOct,secOct:so_.length?Object.fromEntries(so_.map(k=>[k,songSecOct[k]])):null,chordMode,updated:Date.now()}}
 function openSaved(sg,opts={}){chordPins=sg.chordPins||{};songScore=sg.score&&sg.score.bars&&sg.score.bars.length?sg.score:null;songTs=sg.ts||null;songPickup=sg.pickup||0;songMel=sg.mel&&sg.mel.length?melUnpack(sg.mel):null;lastGoodKey='';curOct=0;songOct=sg.oct??null;songSecOct=secOctOf(sg.secOct);chordMode=sg.chordMode||(songMel&&songMel.some(x=>x[0].length>1)?'together':'melody');lastGood=null;setSwing(sg.swing);if(sg.tempo){$('tempo').value=sg.tempo;$('tempoVal').textContent=sg.tempo}tuning=safeT(sg.tuning);tabTuning=normT(sg.tabTuning||sg.tuning);$('chordInput').value=sg.chords||'';$('tabInput').value=sg.tab||'';$('songTitle').value=sg.title;selChord=0;selShape=null;refresh();if(!opts.stay)setView(sg.tab&&!sg.chords?'tabs':'chords');saveDraft()}
 async function removeSong(sg){
   songs=songs.filter(x=>x!==sg);renderSongs();
@@ -47,18 +48,23 @@ function partialSaveWarning(title,missing,t){
 $('saveSong').onclick=async()=>{
   const title=$('songTitle').value.trim();const m=$('songMsg');
   if(!title){m.className='msg err';m.textContent='Give the song a name first.';return}
-  let partialWarn=false;
+  let partialWarn=false,marginNote='';
   const mel=songMel||KCore.melFromTab($('tabInput').value,tabTuning||tuning);
   if(mel.length){
-    const check=KCore.fitMelody(mel,tuning,{oct:songOct,chordMode,secOct:songSecOct,fast:true});
+    const check=KCore.fitMelody(mel,tuning,fitModeOpts({oct:songOct,chordMode,secOct:songSecOct,allowMargin:true,fast:true}));
     if(!check.toks){
       // try moving the whole song by octaves (e.g. an octave lower) first
-      const autoCheck=songOct!=null?KCore.fitMelody(mel,tuning,{chordMode,secOct:songSecOct,fast:true}):null;
+      const autoCheck=songOct!=null?KCore.fitMelody(mel,tuning,fitModeOpts({chordMode,secOct:songSecOct,allowMargin:true,fast:true})):null;
       if(autoCheck&&autoCheck.toks){
         songOct=autoCheck.oct;renderTabs();
+        if(autoCheck.marginFit&&autoCheck.missing&&autoCheck.missing.length){
+          marginNote=` (${mel.length-autoCheck.missing.length} of ${mel.length} notes in reach — within 3% margin)`;
+        }
       }else{
         partialWarn=true;
       }
+    }else if(check.marginFit&&check.missing&&check.missing.length){
+      marginNote=` (${mel.length-check.missing.length} of ${mel.length} notes in reach — within 3% margin)`;
     }
   }
   const ex=songs.find(x=>x.title.toLowerCase()===title.toLowerCase());
@@ -70,7 +76,7 @@ $('saveSong').onclick=async()=>{
       m.textContent=partialSaveWarning(title,0,tuning);
     }else{
       m.className='msg';
-      m.textContent=store||acct?(ex?'Updated "'+title+'".':'Saved "'+title+'".'):(ex?'Updated':'Saved')+' "'+title+'" in this browser.';
+      m.textContent=(store||acct?(ex?'Updated "'+title+'".':'Saved "'+title+'".'):(ex?'Updated':'Saved')+' "'+title+'" in this browser.')+marginNote;
     }}
   catch(e){m.className='msg err';m.textContent='Could not save to your account ('+(e.code||'error')+'). Try again in a moment.'}
 };
@@ -209,13 +215,15 @@ function privState(sure){const u=cloud&&cloud.user();$('privAcct').hidden=!u;$('
 function privOpen(){const d=$('privDlg');privState(false);if(!d.open)try{d.showModal()}catch(e){d.setAttribute('open','')}}
 $('privClose').onclick=()=>$('privDlg').close();
 $('wrHold').addEventListener('click',e=>{const b=e.target.closest('[data-hold]');if(!b)return;if(b.dataset.hold==='chord'){const m=$('wrHold'),a=JSON.parse(m.dataset.a||'null');if(a)wrChordMenu(a);return}wrHoldAct(b.dataset.hold)});
-/* Notes about this tab: one line; it shows when there is something to say and warns when notes are out of reach */
+/* Notes about this tab: one line; it shows when there is something to say and warns when notes are out of reach (calm if within 3% long-song margin) */
 function fitFoldSync(){const f=$('fitFold');if(!f)return;const mb=$('missBox'),sub=$('staffSub').textContent.trim(),fn=!$('fitNote').hidden&&$('fitNote').textContent.trim();
-  const miss=!mb.hidden&&$('missText').textContent.trim();const m=miss&&/^(\d+|One|one)\s+notes?/.exec(miss);
-  f.hidden=!(sub||fn||miss);f.classList.toggle('warn',!!miss);
+  const miss=!mb.hidden&&$('missText').textContent.trim(),okMargin=mb.dataset.margin==='1';const m=miss&&/^(\d+|One|one)\s+notes?/.exec(miss);
+  f.hidden=!(sub||fn||miss);f.classList.toggle('warn',!!miss&&!okMargin);
+  if(miss&&okMargin){const pct=/^\d+%/.exec(miss);$('fitSum').textContent=(pct?pct[0]+' in reach':'Within 3% margin')+' · details';return}
   $('fitSum').textContent=miss?(m?m[0]+' out of reach · see what to change':'Some notes are out of reach · see what to change'):'Notes about this tab'}
 {const mo=new MutationObserver(fitFoldSync);['staffSub','fitNote','missBox','missText'].forEach(id=>mo.observe($(id),{attributes:true,childList:true,characterData:true,subtree:true}))}
 fitFoldSync();
+if($('tmMobTog'))$('tmMobTog').onclick=()=>{const box=$('tabMap');if(!box)return;const on=box.classList.toggle('tm-open');$('tmMobTog').setAttribute('aria-expanded',String(on));$('tmMobTog').textContent=on?'Hide map':'Heat map'};
 $('tabMapGo').onclick=()=>{location.hash='#/play-mode'};$('tabMapSvg').addEventListener('click',()=>{location.hash='#/play-mode'});
 {const st=$('staff'),m=st&&st.nextElementSibling;if(m){m.after($('tabLegend'));$('tabLegend').after($('pracFold'))}} // the tab comes first; the finger key and practice options follow it
 $('playEmptyCont').onclick=()=>homeOpen('practice');
@@ -265,9 +273,33 @@ function openTuneDlg(songOnly){
       });
     };
     const rst=document.createElement('button');rst.type='button';rst.className='btn ghost small';rst.textContent='Reset to '+tuningName(origT);rst.hidden=true;
-    rst.onclick=()=>{tuning={...origT};refresh();strum([tuning[3],tuning[2],tuning[1]]);paintAll()};
-    const paintAll=()=>{paintRow();paintPresets()};
+    rst.onclick=()=>{tuning={...origT};songPosLock=null;refresh();strum([tuning[3],tuning[2],tuning[1]]);paintAll()};
+    const brainWrap=document.createElement('div');
+    const paintBrain=()=>{
+      brainWrap.innerHTML='';
+      const mel=songMel||($('tabInput').value.trim()?KCore.melFromTab($('tabInput').value,tabTuning||tuning):[]);
+      if(!mel||!mel.length)return;
+      const pm=fingerMode==='struck'?'struck':'melody';
+      const br=KCore.runTuningBrain(mel,{cur:tuning,lo:LO,hi:HI,limit:4,secOct:songSecOct,playMode:pm,harmonyFilter:harmonyOpt,closest:true,allowMargin:true});
+      if(!br.results||!br.results.length)return;
+      const lbl=document.createElement('div');lbl.className='lbl';lbl.style.margin='8px 0 4px';
+      lbl.textContent=`Optimized for this song · ${br.physicallyReachable} playable`+(br.onePositionCount?` · ${br.onePositionCount} in 1 pos`:'');
+      brainWrap.appendChild(lbl);
+      const brow=document.createElement('div');brow.className='row';brow.style.flexWrap='wrap';
+      br.results.forEach((x,i)=>{
+        const b=document.createElement('button');b.type='button';b.className='bb-pill'+(x.oct?' oct':'');
+        b.setAttribute('aria-pressed',String(tuningKey(x.t)===tuningKey(tuning)));
+        const st=x.stats||{},pt=x.misses?`${x.misses} miss`:(st.fitsInOnePosition?'1 pos · 0 jumps':`${st.positionsUsed||1} pos · ${st.jumpCount||0} jumps`);
+        const pegs=[3,2,1].map(k=>{const v=x.t[k]-tuning[k];return v?so(x.t[k])+(v>0?'↑'+v:'↓'+(-v)):''}).filter(Boolean).join(' ');
+        b.innerHTML=`<b>${tuningName(x.t)}</b><small>${i===0?'★ ':''}${pt} · ${st.score||0}/100${x.oct?' · '+x.oct+' oct':''}${pegs?' · '+pegs:''}</small>`;
+        b.onclick=()=>{tuning={...x.t};songOct=x.oct||null;songPosLock=null;tmSelWin=null;refresh();strum([tuning[3],tuning[2],tuning[1]]);paintAll()};
+        brow.appendChild(b);
+      });
+      brainWrap.appendChild(brow);
+    };
+    const paintAll=()=>{paintRow();paintPresets();paintBrain()};
     body.appendChild(row);
+    body.appendChild(brainWrap);
     body.appendChild(pr);
     body.appendChild(rst);
     paintAll();

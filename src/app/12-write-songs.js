@@ -147,7 +147,7 @@ function saveWrite(){
   const tg=wrSaveTarget(wrFindDoc(wr.songId),wrByTitle(title));
   const checkT=tg.ex?(tg.ex.tabTuning||tg.ex.tuning):tuning;
   const checkCm=tg.ex?tg.ex.chordMode:(mel.some(x=>x[0].length>1)?'together':'melody');
-  const partialWarn=!KCore.fitMelody(mel,normT(checkT),{chordMode:checkCm,fast:true}).toks;
+  const partialWarn=!KCore.fitMelody(mel,normT(checkT),{chordMode:checkCm,allowMargin:true,fast:true}).toks;
   const into=(ex,title)=>{ // save over ex (null: as a new song), warning first when that replaces hand fingering
     const oldMel=ex?wrDocMel(ex):null;
     const changed=!ex||KScore.melPrint(mel)!==KScore.melPrint(oldMel);

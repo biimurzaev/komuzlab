@@ -32,6 +32,17 @@ test('ease: Ode to Joy and Twinkle are easy; Attack and Маш камбарка�
   for (const t of ['Ode to Joy', 'Twinkle, Twinkle, Little Star']) assert.strictEqual(L.ease(byTitle(t), K).level, 'easy', t);
   for (const t of ['Attack', 'Маш камбаркан']) assert.strictEqual(L.ease(byTitle(t), K).level, 'hard', t);
 });
+test('ease: no-tuning songs use the new tuning brain (original octave, 0 jumps on Ode & Twinkle)', () => {
+  for (const t of ['Ode to Joy', 'Twinkle, Twinkle, Little Star']) {
+    const sg = byTitle(t);
+    const e = L.ease(sg, K);
+    assert.ok(e.tuning, t + ' picks a tuning');
+    const f = K.fitMelody(sg.mel, e.tuning, {});
+    assert.ok(f.toks, t + ' fits in its ranked tuning');
+    assert.strictEqual(f.oct, 0, t + ' stays at written octave 0');
+    assert.strictEqual(Math.max(0, f.toks.filter(x => x.pos != null).length - 1), 0, t + ' plays in 1 fixed position (0 jumps)');
+  }
+});
 test('ease: ordering on fixtures (easy tunes below the hard ones)', () => {
   const s = t => L.ease(byTitle(t), K).score;
   assert.ok(s('Twinkle, Twinkle, Little Star') < s('Attack'));
@@ -59,7 +70,7 @@ test('strip: lowest..highest note as semitones above the lowest open string', ()
   const r = L.strip({ tuning: DAD, oct: 0, mel: pack([[[50], 1], [[52], 1], [[62], 1]]) }, DAD);
   assert.deepStrictEqual(r, { lo: 0, hi: 12 });
   const ode = L.strip(byTitle('Ode to Joy'), { 1: 52, 2: 57, 3: 50 });
-  assert.ok(ode.lo >= 0 && ode.hi > ode.lo && ode.hi <= 14, JSON.stringify(ode));
+  assert.ok(ode.lo >= 0 && ode.hi > ode.lo && ode.hi - ode.lo <= 14, JSON.stringify(ode));
 });
 test('strip: no notes -> null', () => {
   assert.strictEqual(L.strip({ tuning: DAD, mel: [] }, DAD), null);

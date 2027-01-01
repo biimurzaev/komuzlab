@@ -165,12 +165,52 @@ kbd{font-family:var(--mono);border:1px solid var(--line-strong);border-radius:va
 /* Tune: Tuner | Chord finder */
 .tune-seg{margin-top:var(--space-100)}
 .tune-seg button{font:500 14px/20px var(--font)}
-/* Tab: the song on the neck, open string to 14, and the way into Play mode */
-.tab-map{display:flex;flex-direction:column;gap:var(--space-100);padding:var(--space-150,12px);border-radius:var(--radius-2xl);background:#2B1F19;color:#F1E7D8}
+/* Tuning Brain bar: optimal tunings & hand positions switcher */
+.brain-bar{display:flex;flex-direction:column;gap:8px;padding:12px 14px;border-radius:var(--radius-2xl);background:var(--surface);border:1px solid var(--line)}
+.bb-head{display:flex;align-items:center;flex-wrap:wrap;gap:6px 10px}
+.bb-title{font-size:12px;line-height:16px;font-weight:700;text-transform:uppercase;letter-spacing:.05em;color:var(--accent)}
+.bb-meta{font-size:12.5px;line-height:17px;color:var(--muted);flex:1 1 auto;min-width:0}
+.bb-mob-tog{display:none;border:1px solid var(--line-strong);background:var(--paper);color:var(--ink);border-radius:999px;padding:4px 10px;font-size:12px;font-weight:600;min-height:28px}
+.bb-row{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.bb-pos{padding-top:6px;border-top:1px dashed var(--line)}
+.bb-pos .lbl{margin-right:2px;font-size:11.5px;font-weight:600;color:var(--muted)}
+.bb-pill{display:inline-flex;flex-direction:column;align-items:flex-start;gap:1px;padding:6px 11px;border:1px solid var(--line-strong);border-radius:10px;background:var(--paper);color:var(--ink);cursor:pointer;text-align:left;transition:border-color var(--t-color) var(--ease),background-color var(--t-color) var(--ease)}
+.bb-pill:hover{border-color:var(--accent);background:var(--accent-soft)}
+.bb-pill[aria-pressed="true"]{border-color:var(--accent);background:var(--accent);color:var(--on-accent)}
+.bb-pill b{font-size:13.5px;line-height:18px;font-weight:600;white-space:nowrap}
+.bb-pill small{font-size:11px;line-height:14px;color:var(--muted);white-space:nowrap}
+.bb-pill[aria-pressed="true"] small{color:rgba(251,247,241,.85)}
+.bb-pill.oct{border-style:dashed}
+.bb-pos-chip{display:inline-flex;align-items:center;gap:4px;min-height:30px;padding:4px 10px;border:1px solid var(--line-strong);border-radius:999px;background:var(--paper);color:var(--ink);font-size:12px;font-weight:600;cursor:pointer;white-space:nowrap}
+.bb-pos-chip:hover{border-color:var(--accent)}
+.bb-pos-chip[aria-pressed="true"]{background:var(--ink);border-color:var(--ink);color:var(--surface)}
+
+/* Tab: the song on the neck (upgraded Tuning Lab heat map + position timeline), and the way into Play mode */
+.tab-map{display:flex;flex-direction:column;gap:var(--space-100);padding:14px 16px;border-radius:var(--radius-2xl);background:#1F1814;color:#F1E7D8}
+.tm-hd{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:6px 12px}
+.tm-ttl{font-size:14px;line-height:20px;font-weight:600;color:#F1E7D8}
+.tm-leg{display:flex;flex-wrap:wrap;gap:10px;font-size:11.5px;line-height:16px;color:#C4B5A4}
+.tm-leg span{display:inline-flex;align-items:center;gap:4px}
+.tm-sw{display:inline-block;width:10px;height:10px;border-radius:3px}
+.tm-sw.win{border:1.8px solid #48C78E;background:rgba(72,199,142,.18)}
+.tm-sw.thm{border:1.8px solid #6FB3F2;background:rgba(111,179,242,.18)}
+.tm-sw.ht{background:#E8875F}
+.tm-hm-wrap{display:flex;flex-direction:column;gap:10px}
 .tab-map svg{display:block;width:100%;height:auto;cursor:pointer}
-.tab-map .tm-go{display:flex;align-items:center;justify-content:center;gap:var(--space-75);min-height:44px;border:0;border-radius:var(--radius-lg);background:var(--accent);color:var(--on-accent,#FBF7F1);font:600 16px/24px var(--font);cursor:pointer}
+.tm-tl{display:flex;flex-wrap:wrap;align-items:center;gap:6px}
+.tm-seg{border:1px solid rgba(241,231,216,.2);background:rgba(255,255,255,.06);color:#F1E7D8;border-radius:8px;padding:4px 9px;font-size:11.5px;line-height:15px;font-weight:600;cursor:pointer;display:inline-flex;align-items:center;gap:5px}
+.tm-seg:hover{border-color:#F0A448}
+.tm-seg[aria-pressed="true"]{background:rgba(72,199,142,.2);border-color:#48C78E;color:#BFF3D9}
+.tm-seg small{font-weight:400;color:#C4B5A4;font-size:11px}
+.tm-seg[aria-pressed="true"] small{color:#DDF8EB}
+.tm-jmp{font-size:10.5px;line-height:14px;padding:2px 6px;border-radius:999px;font-weight:600}
+.tm-jmp.easy{background:rgba(72,199,142,.18);color:#8AE0B6}
+.tm-jmp.moderate{background:rgba(240,164,72,.2);color:#F7C37B}
+.tm-jmp.tight{background:rgba(240,110,94,.22);color:#F9A59B}
+.tab-map .tm-row{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px}
+.tab-map .tm-go{display:flex;align-items:center;justify-content:center;gap:var(--space-75);min-height:40px;padding:0 16px;border:0;border-radius:var(--radius-lg);background:var(--accent);color:var(--on-accent,#FBF7F1);font:600 15px/22px var(--font);cursor:pointer}
 .tab-map .tm-go .ic{width:20px;height:20px}
-.tab-map .tm-sub{font-size:12px;line-height:16px;color:#A99A88;text-align:center;margin:0}
+.tab-map .tm-sub{font-size:12px;line-height:16px;color:#B8A896;text-align:left;margin:0}
 #staffTitle{display:none}
 /* tunings that fit: what changes, at a glance */
 .tr-help{font-size:12px;line-height:16px;color:var(--muted);margin:0 0 var(--space-75)}
@@ -1067,11 +1107,12 @@ body:not(.wr-full) .fab-play[data-mode="write"]{display:none!important}
   [data-screen="play"].wrap{gap:12px;padding-top:0}
   [data-screen="play"]>*,#v-tabs>*{order:9}
   [data-screen="play"]>[data-slot="ctx"]{order:1}
-  #v-tabs>.vw-bar{order:2}#v-tabs>#lineCtl,#v-tabs>#repRow{order:3}
-  #v-tabs>#staff,#v-tabs>#sheetView{order:4}
-  [data-screen="play"]>#tabMap{order:5}#v-tabs>#tabLegend{order:6}#v-tabs>#tabRec{order:7}
+  [data-screen="play"]>#brainBar{order:2}
+  #v-tabs>.vw-bar{order:3}#v-tabs>#lineCtl,#v-tabs>#repRow{order:4}
+  #v-tabs>#staff,#v-tabs>#sheetView{order:5}
+  [data-screen="play"]>#tabMap{order:6}#v-tabs>#tabLegend{order:7}#v-tabs>#tabRec{order:8}
   #v-tabs>div:has(>#staffTitle),#v-tabs>.player,#staffHint,#tabMapGo,#staff .rp{display:none}
-  [data-screen="play"].is-empty>#tabMap{display:none}
+  [data-screen="play"].is-empty>#tabMap,[data-screen="play"].is-empty>#brainBar{display:none}
   [data-screen="play"] .song-ctx{grid-template-columns:auto auto minmax(0,1fr);gap:8px}
   [data-screen="play"] .sc-it:first-child{grid-column:1/-1}
   [data-screen="play"] #ctxChange,[data-screen="play"] #lp3d{display:inline-flex;grid-row:2;min-height:44px;margin:0;padding:0 14px;border-radius:22px;font-size:14px}
@@ -1096,10 +1137,23 @@ body:not(.wr-full) .fab-play[data-mode="write"]{display:none!important}
 }
 .lp-view,.lp-dock,.lp-rest{display:none}
 @media (max-width:767px){
+  /* Brain knob on phones: single smooth horizontal scroll row so Bar 1 stays visible */
+  .brain-bar{padding:9px 10px;gap:6px;border-radius:var(--radius-xl)}
+  .bb-mob-tog{display:inline-flex;align-items:center}
+  .bb-row{flex-wrap:nowrap;overflow-x:auto;-webkit-overflow-scrolling:touch;padding-bottom:2px;scrollbar-width:none}
+  .bb-row::-webkit-scrollbar{display:none}
+  .bb-pill{flex:0 0 auto;padding:5px 9px}
   /* Learn at rest: the hand on the neck for the picked bar, in place of the laptop's note map */
   .tab-map{gap:2px;padding:0;background:none;color:var(--ink)}
   .tab-map .tm-ttl{font-size:17px;line-height:24px;font-weight:600;color:var(--ink)}
-  #tabMapSvg,.tab-map .tm-row{display:none}
+  .tab-map .tm-leg,.tab-map .tm-hm-wrap,.tab-map .tm-row{display:none}
+  .tab-map.tm-open{padding:12px;background:#1F1814;color:#F1E7D8;border-radius:var(--radius-xl);gap:8px}
+  .tab-map.tm-open .tm-ttl{color:#F1E7D8;font-size:14px}
+  .tab-map.tm-open .tm-leg{display:flex}
+  .tab-map.tm-open .tm-hm-wrap{display:flex;overflow-x:auto}
+  .tab-map.tm-open #tabMapSvg{min-width:560px}
+  .tab-map.tm-open .tm-row{display:flex}
+  .tab-map.tm-open .lp-rest{display:none}
   .lp-rest{display:block;margin:0;font-size:15px;line-height:20px;color:var(--muted)}
   .tab-map #lpRest svg{margin-top:6px;cursor:default;font-family:var(--font)}
 }
@@ -1207,11 +1261,12 @@ body:not(.wr-full) .fab-play[data-mode="write"]{display:none!important}
   [data-screen="play"] #tabMap .tm-sub{text-align:left;color:#C9B496}
 }
 @media (min-width:960px){
-  [data-screen="play"]:not(.is-empty){display:grid;grid-template-columns:minmax(0,1fr) 308px;gap:24px 36px;align-items:start}
-  [data-screen="play"]:not(.is-empty)>[data-slot="ctx"]{grid-column:1 / -1}
+  [data-screen="play"]:not(.is-empty){display:grid;grid-template-columns:minmax(0,1fr) 380px;gap:20px 28px;align-items:start}
+  [data-screen="play"]:not(.is-empty)>[data-slot="ctx"]{grid-column:1 / -1;grid-row:1}
+  [data-screen="play"]:not(.is-empty)>#brainBar{grid-column:1 / -1;grid-row:2}
   [data-screen="play"]:not(.is-empty) #lp3d{display:none}
-  [data-screen="play"]:not(.is-empty)>#v-tabs{grid-column:1;grid-row:2}
-  [data-screen="play"]:not(.is-empty)>#tabMap{grid-column:2;grid-row:2;position:sticky;top:80px}
+  [data-screen="play"]:not(.is-empty)>#v-tabs{grid-column:1;grid-row:3}
+  [data-screen="play"]:not(.is-empty)>#tabMap{grid-column:2;grid-row:3;position:sticky;top:80px}
 }
 
 /* ---------- Mobile Library Learning-App Cards ---------- */
