@@ -176,12 +176,52 @@ kbd{font-family:var(--mono);border:1px solid var(--line-strong);border-radius:va
 /* Tune: Tuner | Chord finder */
 .tune-seg{margin-top:var(--space-100)}
 .tune-seg button{font:500 14px/20px var(--font)}
-/* Tab: the song on the neck, open string to 14, and the way into Play mode */
-.tab-map{display:flex;flex-direction:column;gap:var(--space-100);padding:var(--space-150,12px);border-radius:var(--radius-2xl);background:#2B1F19;color:#F1E7D8}
+/* Tuning Brain bar: optimal tunings & hand positions switcher */
+.brain-bar{display:flex;flex-direction:column;gap:8px;padding:12px 14px;border-radius:var(--radius-2xl);background:var(--surface);border:1px solid var(--line)}
+.bb-head{display:flex;align-items:center;flex-wrap:wrap;gap:6px 10px}
+.bb-title{font-size:12px;line-height:16px;font-weight:700;text-transform:uppercase;letter-spacing:.05em;color:var(--accent)}
+.bb-meta{font-size:12.5px;line-height:17px;color:var(--muted);flex:1 1 auto;min-width:0}
+.bb-mob-tog{display:none;border:1px solid var(--line-strong);background:var(--paper);color:var(--ink);border-radius:999px;padding:4px 10px;font-size:12px;font-weight:600;min-height:28px}
+.bb-row{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.bb-pos{padding-top:6px;border-top:1px dashed var(--line)}
+.bb-pos .lbl{margin-right:2px;font-size:11.5px;font-weight:600;color:var(--muted)}
+.bb-pill{display:inline-flex;flex-direction:column;align-items:flex-start;gap:1px;padding:6px 11px;border:1px solid var(--line-strong);border-radius:10px;background:var(--paper);color:var(--ink);cursor:pointer;text-align:left;transition:border-color var(--t-color) var(--ease),background-color var(--t-color) var(--ease)}
+.bb-pill:hover{border-color:var(--accent);background:var(--accent-soft)}
+.bb-pill[aria-pressed="true"]{border-color:var(--accent);background:var(--accent);color:var(--on-accent)}
+.bb-pill b{font-size:13.5px;line-height:18px;font-weight:600;white-space:nowrap}
+.bb-pill small{font-size:11px;line-height:14px;color:var(--muted);white-space:nowrap}
+.bb-pill[aria-pressed="true"] small{color:rgba(251,247,241,.85)}
+.bb-pill.oct{border-style:dashed}
+.bb-pos-chip{display:inline-flex;align-items:center;gap:4px;min-height:30px;padding:4px 10px;border:1px solid var(--line-strong);border-radius:999px;background:var(--paper);color:var(--ink);font-size:12px;font-weight:600;cursor:pointer;white-space:nowrap}
+.bb-pos-chip:hover{border-color:var(--accent)}
+.bb-pos-chip[aria-pressed="true"]{background:var(--ink);border-color:var(--ink);color:var(--surface)}
+
+/* Tab: the song on the neck (upgraded Tuning Lab heat map + position timeline), and the way into Play mode */
+.tab-map{display:flex;flex-direction:column;gap:var(--space-100);padding:14px 16px;border-radius:var(--radius-2xl);background:#1F1814;color:#F1E7D8}
+.tm-hd{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:6px 12px}
+.tm-ttl{font-size:14px;line-height:20px;font-weight:600;color:#F1E7D8}
+.tm-leg{display:flex;flex-wrap:wrap;gap:10px;font-size:11.5px;line-height:16px;color:#C4B5A4}
+.tm-leg span{display:inline-flex;align-items:center;gap:4px}
+.tm-sw{display:inline-block;width:10px;height:10px;border-radius:3px}
+.tm-sw.win{border:1.8px solid #48C78E;background:rgba(72,199,142,.18)}
+.tm-sw.thm{border:1.8px solid #6FB3F2;background:rgba(111,179,242,.18)}
+.tm-sw.ht{background:#E8875F}
+.tm-hm-wrap{display:flex;flex-direction:column;gap:10px}
 .tab-map svg{display:block;width:100%;height:auto;cursor:pointer}
-.tab-map .tm-go{display:flex;align-items:center;justify-content:center;gap:var(--space-75);min-height:44px;border:0;border-radius:var(--radius-lg);background:var(--accent);color:var(--on-accent,#FBF7F1);font:600 16px/24px var(--font);cursor:pointer}
+.tm-tl{display:flex;flex-wrap:wrap;align-items:center;gap:6px}
+.tm-seg{border:1px solid rgba(241,231,216,.2);background:rgba(255,255,255,.06);color:#F1E7D8;border-radius:8px;padding:4px 9px;font-size:11.5px;line-height:15px;font-weight:600;cursor:pointer;display:inline-flex;align-items:center;gap:5px}
+.tm-seg:hover{border-color:#F0A448}
+.tm-seg[aria-pressed="true"]{background:rgba(72,199,142,.2);border-color:#48C78E;color:#BFF3D9}
+.tm-seg small{font-weight:400;color:#C4B5A4;font-size:11px}
+.tm-seg[aria-pressed="true"] small{color:#DDF8EB}
+.tm-jmp{font-size:10.5px;line-height:14px;padding:2px 6px;border-radius:999px;font-weight:600}
+.tm-jmp.easy{background:rgba(72,199,142,.18);color:#8AE0B6}
+.tm-jmp.moderate{background:rgba(240,164,72,.2);color:#F7C37B}
+.tm-jmp.tight{background:rgba(240,110,94,.22);color:#F9A59B}
+.tab-map .tm-row{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px}
+.tab-map .tm-go{display:flex;align-items:center;justify-content:center;gap:var(--space-75);min-height:40px;padding:0 16px;border:0;border-radius:var(--radius-lg);background:var(--accent);color:var(--on-accent,#FBF7F1);font:600 15px/22px var(--font);cursor:pointer}
 .tab-map .tm-go .ic{width:20px;height:20px}
-.tab-map .tm-sub{font-size:12px;line-height:16px;color:#A99A88;text-align:center;margin:0}
+.tab-map .tm-sub{font-size:12px;line-height:16px;color:#B8A896;text-align:left;margin:0}
 #staffTitle{display:none}
 /* tunings that fit: what changes, at a glance */
 .tr-help{font-size:12px;line-height:16px;color:var(--muted);margin:0 0 var(--space-75)}
@@ -1078,11 +1118,12 @@ body:not(.wr-full) .fab-play[data-mode="write"]{display:none!important}
   [data-screen="play"].wrap{gap:12px;padding-top:0}
   [data-screen="play"]>*,#v-tabs>*{order:9}
   [data-screen="play"]>[data-slot="ctx"]{order:1}
-  #v-tabs>.vw-bar{order:2}#v-tabs>#lineCtl,#v-tabs>#repRow{order:3}
-  #v-tabs>#staff,#v-tabs>#sheetView{order:4}
-  [data-screen="play"]>#tabMap{order:5}#v-tabs>#tabLegend{order:6}#v-tabs>#tabRec{order:7}
+  [data-screen="play"]>#brainBar{order:2}
+  #v-tabs>.vw-bar{order:3}#v-tabs>#lineCtl,#v-tabs>#repRow{order:4}
+  #v-tabs>#staff,#v-tabs>#sheetView{order:5}
+  [data-screen="play"]>#tabMap{order:6}#v-tabs>#tabLegend{order:7}#v-tabs>#tabRec{order:8}
   #v-tabs>div:has(>#staffTitle),#v-tabs>.player,#staffHint,#tabMapGo,#staff .rp{display:none}
-  [data-screen="play"].is-empty>#tabMap{display:none}
+  [data-screen="play"].is-empty>#tabMap,[data-screen="play"].is-empty>#brainBar{display:none}
   [data-screen="play"] .song-ctx{grid-template-columns:auto auto minmax(0,1fr);gap:8px}
   [data-screen="play"] .sc-it:first-child{grid-column:1/-1}
   [data-screen="play"] #ctxChange,[data-screen="play"] #lp3d{display:inline-flex;grid-row:2;min-height:44px;margin:0;padding:0 14px;border-radius:22px;font-size:14px}
@@ -1107,10 +1148,23 @@ body:not(.wr-full) .fab-play[data-mode="write"]{display:none!important}
 }
 .lp-view,.lp-dock,.lp-rest{display:none}
 @media (max-width:767px){
+  /* Brain knob on phones: single smooth horizontal scroll row so Bar 1 stays visible */
+  .brain-bar{padding:9px 10px;gap:6px;border-radius:var(--radius-xl)}
+  .bb-mob-tog{display:inline-flex;align-items:center}
+  .bb-row{flex-wrap:nowrap;overflow-x:auto;-webkit-overflow-scrolling:touch;padding-bottom:2px;scrollbar-width:none}
+  .bb-row::-webkit-scrollbar{display:none}
+  .bb-pill{flex:0 0 auto;padding:5px 9px}
   /* Learn at rest: the hand on the neck for the picked bar, in place of the laptop's note map */
   .tab-map{gap:2px;padding:0;background:none;color:var(--ink)}
   .tab-map .tm-ttl{font-size:17px;line-height:24px;font-weight:600;color:var(--ink)}
-  #tabMapSvg,.tab-map .tm-row{display:none}
+  .tab-map .tm-leg,.tab-map .tm-hm-wrap,.tab-map .tm-row{display:none}
+  .tab-map.tm-open{padding:12px;background:#1F1814;color:#F1E7D8;border-radius:var(--radius-xl);gap:8px}
+  .tab-map.tm-open .tm-ttl{color:#F1E7D8;font-size:14px}
+  .tab-map.tm-open .tm-leg{display:flex}
+  .tab-map.tm-open .tm-hm-wrap{display:flex;overflow-x:auto}
+  .tab-map.tm-open #tabMapSvg{min-width:560px}
+  .tab-map.tm-open .tm-row{display:flex}
+  .tab-map.tm-open .lp-rest{display:none}
   .lp-rest{display:block;margin:0;font-size:15px;line-height:20px;color:var(--muted)}
   .tab-map #lpRest svg{margin-top:6px;cursor:default;font-family:var(--font)}
 }
@@ -1218,11 +1272,12 @@ body:not(.wr-full) .fab-play[data-mode="write"]{display:none!important}
   [data-screen="play"] #tabMap .tm-sub{text-align:left;color:#C9B496}
 }
 @media (min-width:960px){
-  [data-screen="play"]:not(.is-empty){display:grid;grid-template-columns:minmax(0,1fr) 308px;gap:24px 36px;align-items:start}
-  [data-screen="play"]:not(.is-empty)>[data-slot="ctx"]{grid-column:1 / -1}
+  [data-screen="play"]:not(.is-empty){display:grid;grid-template-columns:minmax(0,1fr) 380px;gap:20px 28px;align-items:start}
+  [data-screen="play"]:not(.is-empty)>[data-slot="ctx"]{grid-column:1 / -1;grid-row:1}
+  [data-screen="play"]:not(.is-empty)>#brainBar{grid-column:1 / -1;grid-row:2}
   [data-screen="play"]:not(.is-empty) #lp3d{display:none}
-  [data-screen="play"]:not(.is-empty)>#v-tabs{grid-column:1;grid-row:2}
-  [data-screen="play"]:not(.is-empty)>#tabMap{grid-column:2;grid-row:2;position:sticky;top:80px}
+  [data-screen="play"]:not(.is-empty)>#v-tabs{grid-column:1;grid-row:3}
+  [data-screen="play"]:not(.is-empty)>#tabMap{grid-column:2;grid-row:3;position:sticky;top:80px}
 }
 
 /* ---------- Mobile Library Learning-App Cards ---------- */
@@ -1670,10 +1725,29 @@ body:not(.wr-full) .fab-play[data-mode="write"]{display:none!important}
       <p class="msg" id="songMsg"></p>
     </div>
   </div></div>
+  <section class="brain-bar" id="brainBar" hidden aria-label="Optimal tunings and positions">
+    <div class="bb-head">
+      <span class="bb-title">Tuning Brain</span>
+      <span class="bb-meta" id="brainMeta"></span>
+      <button type="button" class="bb-mob-tog" id="tmMobTog" aria-expanded="false" aria-controls="tabMap">Heat map</button>
+    </div>
+    <div class="bb-row" id="brainTunings" role="group" aria-label="Top optimal tunings"></div>
+    <div class="bb-row bb-pos" id="brainPosRow" hidden role="group" aria-label="Hand position"></div>
+  </section>
   <section class="tab-map" id="tabMap" hidden aria-label="The song on the neck">
-    <span class="tm-ttl">Where your fingers go</span>
+    <div class="tm-hd">
+      <span class="tm-ttl">Where your fingers go</span>
+      <span class="tm-leg" aria-hidden="true">
+        <span><i class="tm-sw win"></i>4-finger box</span>
+        <span><i class="tm-sw thm"></i>S3 thumb zone</span>
+        <span><i class="tm-sw ht"></i>Heat</span>
+      </span>
+    </div>
     <p class="lp-rest" id="lpRestT"></p><div class="lp-rest" id="lpRest"></div>
-    <svg id="tabMapSvg" viewBox="0 0 320 66" role="img" aria-label="Where the song's notes sit on the neck, open string to 14. Opens Play mode"></svg>
+    <div class="tm-hm-wrap">
+      <svg id="tabMapSvg" viewBox="0 0 680 124" role="img" aria-label="Where the song's notes sit on the neck, open string to 14. Opens Play mode"></svg>
+      <div class="tm-tl" id="tmTimeline" role="group" aria-label="Position timeline"></div>
+    </div>
     <div class="tm-row"><p class="tm-sub" id="tmSub"></p><button type="button" class="tm-go" id="tabMapGo">Play in 3D</button></div>
   </section>
   <!-- TABS (first, right under the song bar; the neck follows, folded on phones) -->
@@ -2878,6 +2952,10 @@ if(typeof module!=='undefined'&&module.exports)module.exports=OMR;else root.OMR=
   const NAMEPOS = { '0.5': 1, '1': 2, '1.5': 3, '2': 4, '3': 5, '4': 7, '5': 9 };
   const MAXW = 11; // window 11 = frets 11–14 above the open string
   const REACH = MAXW + 3; // 14 semitones above open string
+  const LONG_SONG_MIN = 101; // strictly > 100 notes qualifies for the 3% out-of-reach margin
+  const LONG_SONG_MARGIN = 0.03;
+  const isAcceptableFit = (noteCount, missCount) =>
+    missCount === 0 || (noteCount >= LONG_SONG_MIN && missCount / noteCount <= LONG_SONG_MARGIN);
   const NECK_DOTS = [2, 4, 5, 7, 9, 13];
   const onDot = (off) => NECK_DOTS.includes(off);
   const SUP = { 1: '¹', 2: '²', 3: '³' };
@@ -2987,7 +3065,7 @@ if(typeof module!=='undefined'&&module.exports)module.exports=OMR;else root.OMR=
       return durSuf(d * 1.5) + 't';
     }
     if (d < 1) {
-      return d <= 0.3 ? ',,' : d <= 0.4 ? ',,.' : d <= 0.6 ? ',' : ',.';
+      return d <= 0.16 ? ',,,' : d <= 0.2 ? ',,,.' : d <= 0.3 ? ',,' : d <= 0.4 ? ',,.' : d <= 0.6 ? ',' : ',.';
     }
     const n = Math.floor(d + 1e-9);
     const fr = Math.round((d - n) * 4) / 4;
@@ -2998,7 +3076,7 @@ if(typeof module!=='undefined'&&module.exports)module.exports=OMR;else root.OMR=
     if (suf.endsWith('t')) return (sufDur(suf.slice(0, -1)) * 2) / 3;
     const c = (suf.match(/,/g) || []).length;
     const dot = suf.includes('.');
-    if (c) return (c >= 2 ? 0.25 : 0.5) * (dot ? 1.5 : 1);
+    if (c) return (c >= 3 ? 0.125 : c === 2 ? 0.25 : 0.5) * (dot ? 1.5 : 1);
     return 1 + (suf.match(/-/g) || []).length + (dot ? 0.5 : 0) + (suf.match(/'/g) || []).length * 0.25;
   }
 
@@ -3273,10 +3351,10 @@ if(typeof module!=='undefined'&&module.exports)module.exports=OMR;else root.OMR=
       if (uniq.length >= 3) {
         for (let j = uniq.length - 2; j >= 0; j--) {
           const sub = exactStruckOpts([uniq[j], topNote], dur, t, w, maxOff);
-          if (sub.length) list.push(...sub.map((o) => ({ ...o, cost: o.cost + 20, chordFallback: 2 })));
+          if (sub.length) list.push(...sub.map((o) => ({ ...o, cost: o.cost + 5, chordFallback: 2 })));
         }
       }
-      if (!list.length) list = exactStruckOpts([topNote], dur, t, w, maxOff).map((o) => ({ ...o, cost: o.cost + 40, chordFallback: 1 }));
+      if (!list.length) list = exactStruckOpts([topNote], dur, t, w, maxOff).map((o) => ({ ...o, cost: o.cost + 9, chordFallback: 1 }));
     }
     if (!list.length) return null;
     list.sort((a, b) => a.cost - b.cost);
@@ -3332,11 +3410,20 @@ if(typeof module!=='undefined'&&module.exports)module.exports=OMR;else root.OMR=
           let c = pc + bestLocal.cost + (hasFretted ? (w - 1) * HOME : 0);
           if (i > 0) {
             if (pw !== w) c += JUMP + Math.abs(w - pw) * JUMP_STEP + shiftTimingCost(prevD);
-            else if (pOpt && pOpt.primaryString !== bestLocal.primaryString) c += prevSl ? SLIDE_CROSS : STRING_CROSS;
+            else if (pOpt && pOpt.primaryString !== bestLocal.primaryString) {
+              c += prevSl ? SLIDE_CROSS : (isOpenTop && bestLocal.primaryString !== 3 ? 0 : STRING_CROSS);
+            }
             if (prevSl && isOpenTop) c += SLIDE_OPEN;
           }
           if (c < cur[wi].c) cur[wi] = { c, bk: pwi, opt: bestLocal };
         }
+      }
+      if (partial && cur.every((st) => st.c >= INF)) {
+        if (!miss.includes(i)) miss.push(i);
+        const carry = prev.map((p, wi) => ({ c: p.c, bk: wi, opt: null }));
+        trail.push(carry);
+        prev = carry;
+        continue;
       }
       trail.push(cur);
       prev = cur;
@@ -3453,7 +3540,12 @@ if(typeof module!=='undefined'&&module.exports)module.exports=OMR;else root.OMR=
       for (let s = 1; s <= 3; s++) {
         const off = m - t[s];
         if (off === 0) o.push({ s, off: 0 });
-        else if (off >= 1 && off <= maxW + 3) o.push({ s, off });
+        else if (s === 3) {
+          // S3 melody notes are played by thumb strictly on w+1 or w+2, so valid offsets are 2..maxW+2
+          if (off >= 2 && off <= maxW + 2) o.push({ s, off });
+        } else if (off >= 1 && off <= maxW + 3) {
+          o.push({ s, off });
+        }
       }
       return o;
     });
@@ -3514,7 +3606,7 @@ if(typeof module!=='undefined'&&module.exports)module.exports=OMR;else root.OMR=
                 const dist = Math.abs(w - pw);
                 c += JUMP + dist * JUMP_STEP + shiftTimingCost(prevD);
               } else if (pop && pop.s !== op.s) {
-                c += prevSl ? SLIDE_CROSS : STRING_CROSS;
+                c += prevSl ? SLIDE_CROSS : (op.off === 0 && op.s !== 3 ? 0 : STRING_CROSS);
               }
               if (prevSl && op.off === 0) c += SLIDE_OPEN;
             }
@@ -3522,6 +3614,14 @@ if(typeof module!=='undefined'&&module.exports)module.exports=OMR;else root.OMR=
             if (c < cur[wi].c) cur[wi] = { c, bk: pwi, op };
           }
         }
+      }
+
+      if (partial && cur.every((st) => st.c >= INF)) {
+        if (!miss.includes(i)) miss.push(i);
+        const carry = prev.map((p, wi) => ({ c: p.c, bk: wi, op: null }));
+        trail.push(carry);
+        prev = carry;
+        continue;
       }
 
       trail.push(cur);
@@ -3634,7 +3734,7 @@ if(typeof module!=='undefined'&&module.exports)module.exports=OMR;else root.OMR=
               if (pw !== w) {
                 c += JUMP + Math.abs(w - pw) * JUMP_STEP + shiftCost;
               } else if (ps[pw] && ps[pw] !== s) {
-                c += prevSl ? SLIDE_CROSS : STRING_CROSS;
+                c += prevSl ? SLIDE_CROSS : (off === 0 && s !== 3 ? 0 : STRING_CROSS);
               }
               if (prevSl && off === 0) c += SLIDE_OPEN;
             }
@@ -3678,19 +3778,222 @@ if(typeof module!=='undefined'&&module.exports)module.exports=OMR;else root.OMR=
       return k ? [x[0].map((p) => p + 12 * k), x[1], x[2], x[3]] : x;
     });
   }
-  const reachable = (m, t) => {
+  const reachable = (m, t, playMode) => {
+    const struck = playMode === 'struck';
     for (let s = 1; s <= 3; s++) {
       const off = m - t[s];
-      if (off >= 0 && off <= REACH) return true;
+      if (off === 0) return true;
+      if (s === 3) {
+        if (struck ? (off >= 1 && off <= REACH - 1) : (off >= 2 && off <= REACH - 1)) return true;
+      } else if (off >= 1 && off <= REACH) {
+        return true;
+      }
     }
     return false;
   };
 
+  function classifyShiftEase(gapBeats) {
+    if (gapBeats >= 1.5) return 'easy';
+    if (gapBeats >= 0.75) return 'moderate';
+    return 'tight';
+  }
+
+  function noteRoleInTok(nt, w, hasFrettedS3, isChord) {
+    if (nt.f === 0) return 'open';
+    if (nt.s === 3) {
+      if (!isChord) return 'thumb';
+      return nt.f === 1 ? 'barre' : nt.f === 3 ? 'ring' : 'thumb';
+    }
+    if (hasFrettedS3) {
+      return nt.f === 1 ? 'barre' : nt.f === 3 ? 'ring' : 'finger';
+    }
+    return 'finger';
+  }
+
+  /* Port of komuz-tuning-lab's heat map, segment timeline & 0-100 Ease Score analyzer. */
+  function analyzeTuning(mel, t, opts) {
+    opts = opts || {};
+    const struck = opts.playMode === 'struck';
+    const oct = opts.oct != null ? opts.oct : 0;
+    const fOpts = {
+      chords: struck || opts.chordMode === 'together',
+      playMode: struck ? 'struck' : 'melody',
+      harmonyFilter: opts.harmonyFilter,
+      partial: true,
+    };
+    const src = shiftSections(mel || [], opts.secOct);
+    const evs = src.map((x) => ({ ps: x[0].map((p) => p + 12 * oct), d: x[1], sec: x[2] || null, sl: !!x[3] }));
+    let toks = opts.toks;
+    let totalCost = opts.cost != null ? opts.cost : 0;
+    if (!toks) {
+      const r = finger(evs, t, fOpts);
+      toks = r.toks || [];
+      totalCost = r.cost;
+    }
+
+    const mkLine = (openMidi) => Array.from({ length: REACH + 1 }, (_, off) => ({
+      offset: off,
+      midi: openMidi + off,
+      total: 0,
+      open: 0,
+      finger: 0,
+      thumb: 0,
+      barre: 0,
+      ring: 0,
+    }));
+    const heatmap = { 1: mkLine(t[1]), 2: mkLine(t[2]), 3: mkLine(t[3]) };
+
+    const noteToks = [];
+    let curW = 1;
+    let curSec = null;
+    for (const k of toks) {
+      if (k.sec != null) { curSec = k.sec; continue; }
+      if (k.pos != null) { curW = k.pos; continue; }
+      if (k.miss) {
+        noteToks.push({ miss: true, d: k.d != null ? k.d : 1, w: curW, sec: curSec });
+        curSec = null;
+        continue;
+      }
+      if (isNote(k)) {
+        const w = k.w != null ? k.w : curW;
+        noteToks.push({ ...k, w, d: k.d != null ? k.d : 1, sec: curSec });
+        curSec = null;
+      }
+    }
+
+    const n = noteToks.length;
+    const frettedPositions = new Set();
+    let missCount = 0, s3Open = 0, s3Thumb = 0, s3Barre = 0, strikeCount = 0;
+    let jumpCount = 0, easyJumps = 0, moderateJumps = 0, tightJumps = 0;
+    const segments = [];
+    let lastWin = null;
+
+    for (let i = 0; i < n; i++) {
+      const nt = noteToks[i];
+      const gapBeats = i > 0 ? noteToks[i - 1].d : 0;
+      const isJump = i > 0 && lastWin != null && nt.w !== lastWin && !nt.miss;
+      const jumpFrom = isJump ? lastWin : null;
+      const shiftEase = isJump ? classifyShiftEase(gapBeats) : null;
+
+      if (isJump) {
+        jumpCount++;
+        if (shiftEase === 'easy') easyJumps++;
+        else if (shiftEase === 'moderate') moderateJumps++;
+        else tightJumps++;
+      }
+
+      if (nt.miss) {
+        missCount++;
+      } else {
+        const all = [nt, ...(nt.extra || [])];
+        const isChord = all.length > 1;
+        const hasFrettedS3 = all.some((x) => x.s === 3 && x.f > 0);
+        if (all.some((x) => x.f > 0)) {
+          frettedPositions.add(nt.w);
+          lastWin = nt.w;
+        } else if (lastWin == null) {
+          lastWin = nt.w;
+        }
+        if (isChord) strikeCount++;
+        for (const a of all) {
+          const off = a.f === 0 ? 0 : nt.w + a.f - 1;
+          const cell = heatmap[a.s] && heatmap[a.s][off];
+          const role = noteRoleInTok(a, nt.w, hasFrettedS3, isChord);
+          if (cell) {
+            cell.total++;
+            if (cell[role] != null) cell[role]++;
+          }
+          if (a.s === 3) {
+            if (role === 'open') s3Open++;
+            else if (role === 'thumb') s3Thumb++;
+            else if (role === 'barre' || role === 'ring') s3Barre++;
+          }
+        }
+      }
+
+      const lastSeg = segments[segments.length - 1];
+      if (!lastSeg || isJump) {
+        segments.push({
+          w: nt.w,
+          posTag: posTag(nt.w),
+          startIndex: i,
+          endIndex: i,
+          noteCount: 1,
+          beats: nt.d,
+          label: nt.sec || null,
+          jumpFrom: isJump ? { from: jumpFrom, to: nt.w, gapBeats, ease: shiftEase } : null,
+        });
+      } else {
+        lastSeg.endIndex = i;
+        lastSeg.noteCount++;
+        lastSeg.beats += nt.d;
+        if (!lastSeg.label && nt.sec) lastSeg.label = nt.sec;
+      }
+    }
+
+    const windowsUsed = [...frettedPositions].sort((a, b) => a - b);
+    const positionsUsed = windowsUsed.length;
+    const fitsInOnePosition = missCount === 0 && positionsUsed <= 1;
+    const s3Total = s3Open + s3Thumb + s3Barre;
+
+    const noteScale = Math.max(12, n);
+    const rawPenalty =
+      (missCount / noteScale) * 140 +
+      Math.max(0, positionsUsed - 1) * 5 +
+      (jumpCount / noteScale) * 110 +
+      (tightJumps / noteScale) * 180 +
+      (moderateJumps / noteScale) * 45 +
+      (s3Thumb / noteScale) * 65 +
+      (struck ? 0 : (s3Open / noteScale) * 12);
+    const score = missCount === n && n > 0 ? 0 : Math.max(1, Math.min(100, Math.round(100 - rawPenalty)));
+
+    let altWindows = [];
+    if (!opts.skipAltWindows && src.length && (src.length <= 250 || opts.findAltWindows)) {
+      for (let w = 1; w <= MAXW; w++) {
+        const r = finger(evs, t, { ...fOpts, partial: false, ws: [w] });
+        if (!r.toks) continue;
+        const usesW = r.toks.some((k) => isNote(k) && k.f > 0);
+        if (!usesW && altWindows.length) continue;
+        altWindows.push({
+          w,
+          posTag: posTag(w),
+          cost: Number(r.cost.toFixed(2)),
+          s3Thumb: r.toks.filter((k) => isNote(k) && k.s === 3 && k.f > 0).length,
+        });
+      }
+    }
+
+    return {
+      heatmap,
+      segments,
+      altWindows,
+      stats: {
+        reachable: missCount === 0,
+        misses: missCount,
+        positionsUsed,
+        windowsUsed,
+        fitsInOnePosition,
+        jumpCount,
+        easyJumps,
+        moderateJumps,
+        tightJumps,
+        s3Open,
+        s3Thumb,
+        s3Barre,
+        s3Total,
+        strikeCount,
+        totalCost: Number((totalCost || 0).toFixed(2)),
+        score,
+      },
+    };
+  }
+
   function fitMelody(mel, t, opts) {
     opts = opts || {};
     const struck = opts.playMode === 'struck';
+    const pm = struck ? 'struck' : 'melody';
     const chords = struck || opts.chordMode === 'together';
-    const fOpts = { chords, playMode: struck ? 'struck' : 'melody', harmonyFilter: opts.harmonyFilter };
+    const fOpts = { chords, playMode: pm, harmonyFilter: opts.harmonyFilter, ws: opts.ws };
     const src = shiftSections(mel, opts.secOct);
     const top = tops(src);
     const evAt = (k) => src.map((x) => ({ ps: x[0].map((p) => p + 12 * k), d: x[1], sec: x[2] || null, sl: !!x[3] }));
@@ -3698,7 +4001,7 @@ if(typeof module!=='undefined'&&module.exports)module.exports=OMR;else root.OMR=
     let best = null;
 
     for (const k of ks) {
-      if (!top.every((m) => reachable(m + 12 * k, t))) continue;
+      if (!top.every((m) => reachable(m + 12 * k, t, pm))) continue;
       const r = finger(evAt(k), t, fOpts);
       if (!r.toks) continue;
       if (opts.oct == null && k === 0 && !opts.cheapest) {
@@ -3710,9 +4013,36 @@ if(typeof module!=='undefined'&&module.exports)module.exports=OMR;else root.OMR=
     }
 
     if (best) {
-      return opts.partial
+      return opts.partial || opts.allowMargin
         ? { toks: best.toks, oct: best.oct, cost: best.cost, missing: [] }
         : { toks: best.toks, oct: best.oct, cost: best.cost };
+    }
+
+    // 3% out-of-reach allowance for long songs (> 100 notes): keep original octave first, else -1, else fewest misses
+    if (opts.allowMargin && src.length >= LONG_SONG_MIN) {
+      const secs = secsOf(src);
+      let mBest = null;
+      for (const k of ks) {
+        const preMiss = top.filter((m) => !reachable(m + 12 * k, t, pm)).length;
+        if (preMiss / src.length > LONG_SONG_MARGIN) continue;
+        const r = finger(evAt(k), t, { ...fOpts, partial: true });
+        if (!r.toks) continue;
+        const mc = r.miss.length;
+        if (mc / src.length > LONG_SONG_MARGIN) continue;
+        if (!mBest || (opts.oct == null && k === 0) || (k === -1 && mBest.oct !== 0 && !opts.cheapest) || mc < mBest.mc || (mc === mBest.mc && r.cost < mBest.cost)) {
+          mBest = { toks: r.toks, oct: k, cost: r.cost, mc, miss: r.miss };
+          if (opts.oct == null && k === 0 && !opts.cheapest) break;
+        }
+      }
+      if (mBest) {
+        return {
+          toks: mBest.toks,
+          oct: mBest.oct,
+          cost: mBest.cost,
+          marginFit: true,
+          missing: mBest.miss.map((i) => ({ i, sec: secs[i], m: top[i] + 12 * mBest.oct })),
+        };
+      }
     }
 
     const reason = opts.oct != null ? 'octave' : 'range';
@@ -3723,7 +4053,7 @@ if(typeof module!=='undefined'&&module.exports)module.exports=OMR;else root.OMR=
     let bk = ks[0];
     let bn = Infinity;
     for (const k of ks) {
-      const n = top.filter((m) => !reachable(m + 12 * k, t)).length;
+      const n = top.filter((m) => !reachable(m + 12 * k, t, pm)).length;
       if (n < bn) {
         bn = n;
         bk = k;
@@ -3740,14 +4070,33 @@ if(typeof module!=='undefined'&&module.exports)module.exports=OMR;else root.OMR=
     };
   }
 
-  /* ---------- tuning recommendations ----------
-     Enforces the user's rule: middle string (S2) strictly higher than outer strings (S1, S3).
-     Falls back to unrestricted only if zero S2-highest tunings cover the song. */
+  /* ---------- tuning recommendations (full komuz-tuning-lab brain) ----------
+     Tests all safe tunings (S2 strictly higher than S1 & S3, lo..hi) with:
+     - Original octave (0) prioritized before shifts (-1, +1, -2, +2)
+     - 1-position fits prioritized, then 0-100 Ease Score + key harmony bonus
+     - Supports >100-note 3% margin when 0-miss pool is empty */
   const outerHigh = (t) => (Math.max(t[1], t[3]) > 58 ? 8 * (Math.max(t[1], t[3]) - 58) : 0);
   const tdist = (a, b) => (a && b ? Math.abs(a[1] - b[1]) + Math.abs(a[2] - b[2]) + Math.abs(a[3] - b[3]) : 0);
   const recCache = new Map();
 
-  function recommendTunings(mel, opts) {
+  function fitsOnePosFast(uniqTop, t, playMode) {
+    const struck = playMode === 'struck';
+    for (let w = 1; w <= MAXW; w++) {
+      let ok = true;
+      for (let i = 0; i < uniqTop.length; i++) {
+        const m = uniqTop[i];
+        const o1 = m - t[1], o2 = m - t[2], o3 = m - t[3];
+        const p1 = o1 === 0 || (o1 >= w && o1 <= w + 3);
+        const p2 = o2 === 0 || (o2 >= w && o2 <= w + 3);
+        const p3 = o3 === 0 || (struck ? (o3 === w || o3 === w + 1 || o3 === w + 2) : (o3 === w + 1 || o3 === w + 2));
+        if (!p1 && !p2 && !p3) { ok = false; break; }
+      }
+      if (ok) return true;
+    }
+    return false;
+  }
+
+  function runTuningBrain(mel, opts) {
     opts = opts || {};
     const lo = opts.lo != null ? opts.lo : 44;
     const hi = opts.hi != null ? opts.hi : 59;
@@ -3755,10 +4104,14 @@ if(typeof module!=='undefined'&&module.exports)module.exports=OMR;else root.OMR=
     const N = opts.slice || 120;
     const cur = opts.cur || null;
     const struck = opts.playMode === 'struck';
+    const pm = struck ? 'struck' : 'melody';
     const useHarmony = opts.harmonyFilter != null ? !!opts.harmonyFilter : struck;
+    const octShifts = opts.octaveShifts || [0, -1, 1, -2, 2];
 
     const src = shiftSections(mel, opts.secOct);
-    if (!src.length) return [];
+    if (!src.length) {
+      return { totalTested: 0, uniqueTunings: 0, physicallyReachable: 0, onePositionCount: 0, detectedKey: null, results: [], usedMargin: false };
+    }
 
     const top = tops(src);
     const mn = Math.min(...top);
@@ -3768,6 +4121,7 @@ if(typeof module!=='undefined'&&module.exports)module.exports=OMR;else root.OMR=
     const ssl = sl.map((x) => !!x[3]);
     const sdu = sl.map((x) => x[1]);
     const key = stop.join(',') + '|' + ssl.map((x) => (x ? 1 : 0)).join('') + '|' + sdu.join(',');
+    const baseKey = detectKey(src.map((x) => [x[0], x[1]]));
 
     let memo = recCache.get(key);
     if (!memo) {
@@ -3777,105 +4131,159 @@ if(typeof module!=='undefined'&&module.exports)module.exports=OMR;else root.OMR=
     }
 
     const rk =
-      'res|' +
+      'brain2|' +
       (sl === src ? '' : top.join(',')) +
       '|' + lo + '|' + hi + '|' + limit + '|' +
       (opts.closest ? 'c' : '') +
+      (opts.allowMargin !== false ? 'm' : '') +
       (struck ? 's' : '') +
       (useHarmony ? 'h' : '') +
+      octShifts.join(',') + '|' +
       (cur ? cur[1] + ',' + cur[2] + ',' + cur[3] : '');
-    if (memo.has(rk)) return memo.get(rk).map((x) => ({ ...x, t: { ...x.t } }));
+    if (memo.has(rk)) {
+      const cached = memo.get(rk);
+      return { ...cached, results: cached.results.map((x) => ({ ...x, t: { ...x.t } })) };
+    }
 
+    let uniqueTunings = 0;
+    for (let b = lo + 1; b <= hi; b++) uniqueTunings += (b - lo) * (b - lo);
+    const totalTested = uniqueTunings * octShifts.length;
+    let physicallyReachable = 0;
+    let onePositionCount = 0;
     const out = [];
-    for (const k of [0, -1, 1, -2, 2]) {
+    const seenSig = new Set();
+
+    for (const k of octShifts) {
       const L = mn + 12 * k;
       const H = mx + 12 * k;
-      const keyInfo = useHarmony ? detectKey(src.map((x) => [x[0].map((p) => p + 12 * k), x[1]])) : null;
+      const ktFull = top.map((m) => m + 12 * k);
+      const uniqFull = [...new Set(ktFull)];
+      const kt = stop.map((m) => m + 12 * k);
+      const shiftedSrc = k ? src.map((x) => [x[0].map((p) => p + 12 * k), x[1], x[2], x[3]]) : src;
+      const keyInfo = detectKey(shiftedSrc.map((x) => [x[0], x[1]]));
+      const harmWeight = struck && useHarmony ? 1.1 : 0.35;
       const cands = [];
 
-      // Primary pool: middle string (S2) strictly higher than S1 and S3
       for (let b = lo + 1; b <= hi; b++) {
         for (let a = lo; a < b; a++) {
           for (let c = lo; c < b; c++) {
-            if (L < Math.min(a, b, c) || H > Math.max(a, b, c) + REACH) continue;
             const t = { 1: a, 2: b, 3: c };
-            const harm = useHarmony ? -tuningHarmonyBonus(t, keyInfo) * 1.5 : 0;
-            cands.push({
-              t,
-              extra: outerHigh(t) + harm + (cur ? 0.05 * tdist(t, cur) : 0),
-              mk: a + ',' + b + ',' + c + '|' + k,
-            });
+            if (L < Math.min(a, b, c) || H > Math.max(a, b, c) + REACH) continue;
+            if (!uniqFull.every((m) => reachable(m, t, pm))) continue;
+            physicallyReachable++;
+            const onePos = fitsOnePosFast(uniqFull, t, pm);
+            if (onePos) onePositionCount++;
+            const harm = tuningHarmonyBonus(t, keyInfo);
+            const pre =
+              (onePos ? 0 : 1000) +
+              outerHigh(t) * 20 -
+              harm * (struck && useHarmony ? 2.5 : 0.8) +
+              (cur ? 0.05 * tdist(t, cur) : 0);
+            cands.push({ t, onePos, harm, pre, oh: outerHigh(t), mk: a + ',' + b + ',' + c + '|' + k });
           }
         }
       }
 
       if (!cands.length) continue;
-      cands.sort((x, y) => x.extra - y.extra);
+      cands.sort((x, y) => x.pre - y.pre);
 
-      const kt = stop.map((m) => m + 12 * k);
-      const keep = [];
-      const room = Math.max(limit * 6, 24);
-      let bound = Infinity;
-
-      for (const c of cands) {
-        if (c.extra >= bound) continue;
+      // Screen top candidates with fast fingerCost (preserving strong 1-position & low-cost diversity)
+      const screenPool = cands.slice(0, Math.min(cands.length, Math.max(96, limit * 16)));
+      const screened = [];
+      for (const c of screenPool) {
         let cost = memo.get(c.mk);
         if (cost == null) {
-          cost = fingerCost(kt, ssl, c.t, bound < Infinity ? bound - c.extra : 0, sdu);
-          if (cost < 0) continue;
+          cost = fingerCost(kt, ssl, c.t, 0, sdu);
           if (cost >= 1e9) cost = Infinity;
           memo.set(c.mk, cost);
         }
         if (cost === Infinity) continue;
-        const score = cost + c.extra;
-        if (score >= bound) continue;
-        keep.push({ t: c.t, cost, score });
-        if (keep.length >= room * 2) {
-          keep.sort((x, y) => x.score - y.score);
-          keep.length = room;
-          bound = keep[room - 1].score;
-        }
+        screened.push({ ...c, fastCost: cost });
+      }
+      screened.sort((x, y) => {
+        if (x.onePos !== y.onePos) return x.onePos ? -1 : 1;
+        if ((x.oh === 0) !== (y.oh === 0)) return x.oh === 0 ? -1 : 1;
+        const sa = x.fastCost - x.harm * harmWeight * 2;
+        const sb = y.fastCost - y.harm * harmWeight * 2;
+        return sa - sb;
+      });
+
+      const detailPool = screened.slice(0, Math.min(screened.length, Math.max(limit * 5, 24)));
+      const evaluated = [];
+      const fullEv = shiftedSrc.map((x) => ({ ps: x[0], d: x[1], sec: x[2] || null, sl: !!x[3] }));
+      const fOpts = { chords: struck, playMode: pm, harmonyFilter: useHarmony, keyInfo };
+
+      for (const c of detailPool) {
+        const r = finger(fullEv, c.t, fOpts);
+        if (!r.toks) continue;
+        const a = analyzeTuning(src, c.t, { toks: r.toks, oct: k, cost: r.cost, playMode: pm, harmonyFilter: useHarmony, skipAltWindows: true });
+        if (!a.stats.reachable) continue;
+        const effScore = a.stats.score + c.harm * harmWeight;
+        evaluated.push({
+          t: c.t,
+          oct: k,
+          cost: r.cost,
+          score: effScore,
+          easeScore: a.stats.score,
+          harmBonus: c.harm,
+          oh: c.oh,
+          stats: a.stats,
+          segments: a.segments,
+          heatmap: a.heatmap,
+          toks: r.toks,
+          misses: 0,
+        });
       }
 
-      keep.sort((x, y) => x.score - y.score);
-      const ev = kt.map((m, i) => ({ ps: [m], d: sl[i][1], sl: ssl[i] }));
-      for (const x of keep) {
+      evaluated.sort((x, y) => {
+        if (x.stats.fitsInOnePosition !== y.stats.fitsInOnePosition) return x.stats.fitsInOnePosition ? -1 : 1;
+        if ((x.oh === 0) !== (y.oh === 0)) return x.oh === 0 ? -1 : 1;
+        if (Math.abs(x.score - y.score) > 0.5) return y.score - x.score;
+        if (x.stats.score !== y.stats.score) return y.stats.score - x.stats.score;
+        if (x.stats.tightJumps !== y.stats.tightJumps) return x.stats.tightJumps - y.stats.tightJumps;
+        if (x.stats.positionsUsed !== y.stats.positionsUsed) return x.stats.positionsUsed - y.stats.positionsUsed;
+        if (x.stats.jumpCount !== y.stats.jumpCount) return x.stats.jumpCount - y.stats.jumpCount;
+        if (Math.abs(x.cost - y.cost) > 0.1) return x.cost - y.cost;
+        return cur ? tdist(x.t, cur) - tdist(y.t, cur) : 0;
+      });
+
+      for (const x of evaluated) {
         if (out.length >= limit) break;
-        if (out.some((p) => tdist(p.t, x.t) < 2)) continue;
-        const r = finger(ev, x.t);
-        if (!r.toks) continue;
-        const used = [1, 2, 3].filter((s) => r.toks.some((q) => q.s === s));
-        if (out.some((p) => p.oct === k && used.every((s) => p.t[s] === x.t[s]))) continue;
-        let cost = x.cost;
-        if (sl !== src) {
-          const full = fingerCost(top.map((m) => m + 12 * k), src.map((e) => !!e[3]), x.t, 0, src.map((e) => e[1]));
-          if (full >= 1e9) continue;
-          cost = full;
-        }
-        out.push({ t: x.t, oct: k, cost, score: x.score });
+        const used = [1, 2, 3].filter((s) => x.toks.some((q) => isNote(q) && (q.s === s || (q.extra || []).some((e) => e.s === s))));
+        const sig = x.oct + '|' + used.map((s) => s + ':' + x.t[s]).join(',');
+        if (seenSig.has(sig)) continue;
+        seenSig.add(sig);
+        const { toks: _t, oh: _oh, ...item } = x;
+        out.push(item);
       }
       if (out.length >= limit) break;
     }
 
-    if (!out.length && opts.closest) {
-      closestTunings(src, top, { lo, hi, limit, cur }).forEach((x) => out.push(x));
+    let usedMargin = false;
+    if (!out.length && (opts.closest || opts.allowMargin !== false)) {
+      const cls = closestTunings(src, top, { lo, hi, limit, cur, playMode: pm, harmonyFilter: useHarmony });
+      for (const x of cls) {
+        if (opts.closest || isAcceptableFit(src.length, x.misses)) {
+          if (x.misses && isAcceptableFit(src.length, x.misses)) usedMargin = true;
+          out.push(x);
+        }
+      }
     }
 
-    memo.set(rk, out.map((x) => ({ ...x, t: { ...x.t } })));
-    return out;
+    const res = { totalTested, uniqueTunings, physicallyReachable, onePositionCount, detectedKey: baseKey, results: out, usedMargin };
+    memo.set(rk, { ...res, results: res.results.map((x) => ({ ...x, t: { ...x.t } })) });
+    return res;
+  }
+
+  function recommendTunings(mel, opts) {
+    return runTuningBrain(mel, opts).results;
   }
 
   function closestTunings(src, top, o) {
+    const pm = o.playMode === 'struck' ? 'struck' : 'melody';
     const hist = new Map();
     top.forEach((m) => hist.set(m, (hist.get(m) || 0) + 1));
     const ps = [...hist.keys()];
-    const playable = (m, t) => {
-      for (const s of [1, 2, 3]) {
-        const off = m - t[s];
-        if (off === 0 || (off >= 1 && off <= REACH)) return true;
-      }
-      return false;
-    };
     const cands = [];
     for (const k of [0, -1, 1, -2, 2]) {
       for (let b = o.lo + 1; b <= o.hi; b++) {
@@ -3883,7 +4291,7 @@ if(typeof module!=='undefined'&&module.exports)module.exports=OMR;else root.OMR=
           for (let c = o.lo; c < b; c++) {
             const t = { 1: a, 2: b, 3: c };
             let miss = 0;
-            for (const m of ps) if (!playable(m + 12 * k, t)) miss += hist.get(m);
+            for (const m of ps) if (!reachable(m + 12 * k, t, pm)) miss += hist.get(m);
             cands.push({
               t,
               oct: k,
@@ -3901,12 +4309,14 @@ if(typeof module!=='undefined'&&module.exports)module.exports=OMR;else root.OMR=
       if (out.length >= o.limit) break;
       if (x.misses > cands[0].misses + 3) break;
       if (out.some((p) => tdist(p.t, x.t) < 2)) continue;
-      const keep = top.map((m, i) => (playable(m + 12 * x.oct, x.t) ? i : -1)).filter((i) => i >= 0);
+      const keep = top.map((m, i) => (reachable(m + 12 * x.oct, x.t, pm) ? i : -1)).filter((i) => i >= 0);
       const cost = fingerCost(keep.map((i) => top[i] + 12 * x.oct), keep.map((i) => sl[i]), x.t, 0, keep.map((i) => src[i][1]));
       if (cost >= 1e9) continue;
-      out.push({ t: x.t, oct: x.oct, cost, score: cost + x.pre, misses: x.misses });
+      const r = finger(src.map((e) => ({ ps: e[0].map((p) => p + 12 * x.oct), d: e[1], sec: e[2] || null, sl: !!e[3] })), x.t, { partial: true, playMode: pm, harmonyFilter: o.harmonyFilter });
+      const a = analyzeTuning(src, x.t, { toks: r.toks, oct: x.oct, cost: r.cost, playMode: pm, harmonyFilter: o.harmonyFilter, skipAltWindows: true });
+      out.push({ t: x.t, oct: x.oct, cost, score: a.stats.score, easeScore: a.stats.score, stats: a.stats, segments: a.segments, heatmap: a.heatmap, misses: x.misses });
     }
-    return out.sort((x, y) => x.misses - y.misses || Math.abs(x.oct) - Math.abs(y.oct) || x.score - y.score);
+    return out.sort((x, y) => x.misses - y.misses || Math.abs(x.oct) - Math.abs(y.oct) || y.easeScore - x.easeScore || x.cost - y.cost);
   }
 
   /* a tab (older songs) -> mel, keeping every note as it sounds */
@@ -3930,6 +4340,10 @@ if(typeof module!=='undefined'&&module.exports)module.exports=OMR;else root.OMR=
     POSNAME,
     NAMEPOS,
     MAXW,
+    REACH,
+    LONG_SONG_MIN,
+    LONG_SONG_MARGIN,
+    isAcceptableFit,
     NECK_DOTS,
     onDot,
     S3_COST,
@@ -3942,6 +4356,8 @@ if(typeof module!=='undefined'&&module.exports)module.exports=OMR;else root.OMR=
     pitchOf,
     finger,
     fitMelody,
+    analyzeTuning,
+    runTuningBrain,
     melFromTab,
     secsOf,
     shiftSections,
@@ -6404,14 +6820,14 @@ function levelOf(score) { return score < EASY_BELOW ? 'easy' : score < MEDIUM_BE
 function songToks(song, t, K) {
   const mel = unpack(song.mel);
   if (mel.length) {
-    // difficulty: the octave that plays easiest (Play itself keeps the written octave when it fits)
-    let r = K.fitMelody(mel, t, { oct: song.oct != null ? song.oct : undefined, chordMode: song.chordMode, secOct: song.secOct, cheapest: true, fast: true });
-    if (!r.toks && song.oct != null) r = K.fitMelody(mel, t, { chordMode: song.chordMode, secOct: song.secOct, cheapest: true, fast: true });
-    return r.toks ? { toks: r.toks, t } : null;
+    // original-octave-first (0, else -1), plus 3% out-of-reach margin for songs > 100 notes
+    let r = K.fitMelody(mel, t, { oct: song.oct != null ? song.oct : undefined, chordMode: song.chordMode, secOct: song.secOct, allowMargin: true, fast: true });
+    if (!r.toks && song.oct != null) r = K.fitMelody(mel, t, { chordMode: song.chordMode, secOct: song.secOct, allowMargin: true, fast: true });
+    return r.toks ? { toks: r.toks, t, oct: r.oct } : null;
   }
   if (song.tab) {
     const toks = K.parseTab(song.tab).toks;
-    if (toks.some(K.isNote)) return { toks, t: normTuning(song.tabTuning) || t };
+    if (toks.some(K.isNote)) return { toks, t: normTuning(song.tabTuning) || t, oct: 0 };
   }
   return null;
 }
@@ -6427,27 +6843,41 @@ function scoreToks(toks, K) {
   const s3 = notes.filter(x => x.s === 3).length / n, s3f = notes.filter(x => x.s === 3 && x.f > 0).length / n;
   const hiW = Math.max(0, ...notes.filter(x => x.f > 0 || (x.extra || []).some(e => e.f > 0)).map(x => x.w));
   const minD = Math.min(...notes.map(x => x.d || 1));
-  const score = 0.8 * pc16
+  const score = 1.0 * pc16
     + 2 * s3 + 6 * s3f
-    + 0.35 * Math.max(0, hiW - 2)
+    + 0.10 * Math.max(0, hiW - 2)
     + 0.8 * Math.max(0, Math.log2(n / 16))
     + (minD < 0.5 - 1e-9 ? 1 : 0);
   return Math.round(score * 100) / 100;
 }
 
-/* ease(song, KCore, {tuning?, tunings?}) -> {score, level, version, tuning} */
+/* ease(song, KCore, {tuning?, tunings?}) -> {score, level, version, tuning, oct} */
 function ease(song, KC, opts) {
   const K = getK(KC); opts = opts || {};
   const own = normTuning(opts.tuning) || normTuning(song.tuning);
-  const cands = own ? [own] : (opts.tunings || COMMON_TUNINGS).map(normTuning).filter(Boolean);
+  let cands = own ? [own] : (opts.tunings || []).map(normTuning).filter(Boolean);
+  if (!own && !cands.length) {
+    const mel = unpack(song.mel);
+    if (mel.length && typeof K.recommendTunings === 'function') {
+      try {
+        const recs = K.recommendTunings(mel, { limit: 3, closest: false, allowMargin: true });
+        cands = recs.map(x => normTuning(x.t)).filter(Boolean);
+      } catch (e) { cands = []; }
+    }
+    if (!cands.length) cands = COMMON_TUNINGS.map(normTuning).filter(Boolean);
+  }
   let best = null;
   for (const t of cands) {
     const f = songToks(song, t, K);
     const score = f ? scoreToks(f.toks, K) : NO_FIT;
-    if (!best || score < best.score) best = { score, t };
+    const oct = f && f.oct != null ? f.oct : 99;
+    const isZero = oct === 0 ? 0 : 1;
+    if (!best || (f && !best.fit) || (!!f === best.fit && (isZero < best.isZero || (isZero === best.isZero && score < best.score)))) {
+      best = { score, t, oct, isZero, fit: !!f };
+    }
   }
   const score = best ? best.score : NO_FIT;
-  return { score, level: levelOf(score), version: EASE_VERSION, tuning: best ? best.t : null };
+  return { score, level: levelOf(score), version: EASE_VERSION, tuning: best ? best.t : null, oct: best && best.oct !== 99 ? best.oct : 0 };
 }
 
 /* strip(song, tuning) -> {lo, hi}: the song's lowest and highest note as semitones above the lowest open string
@@ -8929,15 +9359,16 @@ function renderKeys(){
 function insertTok(t){const ta=$('tabInput');ta.value=(ta.value.trimEnd()+' '+t).trim();onTabInput()}
 function onTabInput(){songMel=null;songScore=null;songTs=null;songPickup=0;songOct=null;songSecOct={};lastGood=null;lastGoodKey='';curOct=0;$('fitNote').hidden=true;if(!tabTuning)tabTuning={...tuning};renderTabs();saveDraft()}
 let convToks=null;
-let songMel=null,songOct=null,chordMode='melody',lastGood=null,lastGoodKey='',curOct=0,shownAsWritten=true,octMiss=false;
+let songMel=null,songOct=null,chordMode='melody',lastGood=null,lastGoodKey='',curOct=0,shownAsWritten=true,octMiss=false,songPosLock=null;
 let songSecOct={}; // {section label: octaves}: a section moved by the player, saved with the song (secOct)
+let lastBrain=null,lastAnalysis=null,tmSelWin=null; // Tuning Brain state & heat-map selected window
 function renderOctRow(mel){const o=songOct??curOct;$('octVal').textContent=(o>0?'+':'')+o;$('octAuto').setAttribute('aria-pressed',songOct==null);
   if($('chMel'))$('chMel').setAttribute('aria-pressed',fingerMode!=='struck');
   if($('chTog'))$('chTog').setAttribute('aria-pressed',fingerMode==='struck')}
 function ensureMel(){if(!songMel)songMel=KCore.melFromTab($('tabInput').value,tabTuning||tuning)}
-$('octDown').onclick=()=>{ensureMel();songOct=(songOct??curOct)-1;renderTabs();saveDraft()};
-$('octUp').onclick=()=>{ensureMel();songOct=(songOct??curOct)+1;renderTabs();saveDraft()};
-$('octAuto').onclick=()=>{ensureMel();songOct=null;renderTabs();saveDraft()};
+$('octDown').onclick=()=>{ensureMel();songOct=(songOct??curOct)-1;songPosLock=null;renderTabs();saveDraft()};
+$('octUp').onclick=()=>{ensureMel();songOct=(songOct??curOct)+1;songPosLock=null;renderTabs();saveDraft()};
+$('octAuto').onclick=()=>{ensureMel();songOct=null;songPosLock=null;renderTabs();saveDraft()};
 if($('chMel'))$('chMel').onclick=()=>typeof setFingerMode==='function'?setFingerMode('melody'):(ensureMel(),chordMode='melody',renderTabs(),saveDraft());
 if($('chTog'))$('chTog').onclick=()=>typeof setFingerMode==='function'?setFingerMode('struck'):(ensureMel(),chordMode='together',renderTabs(),saveDraft());
 let tabRecTun=''; // the tuning the panel above the tab was filled for
@@ -8973,24 +9404,89 @@ function tabRecFor(mel,oct){
 /* notes out of reach in this tuning: how many and where, the section moves that help, and tunings that fit */
 function renderMissBox(mel,fit){
   const box=$('missBox'),miss=fit.missing||[];
-  if(!miss.length){box.hidden=true;return}
-  const n=miss.length,tn=tuningName(tuning),secs=[...new Set(miss.map(x=>x.sec))],named=secs.filter(x=>x!=null),are=n===1?'is':'are';
-  let txt=secs.length===1&&secs[0]!=null?`${plural(n,'note')} in ${secs[0]} ${are} out of reach in ${tn}.`
-    :`${plural(n,'note')} ${are} out of reach in ${tn}${named.length?': '+secs.map(x=>miss.filter(y=>y.sec===x).length+' in '+(x==null?'the opening':x)).join(', '):''}.`;
-  $('missText').textContent=txt+' They show in red and play at their written pitch.';
+  if(!miss.length){box.hidden=true;delete box.dataset.margin;return}
+  const n=miss.length,total=mel.length,tn=tuningName(tuning),secs=[...new Set(miss.map(x=>x.sec))],named=secs.filter(x=>x!=null),are=n===1?'is':'are';
+  const okMargin=KCore.isAcceptableFit(total,n);
+  box.dataset.margin=okMargin?'1':'';
+  const pct=total?Math.round(100*(total-n)/total):0;
+  let txt=okMargin
+    ?`${pct}% in reach in ${tn} (${plural(n,'note')} out of ${total} shown in red).`
+    :(secs.length===1&&secs[0]!=null?`${plural(n,'note')} in ${secs[0]} ${are} out of reach in ${tn}.`
+      :`${plural(n,'note')} ${are} out of reach in ${tn}${named.length?': '+secs.map(x=>miss.filter(y=>y.sec===x).length+' in '+(x==null?'the opening':x)).join(', '):''}.`);
+  $('missText').textContent=txt+(okMargin?' Within the 3% margin for long songs — saves cleanly.':' They show in red and play at their written pitch.');
   const opts=$('missOpts');opts.innerHTML='';
   const fewer=(o)=>{try{const r=KCore.fitMelody(mel,tuning,fitModeOpts({chordMode,partial:true,fast:true,...o}));return r.toks&&r.missing.length<n}catch(e){return false}};
   named.forEach(sec=>[-1,1].forEach(d=>{const so2={...songSecOct,[sec]:(songSecOct[sec]|0)+d};if(!so2[sec])delete so2[sec];
     if(Math.abs(so2[sec]|0)>2||!fewer({oct:fit.oct,secOct:so2}))return;
     const b=document.createElement('button');b.className='btn ghost small';b.textContent=sec+' an octave '+(d<0?'lower':'higher');
-    b.onclick=()=>{ensureMel();if(songOct==null)songOct=fit.oct;songSecOct=so2;renderTabs();saveDraft()};opts.appendChild(b)}));
+    b.onclick=()=>{ensureMel();if(songOct==null)songOct=fit.oct;songSecOct=so2;songPosLock=null;renderTabs();saveDraft()};opts.appendChild(b)}));
   if(!named.length||secs.includes(null))[-1,1].forEach(d=>{const k=fit.oct+d;if(Math.abs(k)>3||!fewer({oct:k,secOct:songSecOct}))return;
     const b=document.createElement('button');b.className='btn ghost small';b.textContent='Whole tune an octave '+(d<0?'lower':'higher');
-    b.onclick=()=>{ensureMel();songOct=k;renderTabs();saveDraft()};opts.appendChild(b)});
+    b.onclick=()=>{ensureMel();songOct=k;songPosLock=null;renderTabs();saveDraft()};opts.appendChild(b)});
   opts.hidden=!opts.children.length;
   const recs=recommendFor({mel},{chordMode,secOct:songSecOct}).filter(x=>tuningKey(x.t)!==tuningKey(tuning)&&x.misses<n); // closest ones only when they leave fewer out
   $('missRecLbl').hidden=!recs.length;$('missRecLbl').textContent=recs.some(x=>!x.misses)?'Tunings that fit':'Closest tunings';recRows($('missRecs'),recs,switchTo);
   box.hidden=false;
+}
+/* Optimal Tunings & Positions knob ("Brain Knob") right on Practice */
+function renderBrainBar(mel,fit){
+  const bar=$('brainBar');if(!bar)return;
+  if(!mel||!mel.length||curScreen!=='play'){bar.hidden=true;return}
+  const pm=fingerMode==='struck'?'struck':'melody',hf=harmonyOpt;
+  const brain=KCore.runTuningBrain(mel,{cur:tuning,lo:LO,hi:HI,limit:4,secOct:songSecOct,playMode:pm,harmonyFilter:hf,closest:true,allowMargin:true});
+  lastBrain=brain;
+  const keyTxt=brain.detectedKey?` · Key ${fmtNoteStr(brain.detectedKey.name)}`:'';
+  const statTxt=brain.physicallyReachable
+    ?`${brain.physicallyReachable} playable · ${brain.onePositionCount?brain.onePositionCount+' fit in 1 pos':'multi-position'}${keyTxt}`
+    :(brain.usedMargin?`Long-song 3% margin${keyTxt}`:`Closest options${keyTxt}`);
+  $('brainMeta').textContent=statTxt;
+
+  // Build pills: top 4 from brain, plus an octave-down 1-position pick if oct=0 has none!
+  const picks=brain.results.slice(0,4).map(x=>({...x}));
+  if(picks.length&&picks[0].oct===0&&!picks.some(x=>x.stats&&x.stats.fitsInOnePosition)&&!songOct){
+    const bDown=KCore.runTuningBrain(mel,{cur:tuning,lo:LO,hi:HI,limit:1,secOct:songSecOct,playMode:pm,harmonyFilter:hf,octaveShifts:[-1]});
+    if(bDown.results.length&&bDown.results[0].stats&&bDown.results[0].stats.fitsInOnePosition){
+      picks.push(bDown.results[0]);
+    }
+  }
+  const row=$('brainTunings');row.innerHTML='';
+  picks.forEach((x,i)=>{
+    const b=document.createElement('button');b.type='button';
+    const isCur=tuningKey(x.t)===tuningKey(tuning)&&(songOct==null?curOct===x.oct:songOct===x.oct);
+    b.className='bb-pill'+(x.oct?' oct':'');b.setAttribute('aria-pressed',String(isCur));
+    const st=x.stats||{};
+    const posTxt=x.misses?`${x.misses} miss`:(st.fitsInOnePosition?'1 pos · 0 jumps':`${st.positionsUsed||1} pos · ${st.jumpCount||0} jump${st.jumpCount===1?'':'s'}`);
+    const scTxt=st.score!=null?` · ${st.score}/100`:'';
+    const octTxt=x.oct?` · ${x.oct>0?'+':''}${x.oct} oct`:'';
+    b.innerHTML=`<b>${tuningName(x.t)}</b><small>${i===0?'★ ':''}${posTxt}${scTxt}${octTxt}</small>`;
+    b.onclick=()=>{
+      tuning={...x.t};songOct=x.oct||null;songPosLock=null;tmSelWin=null;$('tabRec').hidden=true;
+      refresh();strum([tuning[3],tuning[2],tuning[1]]);
+    };
+    row.appendChild(b);
+  });
+
+  // Hand position knob: Auto + alternative single-position windows in the active tuning
+  const posRow=$('brainPosRow');
+  const alts=(lastAnalysis&&lastAnalysis.altWindows)||[];
+  if(alts.length>1||(songPosLock!=null)){
+    posRow.hidden=false;posRow.innerHTML='<span class="lbl">Position</span>';
+    const auto=document.createElement('button');auto.type='button';auto.className='bb-pos-chip';
+    auto.textContent='Auto';auto.setAttribute('aria-pressed',String(songPosLock==null));
+    auto.onclick=()=>{songPosLock=null;tmSelWin=null;renderTabs()};
+    posRow.appendChild(auto);
+    alts.forEach(aw=>{
+      const c=document.createElement('button');c.type='button';c.className='bb-pos-chip';
+      c.textContent=`Pos ${aw.posTag} (${aw.w}–${aw.w+3})${aw.s3Thumb?' · T':''}`;
+      c.title=`Lock hand to position ${aw.posTag} (frets ${aw.w}–${aw.w+3})`;
+      c.setAttribute('aria-pressed',String(songPosLock===aw.w));
+      c.onclick=()=>{songPosLock=aw.w;tmSelWin=aw.w;renderTabs()};
+      posRow.appendChild(c);
+    });
+  }else{
+    posRow.hidden=true;posRow.innerHTML='';
+  }
+  bar.hidden=!picks.length;
 }
 /* chips for the sections moved by an octave; × puts a section back */
 function renderSecOctRow(){
@@ -9013,12 +9509,19 @@ function renderTabs(){
   const P=tabPitches(toks,tabTuning);
   const mel=songMel||KCore.melFromTab($('tabInput').value,tabTuning);
   const moved=Object.keys(songSecOct).some(k=>songSecOct[k]);
-  const asWritten=!songMel&&songOct==null&&!moved&&tuningKey(tabTuning)===tuningKey(tuning)&&fingerMode!=='struck';shownAsWritten=asWritten;
+  const asWritten=!songMel&&songOct==null&&!moved&&!songPosLock&&tuningKey(tabTuning)===tuningKey(tuning)&&fingerMode!=='struck';shownAsWritten=asWritten;
   // never refused: notes out of reach stay in the tab as red miss tokens (played at their written pitch)
-  const fit=asWritten?{toks,oct:0,missing:[]}:(mel.length?fitOnce(mel,tuning,fitModeOpts({oct:songOct,chordMode,secOct:songSecOct,partial:true})):{toks:null,oct:0,missing:[]});
+  const fitOpts=fitModeOpts({oct:songOct,chordMode,secOct:songSecOct,partial:true,allowMargin:true,ws:songPosLock?[songPosLock]:undefined});
+  let fit=asWritten?{toks,oct:0,missing:[]}:(mel.length?fitOnce(mel,tuning,fitOpts):{toks:null,oct:0,missing:[]});
+  if(!fit.toks&&songPosLock){songPosLock=null;fit=mel.length?fitOnce(mel,tuning,{...fitOpts,ws:undefined}):{toks:null,oct:0,missing:[]}}
   const missing=fit.missing||[];octMiss=false;
   if(fit.toks&&!asWritten){curOct=fit.oct;if(!missing.length){lastGood=fit.toks;lastGoodKey=tuningKey(tuning)}}
+  if(fit.toks&&mel.length){
+    try{lastAnalysis=KCore.analyzeTuning(mel,tuning,{toks:fit.toks,oct:fit.oct||0,cost:fit.cost||0,playMode:fingerMode==='struck'?'struck':'melody',harmonyFilter:harmonyOpt,secOct:songSecOct})}
+    catch(e){lastAnalysis=null}
+  }else lastAnalysis=null;
   renderOctRow(mel);renderSecOctRow();
+  renderBrainBar(mel,fit);
   const r={toks:fit.toks,cost:fit.cost||0};
   $('convLbl').textContent='Best fingering in '+tuningName(tuning);
   const same=asWritten;
@@ -9036,7 +9539,8 @@ function renderTabs(){
   $('staffTitle').textContent=($('songTitle').value.trim()||'Read and play');
   const ws=r.toks.filter(t=>t.pos!=null).length,nn=r.toks.filter(t=>isNote(t)||t.miss).length;
   renderSheetIfShown();
-  $('tabConverted').innerHTML=r.toks.map(tokHTML).join(' ')+`<div class="msg">${ws<=1?'Stays in one position':ws-1+' position change'+(ws>2?'s':'')} · ${nn} notes${missing.length?' · '+missing.length+' out of reach':''}</div>`;
+  const okM=missing.length&&KCore.isAcceptableFit(mel.length,missing.length);
+  $('tabConverted').innerHTML=r.toks.map(tokHTML).join(' ')+`<div class="msg">${ws<=1?'Stays in one position':ws-1+' position change'+(ws>2?'s':'')} · ${nn} notes${missing.length?' · '+missing.length+' out of reach'+(okM?' (within 3%)':''):''}</div>`;
   const notes=r.toks.filter(isNote);
   const marks=[];notes.forEach(n=>{const off=n.f===0?0:n.w+n.f-1;if(!marks.some(m=>m.s===n.s&&m.off===off))marks.push({s:n.s,off,f:n.f||'○'})});
   const firstW=(r.toks.find(t=>t.pos!=null)||{}).pos??null;
@@ -9238,24 +9742,87 @@ try{new ResizeObserver(staffWidthChanged).observe($('staff'))}catch(e){addEventL
 const writtenDia=KNeck.writtenDia;
 /* the song on the neck: every note the tab uses (bigger = more often), open string to 14; the note in hand glows */
 let tabMapCur=-1,tabMapFor=null;
-function tabMapPaint(){const box=$('tabMap'),svg=$('tabMapSvg');if(!box||!svg)return;
-  const ns=staffNotes.filter(n=>!n.miss&&n.s);if(!ns.length){box.hidden=true;tabMapFor=null;return}box.hidden=false;
-  const X=o=>14+o*20.4,Y=k=>14+(k-1)*12,MK=[2,4,5,7,9,12];
-  if(tabMapFor!==staffNotes){tabMapFor=staffNotes;const cnt=new Map();ns.forEach(n=>{const o=Math.max(0,Math.min(14,n.off|0)),k=n.s+','+o;cnt.set(k,(cnt.get(k)||0)+1)});
-    const mx=Math.max(...cnt.values());let h='<rect x="24" y="4" width="294" height="44" rx="4" fill="#6E311D"/><rect x="0" y="4" width="24" height="44" rx="4" fill="#4A2313"/>';
-    for(let o=1;o<=14;o++)h+='<rect x="'+(X(o)-10.2)+'" y="4" width="0.8" height="44" fill="rgba(255,226,200,.16)"/>';
-    MK.forEach(o=>{h+='<circle cx="'+X(o)+'" cy="44" r="1.6" fill="#F3ECE0" opacity=".8"/>'});
-    h+='<rect x="23" y="4" width="2.4" height="44" fill="#CFCFCB"/>';
-    for(let k=1;k<=3;k++)h+='<rect x="0" y="'+(Y(k)-.6)+'" width="320" height="1.2" fill="rgba(236,224,204,.85)"/>';
-    cnt.forEach((c,key)=>{const [k,o]=key.split(',').map(Number),r=2.6+3.6*Math.sqrt(c/mx);h+='<circle cx="'+X(o)+'" cy="'+Y(k)+'" r="'+r.toFixed(1)+'" fill="rgba(232,135,95,'+(.25+.75*c/mx).toFixed(2)+')"/>'});
-    const fr=ns.map(n=>n.off|0).filter(o=>o>0).sort((a,b)=>a-b),lo=fr[Math.floor(fr.length*.1)],hi=fr[Math.floor(fr.length*.9)];
-    $('tmSub').textContent='Brighter is played more'+(fr.length?' · hand at '+(lo===hi?'fret '+lo:lo+'–'+hi):'');ctxUpdate();
-    for(let o=0;o<=14;o++)h+='<text x="'+X(o)+'" y="62" text-anchor="middle" font-size="8.5" fill="'+(MK.includes(o)?'#F1E7D8':'#A99A88')+'" font-family="var(--font)">'+o+'</text>';
-    svg.innerHTML=h+'<g id="tmCur"></g>'}
-  const cur=tabMapCur>=0&&staffNotes[tabMapCur]&&!staffNotes[tabMapCur].miss?staffNotes[tabMapCur]:null;let o='';
-  if(cur&&cur.f>0&&cur.w!=null){const a=Math.max(1,cur.w),x0=X(a)-10,x1=X(Math.min(14,a+3))+10;o+='<rect x="'+x0+'" y="4" width="'+(x1-x0)+'" height="44" fill="rgba(255,196,150,.2)" stroke="rgba(255,196,150,.7)"/>'}
-  if(cur){const cx=X(Math.max(0,Math.min(14,cur.off|0))),cy=Y(cur.s);o+='<circle cx="'+cx+'" cy="'+cy+'" r="9" fill="rgba(232,135,95,.45)"/><circle cx="'+cx+'" cy="'+cy+'" r="5" fill="#FFE3CF"/>'}
-  $('tmCur').innerHTML=o}
+function hmColor(ratio){
+  if(ratio<=0)return '#171310';
+  const r=Math.round(92+ratio*150),g=Math.round(62+Math.sin(ratio*Math.PI*0.85)*110),b=Math.round(28+(1-ratio)*14);
+  return `rgb(${r},${g},${b})`;
+}
+function tabMapPaint(){
+  const box=$('tabMap'),svg=$('tabMapSvg'),tl=$('tmTimeline');if(!box||!svg)return;
+  const ns=staffNotes.filter(n=>!n.miss&&n.s);if(!ns.length){box.hidden=true;tabMapFor=null;if(tl)tl.innerHTML='';return}box.hidden=false;
+  // Build full heat map counts (including chord & drone extras!) from lastAnalysis or staffNotes
+  const hm={1:Array.from({length:15},(_,o)=>({total:0,open:0,thumb:0,barre:0,ring:0,midi:tuning[1]+o})),
+    2:Array.from({length:15},(_,o)=>({total:0,open:0,thumb:0,barre:0,ring:0,midi:tuning[2]+o})),
+    3:Array.from({length:15},(_,o)=>({total:0,open:0,thumb:0,barre:0,ring:0,midi:tuning[3]+o}))};
+  const segs=lastAnalysis&&lastAnalysis.segments||[];
+  const st=lastAnalysis&&lastAnalysis.stats||null;
+  if(lastAnalysis&&lastAnalysis.heatmap){
+    [1,2,3].forEach(s=>{for(let o=0;o<=14;o++)if(lastAnalysis.heatmap[s][o])hm[s][o]={...lastAnalysis.heatmap[s][o]}});
+  }else{
+    ns.forEach(n=>{[n,...(n.ex||[])].forEach(a=>{const o=Math.max(0,Math.min(14,a.off|0));if(hm[a.s]&&hm[a.s][o]){hm[a.s][o].total++;if(a.f===0)hm[a.s][o].open++}})});
+  }
+  const activeW=tmSelWin!=null?tmSelWin:(segs[0]?segs[0].w:((ns.find(x=>x.f>0)||{}).w||2));
+  const maxHit=Math.max(1,...[1,2,3].flatMap(s=>hm[s].map(c=>c.total)));
+  const L=60,CW=40.5,RH=31,top=18,gap=4;
+  const cx=o=>L+o*CW+CW/2;
+  let h='';
+  for(let o=0;o<=14;o++){
+    h+=`<text x="${cx(o).toFixed(1)}" y="11" text-anchor="middle" font-size="9.5" fill="${onDot(o)?'#F1E7D8':'#9E8F7E'}" font-family="var(--font)">${o===0?'OPEN':'+'+o}</text>`;
+  }
+  [1,2,3].forEach((s,ri)=>{
+    const y=top+ri*(RH+gap);
+    h+=`<text x="4" y="${y+13}" font-size="10.5" font-weight="600" fill="#F1E7D8">S${s}</text>`;
+    h+=`<text x="4" y="${y+24}" font-size="9" fill="#9E8F7E">${s===1?'far':s===2?'high':'near'}</text>`;
+    for(let o=0;o<=14;o++){
+      const c=hm[s][o],x=L+o*CW,ratio=c.total/maxHit,bg=c.total?hmColor(ratio):'#171310';
+      const inWin=s===3?(o===activeW+1||o===activeW+2):(o>=activeW&&o<=activeW+3);
+      const stroke=inWin?(s===3?'#6FB3F2':'#48C78E'):(o===0?'#594F40':'#2E2620');
+      const sw=inWin?'1.8':'0.8';
+      const darkText=c.total>0&&ratio>0.62;
+      const ntName=so(c.midi);
+      h+=`<rect x="${x.toFixed(1)}" y="${y}" width="${(CW-3).toFixed(1)}" height="${RH}" rx="5" fill="${bg}" stroke="${stroke}" stroke-width="${sw}"/>`;
+      h+=`<text x="${(x+(CW-3)/2).toFixed(1)}" y="${y+(c.total?12.5:19)}" text-anchor="middle" font-size="9.5" font-weight="700" fill="${darkText?'#16110A':'#EFE4CE'}">${ntName}</text>`;
+      if(c.total){
+        const tag=c.thumb?'T':c.barre?'B':c.ring?'R':(o===0?'O':'');
+        h+=`<text x="${(x+(CW-3)/2).toFixed(1)}" y="${y+24.5}" text-anchor="middle" font-size="9" font-weight="700" fill="${darkText?'#1E150F':'#FFE4C9'}">×${c.total}${tag?' '+tag:''}</text>`;
+      }
+    }
+  });
+  const cur=tabMapCur>=0&&staffNotes[tabMapCur]&&!staffNotes[tabMapCur].miss?staffNotes[tabMapCur]:null;
+  if(cur){
+    const y=top+(cur.s-1)*(RH+gap),x=L+Math.max(0,Math.min(14,cur.off|0))*CW;
+    h+=`<rect x="${(x-1).toFixed(1)}" y="${y-1}" width="${(CW-1).toFixed(1)}" height="${RH+2}" rx="6" fill="none" stroke="#FFFFFF" stroke-width="2.2"/>`;
+  }
+  svg.setAttribute('viewBox','0 0 680 124');
+  svg.innerHTML=h;
+  if(st){
+    const pTxt=st.fitsInOnePosition?'1 fixed position (0 jumps)':`${st.positionsUsed} pos · ${st.jumpCount} jump${st.jumpCount===1?'':'s'}`;
+    const s3Txt=st.s3Total?` · S3: ${st.s3Open} open, ${st.s3Thumb} thumb${st.s3Barre?', '+st.s3Barre+' barre':''}`:'';
+    $('tmSub').textContent=`${pTxt} · Ease ${st.score}/100 · Box ${posTag(activeW)} (frets ${activeW}–${activeW+3})${s3Txt}`;
+  }else{
+    $('tmSub').textContent=`Showing 4-finger box at ${posTag(activeW)} (frets ${activeW}–${activeW+3})`;
+  }
+  // Clickable position timeline chips
+  if(tl){
+    if(segs.length){
+      tl.hidden=false;tl.innerHTML='';
+      segs.slice(0,18).forEach((sg,si)=>{
+        if(si>0&&sg.jumpFrom){
+          const ar=document.createElement('span');ar.className='tm-jmp '+sg.jumpFrom.ease;
+          ar.textContent=`→ ${sg.jumpFrom.ease}`;tl.appendChild(ar);
+        }
+        const b=document.createElement('button');b.type='button';b.className='tm-seg';
+        b.setAttribute('aria-pressed',String(sg.w===activeW));
+        b.innerHTML=`<span>${sg.label?escH(sg.label)+': ':''}Pos ${sg.posTag}</span><small>${sg.noteCount}n</small>`;
+        b.onclick=()=>{tmSelWin=sg.w;tabMapPaint()};
+        tl.appendChild(b);
+      });
+      if(segs.length>18){const m=document.createElement('span');m.className='tm-sub';m.textContent=`+${segs.length-18} more`;tl.appendChild(m)}
+    }else{tl.hidden=true;tl.innerHTML=''}
+  }
+  tabMapFor=staffNotes;
+  ctxUpdate();
+}
 function renderStaff(){queueMicrotask(tabMapPaint);
   const el=$('staff');el.innerHTML='';staffRows=[];
   if(!staffNotes.length){el.innerHTML='<p class="msg">No notes yet. Open a melody from Songs, or write one under Edit the tab.</p>';return}
@@ -9267,15 +9834,14 @@ function renderStaff(){queueMicrotask(tabMapPaint);
   staffBars=KTabLayout.barNotes(bars).map((x,i)=>({...x,b:bars[i]}));
   const lines=KTabLayout.toLines(bars,per);
   const W=Math.max(200,boxW-(ph?0:36))/sc,L=ph?18:24,PAD=14,bw=(W-L-3)/per,names=!!viewOpt.names,dots=viewOpt.dots!==false;{const lg=$('tabLegend').querySelector('.lg-dot');if(lg)lg.hidden=!dots}
-  const top=ph&&!bars.some(b=>b.marks.some(m=>m.sec!=null))?2:16,tabTop=top,posY=tabTop+11,lineY=s=>tabTop+(ph?26:28)+(s-1)*(ph?22:25);
+  const top=ph&&!bars.some(b=>b.marks.some(m=>m.sec!=null))?2:16,tabTop=top,posY=tabTop+11,lineY=s=>tabTop+(ph?26:28)+(s-1)*(ph?24:25);
   const H=lineY(3)+16+(names?16:0);
   const noteX=[];let lastSec=null;
-  // phones: one note size for the whole song, set by its closest notes
-  let phR=12;if(ph)bars.forEach(b=>{const t=b.events.filter(e=>!e.cont).map(e=>e.start);for(let k=1;k<t.length;k++)phR=Math.min(phR,(t[k]-t[k-1])/b.cell*(bw-2*PAD)/2-1)});phR=Math.max(10,phR);
   lines.forEach((line,li)=>{
     const bx=j=>L+j*bw,xIn=(b,j,t)=>bx(j)+PAD+((b.offset+t)/b.cell)*(bw-2*PAD);
     let gap=Infinity;line.forEach((b,j)=>{const xs=b.events.filter(e=>!e.cont).map(e=>xIn(b,j,e.start));for(let k=1;k<xs.length;k++)gap=Math.min(gap,xs[k]-xs[k-1])});
-    const R=ph?phR:Math.max(8,Math.min(12,gap/2-1)),FS=Math.max(11,R+1);
+    const R=ph?Math.max(6.5,Math.min(11.5,gap/2-1.2)):Math.max(8,Math.min(12,gap/2-1)),FS=Math.max(ph?9.5:11,Math.round(R+1));
+    let lastPosX=-999;
     const endX=bx(line.length),lastLine=li===lines.length-1;
     let h=`<svg viewBox="0 0 ${W.toFixed(1)} ${H}" role="${ph?'group':'img'}" aria-label="${line.length>1?'Bars '+line[0].n+' to '+line[line.length-1].n:'Bar '+line[0].n}">`;
     // phones: tap a bar to start from it (and to loop it)
@@ -9303,7 +9869,7 @@ function renderStaff(){queueMicrotask(tabMapPaint);
       }else{
         if(from<0)from=e.ni;to=e.ni;noteX[e.ni]={li,x};
         const y=lineY(n.s),col=n.f?`var(--f${n.f})`:'var(--surface)';
-        if(n.showPos)h+=`<text x="${ph?Math.max(x,bx(j)+29):x}" y="${posY}" text-anchor="middle" font-size="${ph?12:11}" fill="var(--accent)" font-weight="600">[${posTag(n.w)}]</text>`;
+        if(n.showPos){const px=ph?Math.max(x,bx(j)+28):x;if(!ph||px-lastPosX>=26){h+=`<text x="${px}" y="${posY}" text-anchor="middle" font-size="${ph?10.5:11}" fill="var(--accent)" font-weight="600">[${posTag(n.w)}]</text>`;lastPosX=px}}
         if(e.dur>1||e.tieOut)all.forEach(a=>{const ey=lineY(a.s);if(xe>x+8)h+=`<line x1="${x+8}" y1="${ey}" x2="${xe}" y2="${ey}" stroke="${a.f?`var(--f${a.f})`:'var(--muted)'}" stroke-width="5" stroke-linecap="round" opacity=".45"/>`});
         const ex=n.ex||[];
         if(ex.length){const ys=all.map(a=>lineY(a.s));h+=`<line x1="${x}" y1="${Math.min(...ys)}" x2="${x}" y2="${Math.max(...ys)}" stroke="var(--muted)" stroke-width="2.5" stroke-linecap="round"/>`}
@@ -9485,10 +10051,10 @@ $('tabInput').addEventListener('input',onTabInput);
 $('tabRecNo').onclick=()=>{$('tabRec').hidden=true};
 $('adoptConv').onclick=()=>{if(!convToks||convToks.some(t=>t.miss))return;$('tabInput').value=convToks.map(tokText).join(' ');tabTuning={...tuning};renderTabs();saveDraft()};
 $('findTabTuning').onclick=()=>{
-  const {toks}=parseTab($('tabInput').value);const P=tabPitches(toks,tabTuning||tuning).map(p=>p.m);if(!P.length)return;
-  const list=allTunings().map(t=>{const r=fingerMelody(P,t);return {t,r,score:r.cost+dist(t,tuning)*0.25}}).filter(x=>x.r.toks).sort((a,b)=>a.score-b.score);
-  const top=list.slice(0,6).map(x=>{const n=x.r.toks.filter(t=>t.pos!=null).length;x.note=n<=1?'one position':(n-1)+' position change'+(n>2?'s':'');return x});
-  renderSuggestions($('tabSugg'),top,t=>{tuning={...t};refresh()});
+  const mel=songMel||KCore.melFromTab($('tabInput').value,tabTuning||tuning);if(!mel.length)return;
+  const recs=recommendFor({mel},{limit:6});
+  const top=recs.map(x=>{const st=x.stats||{},mv=st.jumpCount!=null?st.jumpCount:moves(x.f.r);const octT=x.oct?` (${octWords(x.oct)})`:'';const note=(mv===0?'1 position':mv+' position change'+(mv>1?'s':''))+(st.score!=null?` · ${st.score}/100`:'')+octT;return {t:x.t,note}});
+  renderSuggestions($('tabSugg'),top,t=>{tuning={...t};songPosLock=null;refresh()});
 };
 
 /* ---------- public-domain melodies (pitch, beats) ---------- */
@@ -9508,9 +10074,9 @@ const LIB=[
  {"title":"Attack","by":"Attack on Titan · your sheet","keep":true,"tempo":150,"tuning":{"1":55,"2":59,"3":52},"desc":"Piano right-hand arrangement with Theme, Climb, and Second theme.","n":[[74,0.5,"Theme",false],[74,0.5],[77,0.5],[76,1],[72,0.5],[72,0.5],[74,1],[74,0.5],[77,0.5],[76,1],[72,1.5],[81,1],[77,0.5],[79,1],[76,1],[77,1],[74,1],[76,1],[72,1.5],[81,1],[77,0.5],[79,1],[76,1],[77,1],[76,1],[74,1],[72,1.5],[84,1,"Climb",false],[80,0.5],[82,1],[79,1],[80,1],[77,1],[79,1],[75,1.5],[84,1],[80,0.5],[82,1],[79,1],[80,1],[79,1],[77,1],[76,1.5],[59,0.5],[62,0.5],[65,0.5],[68,0.5],[67,0.5],[71,0.5],[74,0.5],[76,0.5],[69,1,"Second theme",false],[72,0.5],[74,1],[71,1],[72,1],[69,1],[71,1],[67,1.5],[76,1],[72,0.5],[74,1],[71,1],[72,1],[71,1],[69,1],[67,1.5],[76,1],[72,0.5],[74,1],[71,1],[72,1],[69,1],[71,1],[67,1.5],[76,1],[72,0.5],[74,1],[71,1],[72,1],[69,1],[71,1],[67,1.5],[76,1,"Refrain",false,null,[76,72]],[72,0.5],[74,1],[71,1],[72,1],[69,1],[71,1],[67,1.5],[76,1],[72,0.5],[74,1],[71,1],[72,1],[69,1],[71,1],[67,1.5],[76,1,null,false,null,[76,72]],[72,0.5],[74,1],[71,1],[72,1],[69,1],[71,1],[67,1.5],[76,1],[72,0.5],[74,1],[71,1],[72,1],[71,1],[69,1],[67,1.5],[69,1.5,"Bridge",false],[69,0.5],[69,0.5],[69,0.5],[71,0.5],[72,0.5],[71,0.5],[69,0.5],[67,2],[64,0.5],[64,0.5],[69,1],[64,0.5],[69,0.5],[71,1],[64,0.5],[71,0.5],[72,1],[64,0.5],[73,0.5],[73,1.5],[74,0.5],[74,0.5],[74,0.5],[74,0.5],[69,1],[74,1],[72,1],[72,0.5],[72,0.5],[67,1],[72,1],[74,1],[74,0.5],[74,0.5],[74,0.5],[70,1],[74,1],[74,1.5],[73,1],[73,1.5],[74,0.5,"Return",false],[74,0.5],[77,0.5],[76,1],[72,1],[74,1],[74,0.5],[77,0.5],[76,1],[72,1.5],[74,0.5],[74,0.5],[77,0.5],[76,1],[74,0.5],[72,0.5],[74,1],[72,1],[69,1],[72,1.5],[74,0.5],[74,0.5],[77,0.5],[76,1],[72,1],[74,1],[74,0.5],[77,0.5],[76,1],[72,1.5],[74,0.5],[74,0.5],[77,0.5],[76,1],[74,0.5],[72,0.5],[72,0.5],[75,0.5],[81,1],[79,1],[81,1.5],[81,4,null,false,null,[81,77,74]]]},
  {"title":"Dracula","by":"Your sheet · easy piano","keep":true,"tempo":120,"tuning":{"1":50,"2":57,"3":47},"desc":"Full arrangement with Intro, Verse, Refrain, and Chorus.","n":[[66,0.5,"Intro",false],[63,0.5],[66,0.5],[67,0.5],[69,2],[71,0.5],[69,0.5],[67,0.5],[66,0.5],[62,0.5],[64,1.5],[66,0.5],[63,0.5],[66,0.5],[67,0.5],[69,2],[71,0.5],[69,0.5],[67,0.5],[66,0.5],[62,0.5],[64,3.5],[71,4,null,false,null,[71,66,62]],[72,4,null,false,null,[72,67,64]],[71,3,null,false,null,[71,66,62]],[69,1,null,false,null,[69,66,62]],[72,4,null,false,null,[72,67,64]],[71,4,null,false,null,[71,66,63]],[72,4,null,false,null,[72,67,64]],[75,3,null,false,null,[75,69,66]],[75,1,null,false,null,[75,69,66]],[76,3.5,null,false,null,[76,71,67]],[59,0.5],[64,0.5,"Verse",false],[64,0.5],[64,0.5],[67,0.5],[69,0.5],[69,0.5],[66,0.5],[66,0.5],[64,0.5],[64,0.5],[64,0.5],[66,0.5],[64,1.5],[59,0.5],[64,0.5],[64,0.5],[64,0.5],[67,0.5],[69,0.5],[69,0.5],[66,0.5],[66,0.5],[64,0.5],[64,0.5],[64,0.5],[66,0.5],[64,1.5],[59,0.5],[64,0.5],[64,0.5],[64,0.5],[67,0.5],[69,0.5],[69,0.5],[66,0.5],[66,0.5],[64,0.5],[64,0.5],[64,0.5],[66,0.5],[64,2],[74,0.5,null,false,null,[74,67]],[72,0.5],[71,0.5],[71,0.5],[71,0.5],[67,0.5],[67,0.5],[67,0.5],[66,1],[64,1],[66,1],[71,1],[74,1,"Refrain",false,null,[74,71,66]],[78,0.5],[79,0.5],[78,0.5],[74,0.5],[74,0.5],[71,0.5],[72,0.5,null,false,null,[72,67]],[74,0.5],[76,3],[74,1,null,false,null,[74,71,66]],[78,0.5],[79,0.5],[78,0.5],[74,0.5],[74,0.5],[71,0.5],[72,0.5,null,false,null,[72,67]],[74,0.5],[76,2],[74,1],[74,1,null,false,null,[74,71,66]],[78,0.5],[79,0.5],[78,0.5],[74,0.5],[74,0.5],[71,0.5],[72,0.5,null,false,null,[72,67]],[74,0.5],[76,2.5],[71,0.5],[75,0.5,null,false,null,[75,71,69]],[76,0.5],[78,2.5],[71,0.5],[76,0.5,null,false,null,[76,71]],[78,0.5],[79,2.5],[71,0.5],[71,1,"Chorus",false,null,[71,67,64]],[69,0.75],[67,0.25],[66,1,null,false,null,[66,62]],[67,1,null,false,null,[67,62]],[66,0.5],[62,0.5],[64,1,null,false,null,[64,60]],[64,0.5],[66,0.5],[67,0.5],[69,0.5],[71,1,null,false,null,[71,67,64]],[69,0.75],[67,0.25],[66,1,null,false,null,[66,62]],[67,1,null,false,null,[67,62]],[66,0.5],[62,0.5],[64,1,null,false,null,[64,60]],[64,0.5],[66,0.5],[67,0.5],[69,0.5],[71,1,null,false,null,[71,67,64]],[69,0.75],[67,0.25],[74,1,null,false,null,[74,66]],[69,1,null,false,null,[69,62]],[69,0.5],[67,0.5],[69,1,null,false,null,[69,66,62]],[69,0.5],[71,0.5],[64,0.5],[66,0.5],[71,1,null,false,null,[71,67,64]],[69,0.75],[67,0.25],[66,1,null,false,null,[66,62]],[67,1],[66,0.5],[62,0.5],[64,1,null,false,null,[64,60]],[64,0.5],[66,0.5],[67,0.5],[69,0.5],[66,0.5],[62,0.5],[64,3,null,false,null,[64,60]]]},
  {"title":"Will I See You Again","by":"Thee Sacred Souls · your sheet","keep":true,"tempo":85,"tuning":{"1":55,"2":59,"3":52},"desc":"Right-hand melody and chords from your sheet.","n":[[74,0.25,null,false,null,[74,69,65]],[76,0.25],[74,0.25],[72,0.25],[69,0.5],[76,2.5,null,false,null,[76,69,65]],[74,0.25,null,false,null,[74,69,65]],[76,0.25],[74,0.25],[72,0.25],[69,0.5],[76,2.5,null,false,null,[76,69,65]],[64,0.25],[67,0.25],[71,0.25],[76,0.25],[71,0.5],[76,2.5,null,false,null,[76,67,64]],[64,0.25],[67,0.25],[71,0.25],[76,1.25,null,false,null,[76,67,64]],[71,0.5,null,false,null,[71,67]],[67,0.5],[67,0.5,null,false,null,[67,64]],[64,0.5],[69,1,"Verse 1",false,null,[69,65,60]],[60,0.75,null,false,null,[60,57]],[69,0.25],[76,0.25],[77,0.25],[76,0.25],[74,0.25],[74,0.5,null,false,null,[74,69,65]],[72,0.25],[72,0.25],[74,0.75],[72,0.25],[74,0.25,null,false,null,[74,69,65]],[76,0.25],[69,1.75],[76,0.75],[67,0.5,null,false,null,[67,62]],[69,0.5],[67,0.5,null,false,null,[67,62,59]],[69,0.25],[67,1.25],[64,0.75,null,false,null,[64,62,59]],[67,0.25],[67,0.5,null,false,null,[67,62,59]],[69,0.5],[67,0.5,null,false,null,[67,62,59]],[69,0.25],[67,2.25],[69,1,null,false,null,[69,65,60]],[65,1,null,false,null,[65,60,57]],[76,0.25],[77,0.25],[76,0.25],[74,0.25],[74,0.25,null,false,null,[74,69,65]],[74,0.25],[72,0.5],[74,0.75,null,false,null,[74,69]],[72,0.25],[74,0.25,null,false,null,[74,69,65]],[76,0.25],[69,1.5],[74,0.25,null,false,null,[74,69,65]],[76,0.75],[67,0.5],[69,0.5],[67,0.5,null,false,null,[67,62,59]],[69,0.25],[67,2],[67,0.25],[67,0.5],[69,0.5],[67,0.5,null,false,null,[67,62,59]],[69,0.25],[67,1.25],[74,0.5,null,false,null,[74,71]],[84,1,null,false,null,[84,81,77]],[81,1,"Pre-chorus",false,null,[81,77,74]],[84,1,null,false,null,[84,81,77]],[79,0.5],[79,0.5,null,false,null,[79,74,69]],[81,0.5],[84,0.5,null,false,null,[84,81,77]],[86,0.25],[84,1.75,null,false,null,[84,81,77]],[83,0.5,null,false,null,[83,79]],[83,0.5,null,false,null,[83,79,74]],[83,0.5,null,false,null,[83,79]],[83,0.5,null,false,null,[83,79,74]],[79,0.5],[79,0.25,null,false,null,[79,74,71]],[81,0.5],[83,1.25],[79,0.5,null,false,null,[79,74,71]],[83,0.5],[83,0.5],[79,0.5],[79,0.25,null,false,null,[79,74,71]],[81,0.5],[83,0.5],[79,0.5],[76,0.25],[79,0.25,null,false,null,[79,74,71]],[76,0.5],[81,1.25,null,false,null,[81,77,74]],[84,0.5,"Chorus",false,null,[84,77,74]],[84,0.5,null,false,null,[84,77,74]],[84,0.5,null,false,null,[84,77,74]],[84,0.5,null,false,null,[84,77,74]],[84,0.5,null,false,null,[84,77,74]],[83,2,null,false,null,[83,77,74]],[76,1.5,null,false,null,[76,69]],[84,0.5,null,false,null,[84,77,74]],[84,0.5,null,false,null,[84,77,74]],[83,0.5,null,false,null,[83,79,76]],[81,0.5,null,false,null,[81,77,74]],[76,0.5,null,false,null,[76,71]],[83,0.25,null,false,null,[83,79,76]],[81,0.25,null,false,null,[81,77,74]],[83,2,null,false,null,[83,79,76]],[67,0.25],[71,0.25],[74,0.25],[76,0.25],[67,0.5],[76,2.5,null,false,null,[76,71,67]],[72,1,null,false,null,[72,69,65]],[84,0.5,null,false,null,[84,76]],[84,0.5,null,false,null,[84,76]],[84,0.5,null,false,null,[84,76]],[84,0.5,null,false,null,[84,77]],[84,0.5,null,false,null,[84,79]],[83,1,null,false,null,[83,79]],[84,2.5,null,false,null,[84,81]],[84,0.5,null,false,null,[84,77,74]],[84,0.5,null,false,null,[84,77,74]],[83,0.5,null,false,null,[83,79,76]],[81,0.5,null,false,null,[81,77,74]],[76,0.5,null,false,null,[76,71]],[83,0.25,null,false,null,[83,79,76]],[81,0.25,null,false,null,[81,77,74]],[83,2,null,false,null,[83,79,76]],[67,0.25],[71,0.25],[74,0.25],[76,0.25],[67,0.5],[76,2.5,null,false,null,[76,71,67]],[69,1,"Verse 2",false,null,[69,65,60]],[60,0.75,null,false,null,[60,57]],[74,0.25],[77,0.5],[76,0.5],[74,0.25,null,false,null,[74,69,65]],[74,0.25],[72,0.5],[74,0.5],[74,0.5],[74,0.25,null,false,null,[74,69,65]],[72,0.25],[74,0.25],[72,0.25],[74,0.5],[74,0.5],[74,0.25,null,false,null,[74,69,65]],[76,0.75],[71,1,null,false,null,[71,67,64]],[74,1,null,false,null,[74,71,67]],[77,0.5],[76,0.5],[74,0.25,null,false,null,[74,71,67]],[74,0.25],[74,0.25],[72,0.25],[74,0.5],[74,0.5],[74,0.25,null,false,null,[74,71,67]],[72,0.25],[74,0.25],[72,0.25],[74,0.5],[74,0.5],[74,0.25,null,false,null,[74,71,67]],[76,0.25],[74,0.25],[72,1.25,null,false,null,[72,69,65]],[72,0.5,null,false,null,[72,69,65]],[74,1.5],[72,0.5,null,false,null,[72,65]],[74,0.5],[74,0.5],[74,0.5],[74,0.5,null,false,null,[74,69,65]],[74,2],[76,1.5],[74,0.5,null,false,null,[74,71,67]],[76,0.5],[74,0.5],[76,0.5],[71,0.5,null,false,null,[71,67]],[76,0.5,null,false,null,[76,71]],[76,0.5,null,false,null,[76,71]],[76,0.5,null,false,null,[76,71]],[76,0.5,null,false,null,[76,71]],[76,2,null,false,null,[76,71,67]],[84,1,null,false,null,[84,81,77]],[81,1,"Pre-chorus 2",false,null,[81,77,74]],[84,1],[79,0.5],[79,0.5,null,false,null,[79,72,69]],[81,0.5],[84,0.5],[86,0.25],[84,1.75,null,false,null,[84,81,77]],[79,0.5],[79,0.5,null,false,null,[79,74,69]],[79,0.5],[79,0.5,null,false,null,[79,76]],[79,0.5],[79,0.25,null,false,null,[79,74,71]],[79,0.5],[79,0.5],[77,0.25],[76,0.5],[74,0.5,null,false,null,[74,71,67]],[79,0.5],[79,0.5,null,false,null,[79,76]],[79,0.5],[79,0.25,null,false,null,[79,74,71]],[81,0.5],[81,0.5],[79,0.5],[76,0.25],[79,0.25,null,false,null,[79,74,71]],[81,0.5],[81,1.25,null,false,null,[81,77,74]],[84,0.5,"Chorus 2",false,null,[84,77,74]],[84,0.5,null,false,null,[84,77,74]],[84,0.5,null,false,null,[84,77,74]],[84,0.5,null,false,null,[84,77,74]],[84,0.5,null,false,null,[84,77,74]],[83,2,null,false,null,[83,77,74]],[76,1.5,null,false,null,[76,69]],[84,0.5,null,false,null,[84,77,74]],[84,0.5,null,false,null,[84,77,74]],[83,0.5,null,false,null,[83,79,76]],[81,0.5,null,false,null,[81,77,74]],[76,0.5,null,false,null,[76,71]],[83,0.25,null,false,null,[83,79,76]],[81,0.25,null,false,null,[81,77,74]],[83,2,null,false,null,[83,79,76]],[67,0.25],[71,0.25],[74,0.25],[76,0.25],[67,0.5],[76,2.5,null,false,null,[76,71,67]],[72,1,null,false,null,[72,69,65]],[84,0.5,null,false,null,[84,76]],[84,0.5,null,false,null,[84,76]],[84,0.5,null,false,null,[84,76]],[84,0.5,null,false,null,[84,77]],[84,0.5,null,false,null,[84,79]],[83,1,null,false,null,[83,79]],[84,2.5,null,false,null,[84,81]],[84,0.5,null,false,null,[84,77,74]],[84,0.5,null,false,null,[84,77,74]],[83,0.5,null,false,null,[83,79,76]],[81,0.5,null,false,null,[81,77,74]],[76,0.5,null,false,null,[76,71]],[83,0.25,null,false,null,[83,79,76]],[81,0.25,null,false,null,[81,77,74]],[83,2,null,false,null,[83,79,76]],[67,0.25],[71,0.25],[74,0.25],[76,0.25],[67,0.5],[76,2.5,null,false,null,[76,71,67]],[71,0.75,"Bridge",false,null,[71,67,64]],[72,0.25],[76,0.25],[74,0.25],[76,0.5],[76,0.5],[76,0.5],[76,0.25],[74,0.75],[72,0.75,null,false,null,[72,69]],[72,0.25],[74,0.25],[72,0.25],[74,0.5],[74,0.5],[74,0.5],[74,1],[71,0.75,null,false,null,[71,67,64]],[76,0.25],[79,0.25],[76,0.25],[79,0.5],[79,0.5],[81,0.5],[79,0.25],[76,0.75],[72,0.75,null,false,null,[72,69]],[72,0.25],[74,0.25],[72,0.25],[74,0.5],[74,0.5],[74,0.5],[74,0.5],[76,0.5],[76,0.5,null,false,null,[76,71,67]],[72,0.25],[72,0.25],[76,0.25],[74,0.25],[76,0.5],[76,0.5],[76,0.5],[76,0.25],[74,0.75],[72,0.75,null,false,null,[72,69]],[72,0.25],[74,0.25],[72,0.25],[74,0.5],[74,0.5],[74,0.5],[74,1],[71,0.75,null,false,null,[71,67,64]],[76,0.25],[79,0.25],[76,0.25],[79,0.5],[79,0.5],[81,0.5],[79,0.25],[76,0.75],[72,0.75,null,false,null,[72,69]],[76,0.25],[79,0.25],[77,0.25],[76,0.5],[79,0.5],[79,0.5],[79,0.5],[84,1,null,false,null,[84,79,76]],[79,0.5,null,false,null,[79,76]],[79,0.5,null,false,null,[79,76]],[79,0.5,null,false,null,[79,76]],[79,0.5,null,false,null,[79,76]],[79,0.5,null,false,null,[79,76]],[81,0.5,null,false,null,[81,77]],[84,0.5,null,false,null,[84,81,77]],[86,0.25],[84,0.75],[84,1.25],[79,0.25],[77,0.25],[76,0.25],[74,0.25],[72,0.25],[76,0.5],[76,0.5,"Chorus 3",false,null,[76,72,69]],[72,0.5],[84,0.5,null,false,null,[84,77,74]],[84,0.5,null,false,null,[84,77,74]],[84,0.5,null,false,null,[84,77,74]],[84,0.5,null,false,null,[84,77,74]],[84,0.5,null,false,null,[84,77,74]],[83,2,null,false,null,[83,77,74]],[81,0.75],[76,0.75],[84,0.5,null,false,null,[84,77,74]],[84,0.5,null,false,null,[84,77,74]],[83,0.5,null,false,null,[83,79,76]],[81,0.5,null,false,null,[81,77,74]],[76,0.5,null,false,null,[76,71]],[83,0.25,null,false,null,[83,79,76]],[81,0.25,null,false,null,[81,77,74]],[83,2,null,false,null,[83,79,76]],[67,0.25],[71,0.25],[74,0.25],[76,0.25],[67,0.5],[79,0.75],[77,0.75],[76,0.75],[74,0.75],[72,0.5],[84,0.5,null,false,null,[84,77,74]],[84,0.5,null,false,null,[84,77,74]],[84,0.5,null,false,null,[84,77,74]],[84,0.5,null,false,null,[84,77,74]],[84,0.5,null,false,null,[84,77,74]],[83,3.5,null,false,null,[83,77,74]],[84,0.5,null,false,null,[84,77,74]],[84,0.5,null,false,null,[84,77,74]],[83,0.5,null,false,null,[83,79,76]],[81,0.5,null,false,null,[81,77,74]],[76,0.5,null,false,null,[76,71]],[83,0.25,null,false,null,[83,79,76]],[81,0.25,null,false,null,[81,77,74]],[83,2,null,false,null,[83,79,76]],[67,0.25],[71,0.25],[74,0.25],[76,0.5],[79,0.5],[79,0.25],[79,0.5],[77,0.25],[76,0.25],[77,0.5],[79,0.5],[79,0.5,null,false,null,[79,76,72]],[77,0.5],[84,0.5,null,false,null,[84,77,74]],[84,0.5,null,false,null,[84,77,74]],[84,0.5,null,false,null,[84,77,74]],[84,0.5,null,false,null,[84,77,74]],[84,0.5,null,false,null,[84,77,74]],[83,2,null,false,null,[83,77,74]],[81,0.75],[76,0.75],[84,0.5,null,false,null,[84,77,74]],[84,0.5,null,false,null,[84,77,74]],[83,0.5,null,false,null,[83,79,76]],[81,0.5,null,false,null,[81,77,74]],[76,0.5,null,false,null,[76,71]],[83,0.25,null,false,null,[83,79,76]],[81,0.25,null,false,null,[81,77,74]],[83,2,null,false,null,[83,79,76]],[67,0.25],[71,0.25],[74,0.25],[76,0.25],[67,0.5],[81,0.75],[76,0.75],[74,0.5],[72,0.5],[72,1,null,false,null,[72,69,65]],[84,0.5,null,false,null,[84,76]],[84,0.5,null,false,null,[84,76]],[84,0.5,null,false,null,[84,76]],[84,0.5,null,false,null,[84,77]],[84,0.5,null,false,null,[84,79]],[83,1,null,false,null,[83,79]],[84,2.5,null,false,null,[84,81]],[84,0.5,null,false,null,[84,77,74]],[84,0.5,null,false,null,[84,77,74]],[83,0.5,null,false,null,[83,79,76]],[81,0.5,null,false,null,[81,77,74]],[76,0.5,null,false,null,[76,71]],[83,0.25,null,false,null,[83,79,76]],[81,0.25,null,false,null,[81,77,74]],[83,2,null,false,null,[83,79,76]],[67,0.25],[71,0.25],[74,0.25],[76,0.25],[67,0.5],[76,2.5,null,false,null,[76,71,67]],[69,2.5,"Outro",false,null,[69,65]],[76,0.5,null,false,null,[76,72,69]],[74,0.5],[72,0.5,null,false,null,[72,69]],[71,1.5,null,false,null,[71,65,62]],[72,0.5,null,false,null,[72,69]],[74,0.75,null,false,null,[74,69]],[72,0.75,null,false,null,[72,69]],[74,0.5,null,false,null,[74,69]],[71,4,null,false,null,[71,67,64]],[74,1.5,null,false,null,[74,71,67]],[72,0.25],[74,0.25],[71,0.75,null,false,null,[71,67,62]],[72,0.125],[74,0.125],[71,0.5],[67,0.5],[69,3,null,false,null,[69,65]],[69,0.5,null,false,null,[69,65]],[69,0.5,null,false,null,[69,65]],[69,2,null,false,null,[69,65]],[72,0.6667],[71,0.6667],[69,0.6667],[71,1.5,null,false,null,[71,67,64]],[74,0.5,null,false,null,[74,71,67]],[71,6,null,false,null,[71,67,64]]]},
- {"title":"Blue Bird","by":"Your sheet · A major","keep":true,"tempo":120,"tuning":{"1":55,"2":59,"3":52},"desc":"Right-hand melody from your sheet in A major.","n":[[61,0.5],[66,0.5],[68,0.5],[69,2],[68,2],[66,2.5],[61,0.5],[66,0.5],[68,0.5],[69,2],[71,1],[69,1],[71,1],[73,1.5],[61,0.5],[66,0.5],[68,0.5],[69,2],[68,2],[66,2.5],[66,0.5],[73,0.5],[71,1],[66,0.5],[73,0.5],[71,1],[64,0.5],[64,1],[66,0.5],[66,6],[61,0.5],[66,0.5],[68,0.5],[69,0.5],[61,0.5],[69,0.5],[68,1],[66,0.5],[64,0.5],[64,0.5],[66,0.5],[66,2],[61,0.5],[61,0.5],[61,0.5],[62,0.5],[64,0.5],[66,0.5],[64,1],[64,0.5],[64,0.5],[64,0.5],[66,0.5],[68,0.5],[69,0.5],[68,1],[61,0.5],[66,0.5],[68,0.5],[69,0.5],[61,0.5],[69,0.5],[68,1],[66,0.5],[64,1],[64,1],[66,0.5],[66,1],[61,0.5],[61,0.5],[61,0.5],[62,1],[69,1],[68,1],[66,1],[66,4],[69,2],[68,2],[66,2.5],[61,0.5],[66,0.5],[68,0.5],[69,2],[71,1],[69,0.5],[71,0.5],[73,2.5],[61,0.5],[66,0.5],[68,0.5],[69,2],[68,2],[66,2.5],[66,0.5],[73,0.5],[71,1],[66,0.5],[73,0.5],[71,1],[64,0.5],[64,1],[66,0.5],[66,2],[66,0.5],[73,0.5],[71,1],[66,0.5],[73,0.5],[71,1],[64,0.5],[64,1.5],[66,0.5],[66,3]]},
+ {"title":"Blue Bird","by":"Your sheet · A major","keep":true,"tempo":120,"desc":"Right-hand melody from your sheet in A major.","n":[[61,0.5],[66,0.5],[68,0.5],[69,2],[68,2],[66,2.5],[61,0.5],[66,0.5],[68,0.5],[69,2],[71,1],[69,1],[71,1],[73,1.5],[61,0.5],[66,0.5],[68,0.5],[69,2],[68,2],[66,2.5],[66,0.5],[73,0.5],[71,1],[66,0.5],[73,0.5],[71,1],[64,0.5],[64,1],[66,0.5],[66,6],[61,0.5],[66,0.5],[68,0.5],[69,0.5],[61,0.5],[69,0.5],[68,1],[66,0.5],[64,0.5],[64,0.5],[66,0.5],[66,2],[61,0.5],[61,0.5],[61,0.5],[62,0.5],[64,0.5],[66,0.5],[64,1],[64,0.5],[64,0.5],[64,0.5],[66,0.5],[68,0.5],[69,0.5],[68,1],[61,0.5],[66,0.5],[68,0.5],[69,0.5],[61,0.5],[69,0.5],[68,1],[66,0.5],[64,1],[64,1],[66,0.5],[66,1],[61,0.5],[61,0.5],[61,0.5],[62,1],[69,1],[68,1],[66,1],[66,4],[69,2],[68,2],[66,2.5],[61,0.5],[66,0.5],[68,0.5],[69,2],[71,1],[69,0.5],[71,0.5],[73,2.5],[61,0.5],[66,0.5],[68,0.5],[69,2],[68,2],[66,2.5],[66,0.5],[73,0.5],[71,1],[66,0.5],[73,0.5],[71,1],[64,0.5],[64,1],[66,0.5],[66,2],[66,0.5],[73,0.5],[71,1],[66,0.5],[73,0.5],[71,1],[64,0.5],[64,1.5],[66,0.5],[66,3]]},
  {"title":"Let It Happen","by":"Tame Impala · your sheet","keep":true,"tempo":125,"tuning":{"1":50,"2":57,"3":47},"desc":"Melody imported from your MusicXML sheet.","n":[[63,1],[70,1],[78,1],[78,1],[78,0.5],[77,0.5],[75,0.5],[71,0.5],[75,1],[66,0.5],[73,0.5],[68,1],[61,0.5],[68,0.5],[73,1],[73,0.5],[68,0.5],[73,0.5],[75,0.5],[70,0.5],[66,0.5],[73,1],[75,1],[78,1],[78,1],[78,1],[78,1],[78,0.5],[77,0.5],[75,0.5],[71,0.5],[75,1],[66,0.5],[73,0.5],[68,1.5],[68,0.5],[73,0.5],[61,0.5],[73,1],[73,0.5],[75,0.5],[69,1],[73,0.5],[66,0.5],[75,1],[69,1],[73,0.75],[73,0.75],[73,0.75],[73,0.75],[66,1],[73,0.75],[73,0.75],[73,0.75],[73,0.5],[61,0.25],[63,1],[73,0.75],[73,0.75],[72,0.75],[73,0.75],[64,1],[73,0.75],[73,0.75],[73,0.75],[73,0.75],[66,1],[73,0.75],[73,0.75],[73,0.75],[73,0.75],[63,1],[73,0.75],[73,0.75],[72,0.75],[73,0.75],[64,1],[73,0.75],[69,0.75],[71,0.5],[69,0.5],[68,0.5],[66,0.5],[68,0.5],[66,0.75],[61,0.75],[66,0.5],[64,0.5],[66,0.5],[68,0.5],[69,0.5],[68,1],[63,0.5],[68,1.5],[64,1],[64,1],[69,0.5],[71,0.5],[69,0.5],[68,0.5],[61,0.5],[68,0.5],[66,0.5],[66,0.25],[61,0.75],[66,0.75],[66,0.75],[64,1],[64,0.75],[66,0.25],[64,0.5],[63,0.5],[61,0.5],[59,0.5],[61,1],[64,1],[69,0.5],[71,0.5],[69,0.5],[68,0.5],[66,0.5],[68,0.5],[66,0.75],[61,0.75],[61,0.5],[66,0.5],[69,0.5],[68,0.5],[69,0.5],[68,1],[59,0.5],[68,0.75],[68,0.75],[69,1],[64,1],[69,0.5],[71,0.5],[69,0.5],[68,0.5],[66,0.5],[68,0.5],[66,0.5],[66,0.25],[61,0.75],[66,0.75],[66,0.5],[61,0.25]]},
- {"title":"G♯ minor arpeggios","by":"Your sheet · study","keep":true,"tempo":100,"tuning":{"1":50,"2":57,"3":47},"desc":"Arpeggio exercise imported from your MusicXML sheet.","n":[[56,0.5],[59,0.25],[63,0.5],[59,0.25],[56,0.5],[56,0.5],[59,0.25],[64,0.5],[59,0.25],[56,0.5],[58,0.5],[61,0.25],[66,0.5],[61,0.25],[58,0.5],[56,0.5],[59,0.25],[64,0.5],[59,0.25],[56,1],[75,0.5],[75,0.25],[75,0.5],[75,0.25],[76,0.25],[75,0.5],[73,0.25],[73,0.5],[75,0.25],[70,0.25],[70,0.3333],[70,0.3333],[70,0.3333],[70,0.3333],[73,0.3333],[71,0.3333],[70,0.3333],[70,0.3333],[70,0.3333],[70,0.5],[71,0.25],[70,0.25],[68,0.5],[75,0.5],[75,0.25],[75,0.5],[75,0.25],[76,0.25],[75,0.5],[73,0.25],[73,0.5],[75,0.25],[70,0.25],[70,0.3333],[70,0.3333],[70,0.3333],[70,0.3333],[73,0.3333],[71,0.3333],[70,0.3333],[70,0.3333],[70,0.3333],[70,0.5],[71,0.25],[70,0.25],[68,0.5],[75,0.5],[75,0.25],[75,0.5],[75,0.25],[76,0.25],[75,0.5],[73,0.25],[73,0.5],[75,0.25],[70,0.25],[70,1.6667],[70,0.3333],[70,0.3333],[73,0.3333],[71,0.3333],[70,0.5],[71,0.25],[70,0.25],[68,3.5],[70,0.25],[71,0.25],[70,1.75],[70,0.25],[70,0.5],[71,0.25],[73,0.75],[71,0.5]]},
+ {"title":"G♯ minor arpeggios","by":"Your sheet · study","keep":true,"tempo":100,"desc":"Arpeggio exercise imported from your MusicXML sheet.","n":[[56,0.5],[59,0.25],[63,0.5],[59,0.25],[56,0.5],[56,0.5],[59,0.25],[64,0.5],[59,0.25],[56,0.5],[58,0.5],[61,0.25],[66,0.5],[61,0.25],[58,0.5],[56,0.5],[59,0.25],[64,0.5],[59,0.25],[56,1],[75,0.5],[75,0.25],[75,0.5],[75,0.25],[76,0.25],[75,0.5],[73,0.25],[73,0.5],[75,0.25],[70,0.25],[70,0.3333],[70,0.3333],[70,0.3333],[70,0.3333],[73,0.3333],[71,0.3333],[70,0.3333],[70,0.3333],[70,0.3333],[70,0.5],[71,0.25],[70,0.25],[68,0.5],[75,0.5],[75,0.25],[75,0.5],[75,0.25],[76,0.25],[75,0.5],[73,0.25],[73,0.5],[75,0.25],[70,0.25],[70,0.3333],[70,0.3333],[70,0.3333],[70,0.3333],[73,0.3333],[71,0.3333],[70,0.3333],[70,0.3333],[70,0.3333],[70,0.5],[71,0.25],[70,0.25],[68,0.5],[75,0.5],[75,0.25],[75,0.5],[75,0.25],[76,0.25],[75,0.5],[73,0.25],[73,0.5],[75,0.25],[70,0.25],[70,1.6667],[70,0.3333],[70,0.3333],[73,0.3333],[71,0.3333],[70,0.5],[71,0.25],[70,0.25],[68,3.5],[70,0.25],[71,0.25],[70,1.75],[70,0.25],[70,0.5],[71,0.25],[73,0.75],[71,0.5]]},
 ];
 /* fit a melody into a tuning: the whole song moves only by octaves, never single notes */
 function reachOf(t){return {lo:Math.min(t[1],t[2],t[3]),hi:Math.max(t[1],t[2],t[3])+KCore.MAXW+3}}
@@ -9519,32 +10085,35 @@ const melPack=m=>m.map(x=>({p:x[0],b:x[1],sec:x[2]||null,sl:!!x[3]})),melUnpack=
 function melOf(n){return n.map(x=>[Array.isArray(x[5])&&x[5].length?x[5].slice():[x[0]],x[1],x[2]||null,!!x[3]])}
 function fitSong(sg,t,opts={}){
   const mel=melUnpack(sg.mel)||melOf(sg.n),pm=opts.playMode||fingerMode,hf=opts.harmonyFilter!=null?opts.harmonyFilter:harmonyOpt;
-  const r=KCore.fitMelody(mel,t,{oct:opts.oct,chordMode:pm==='struck'?'together':(opts.chordMode||'melody'),playMode:pm,harmonyFilter:hf,secOct:opts.secOct,partial:!!opts.partial,fast:!!opts.fast});
-  return r.toks?{sc:r.cost,sh:12*r.oct,oct:r.oct,r:{toks:r.toks,cost:r.cost},folded:0,mel}:null;
+  const r=KCore.fitMelody(mel,t,{oct:opts.oct,chordMode:pm==='struck'?'together':(opts.chordMode||'melody'),playMode:pm,harmonyFilter:hf,secOct:opts.secOct,partial:!!opts.partial,allowMargin:!!opts.allowMargin,ws:opts.ws,fast:!!opts.fast});
+  return r.toks?{sc:r.cost,sh:12*r.oct,oct:r.oct,r:{toks:r.toks,cost:r.cost},missing:r.missing||[],marginFit:!!r.marginFit,folded:0,mel}:null;
 }
-/* tunings that fit, best first (KCore.recommendTunings): every tuning that plays it as written, then whole-song
-   shifts (oct); least hand movement, outer strings at Si♭ or below, near the current tuning only as a tie-break */
+/* tunings that fit, best first (KCore.runTuningBrain / recommendTunings): every tuning that plays it as written, then whole-song
+   shifts (oct); 1-position fits first, 0-100 ease score, key harmony, and outer strings at Si♭ or below */
 function recommendFor(sg,opts={}){
   const mel=melUnpack(sg.mel)||melOf(sg.n),pm=opts.playMode||fingerMode,hf=opts.harmonyFilter!=null?opts.harmonyFilter:harmonyOpt;
-  const recs=KCore.recommendTunings(mel,{cur:tuning,lo:LO,hi:HI,limit:opts.limit||5,secOct:opts.secOct,playMode:pm,harmonyFilter:hf,closest:true});
-  return recs.map(x=>{const f=fitSong({mel},x.t,{oct:x.oct,chordMode:pm==='struck'?'together':(opts.chordMode||'melody'),playMode:pm,harmonyFilter:hf,secOct:opts.secOct,partial:!!x.misses,fast:true});return f?{t:x.t,oct:x.oct,sc:x.score,f,misses:x.misses||0}:null}).filter(Boolean);
+  const recs=KCore.recommendTunings(mel,{cur:tuning,lo:LO,hi:HI,limit:opts.limit||5,secOct:opts.secOct,playMode:pm,harmonyFilter:hf,closest:true,allowMargin:true,octaveShifts:opts.octaveShifts});
+  return recs.map(x=>{const f=fitSong({mel},x.t,{oct:x.oct,chordMode:pm==='struck'?'together':(opts.chordMode||'melody'),playMode:pm,harmonyFilter:hf,secOct:opts.secOct,partial:!!x.misses,allowMargin:true,fast:true});return f?{t:x.t,oct:x.oct,sc:x.score,easeScore:x.easeScore!=null?x.easeScore:(x.stats&&x.stats.score),stats:x.stats,segments:x.segments,f,misses:x.misses||0}:null}).filter(Boolean);
 }
 const moves=r=>Math.max(0,r.toks.filter(t=>t.pos!=null).length-1);
 const plural=(n,w)=>n+' '+w+(n===1?'':'s');
 let libOpen=null,lastFit=null;
-function openLib(sg,opts={}){const prevSong={songMel,songOct,songSecOct,chordMode,lastGood,lastGoodKey,curOct,songScore,songTs,songPickup};songScore=sg.score&&sg.score.bars&&sg.score.bars.length?sg.score:null;songTs=sg.ts||null;songPickup=sg.pickup||0;songMel=melUnpack(sg.mel)||melOf(sg.n);songOct=null;songSecOct={};chordMode=fingerMode==='struck'?'together':'melody';lastGood=null;lastGoodKey='';curOct=0;if(sg.keep)opts={...opts,keepKey:true};setSwing(sg.swing);if(sg.tempo){$('tempo').value=sg.tempo;$('tempoVal').textContent=sg.tempo}
-  if(!songMel.length){({songMel,songOct,songSecOct,chordMode,lastGood,lastGoodKey,curOct,songScore,songTs,songPickup}=prevSong);$('libMsg').className='msg err';$('libMsg').textContent=sg.title+' has no notes.';return false}
+function openLib(sg,opts={}){const prevSong={songMel,songOct,songSecOct,chordMode,lastGood,lastGoodKey,curOct,songScore,songTs,songPickup,songPosLock};songScore=sg.score&&sg.score.bars&&sg.score.bars.length?sg.score:null;songTs=sg.ts||null;songPickup=sg.pickup||0;songMel=melUnpack(sg.mel)||melOf(sg.n);songOct=null;songSecOct={};songPosLock=null;chordMode=fingerMode==='struck'?'together':'melody';lastGood=null;lastGoodKey='';curOct=0;if(sg.keep)opts={...opts,keepKey:true};setSwing(sg.swing);if(sg.tempo){$('tempo').value=sg.tempo;$('tempoVal').textContent=sg.tempo}
+  if(!songMel.length){({songMel,songOct,songSecOct,chordMode,lastGood,lastGoodKey,curOct,songScore,songTs,songPickup,songPosLock}=prevSong);$('libMsg').className='msg err';$('libMsg').textContent=sg.title+' has no notes.';return false}
   if(sg.tuning&&!opts.keepTuning){const st=safeT(sg.tuning);if(tuningKey(st)!==tuningKey(tuning)){tuning=st;renderTuning()}}
-  // the tab behind the song keeps every note: as written in this tuning, else a whole-song octave here, else the best tuning
-  const here=fitSong(sg,tuning,{...opts,oct:0,fast:true}),recs=recommendFor(sg,opts),rec=recs.find(x=>!x.misses);
+  // try as written in this tuning; if the new brain finds a strictly fewer-jump tuning at the same octave (or the song doesn't fit here), switch to it
+  const here=fitSong(sg,tuning,{...opts,oct:0,fast:true}),recs=recommendFor(sg,opts),rec=recs.find(x=>!x.misses)||recs.find(x=>KCore.isAcceptableFit(songMel.length,x.misses));
   let use=here,useT=tuning;
-  if(!use)use=fitSong(sg,tuning,{...opts,fast:true});
+  if(!sg.tuning&&!opts.keepTuning&&rec&&rec.oct===0&&(!here||moves(rec.f.r)<moves(here.r))){
+    use=rec.f;useT=rec.t;if(tuningKey(useT)!==tuningKey(tuning)){tuning={...useT};renderTuning()}
+  }
+  if(!use)use=fitSong(sg,tuning,{...opts,allowMargin:true,fast:true});
   if(!use&&rec){use=rec.f;useT=rec.t;if(!sg.tuning&&tuningKey(useT)!==tuningKey(tuning)){tuning={...useT};renderTuning()}}
   let meta=sg.n?sg.n.map(x=>({sec:x[2]||null,sl:!!x[3]})):null;
-  if(!use){const r=KCore.fitMelody(songMel,tuning,fitModeOpts({chordMode,partial:true,fast:true})),gone=new Set(r.missing.map(x=>x.i)); // nothing in range plays it whole
-    use={r:{toks:r.toks.filter(t=>!t.miss),cost:r.cost}};if(meta)meta=meta.filter((x,i)=>!gone.has(i))}
+  if(!use){const r=KCore.fitMelody(songMel,tuning,fitModeOpts({chordMode,partial:true,allowMargin:true,fast:true})),gone=new Set((r.missing||[]).map(x=>x.i)); // nothing in range plays it whole
+    use={r:{toks:(r.toks||[]).filter(t=>!t.miss),cost:r.cost}};if(meta)meta=meta.filter((x,i)=>!gone.has(i))}
   $('libMsg').textContent='';libOpen=sg;
-  $('tabInput').value=decorate(use.r.toks,meta).map(tokText).join(' ');
+  $('tabInput').value=decorate(use.r.toks,meta).map(tokText).filter(Boolean).join(' ');
   tabTuning={...useT};$('songTitle').value=sg.title;
   lastFit={folded:0,auto:false,title:sg.title};
   $('fitNote').hidden=true;
@@ -9688,8 +10257,9 @@ let store=null,songs=[],songsDocs=null;
 function lsGet(k){try{return JSON.parse(localStorage.getItem(k)||'null')}catch(e){return null}}
 function lsSet(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}
 function currentSong(title){const tt={...(tabTuning||tuning)};const mel=songMel||KCore.melFromTab($('tabInput').value,tt);
-  const shown=!shownAsWritten&&convToks&&!convToks.some(t=>t.miss);const so_=Object.keys(songSecOct).filter(k=>songSecOct[k]);
-  return {swing:player.swing,title,tuning:{...tuning},chords:$('chordInput').value,chordPins,tab:shown?convToks.map(tokText).join(' '):$('tabInput').value,tabTuning:shown?{...tuning}:tt,mel:melPack(mel),oct:songOct,secOct:so_.length?Object.fromEntries(so_.map(k=>[k,songSecOct[k]])):null,chordMode,updated:Date.now()}}
+  const missN=convToks?convToks.filter(t=>t.miss).length:0;
+  const shown=!shownAsWritten&&convToks&&KCore.isAcceptableFit(mel.length,missN);const so_=Object.keys(songSecOct).filter(k=>songSecOct[k]);
+  return {swing:player.swing,title,tuning:{...tuning},chords:$('chordInput').value,chordPins,tab:shown?convToks.map(tokText).filter(Boolean).join(' '):$('tabInput').value,tabTuning:shown?{...tuning}:tt,mel:melPack(mel),oct:songOct,secOct:so_.length?Object.fromEntries(so_.map(k=>[k,songSecOct[k]])):null,chordMode,updated:Date.now()}}
 function openSaved(sg,opts={}){chordPins=sg.chordPins||{};songScore=sg.score&&sg.score.bars&&sg.score.bars.length?sg.score:null;songTs=sg.ts||null;songPickup=sg.pickup||0;songMel=sg.mel&&sg.mel.length?melUnpack(sg.mel):null;lastGoodKey='';curOct=0;songOct=sg.oct??null;songSecOct=secOctOf(sg.secOct);chordMode=sg.chordMode||(songMel&&songMel.some(x=>x[0].length>1)?'together':'melody');lastGood=null;setSwing(sg.swing);if(sg.tempo){$('tempo').value=sg.tempo;$('tempoVal').textContent=sg.tempo}tuning=safeT(sg.tuning);tabTuning=normT(sg.tabTuning||sg.tuning);$('chordInput').value=sg.chords||'';$('tabInput').value=sg.tab||'';$('songTitle').value=sg.title;selChord=0;selShape=null;refresh();if(!opts.stay)setView(sg.tab&&!sg.chords?'tabs':'chords');saveDraft()}
 async function removeSong(sg){
   songs=songs.filter(x=>x!==sg);renderSongs();
@@ -9732,18 +10302,23 @@ function partialSaveWarning(title,missing,t){
 $('saveSong').onclick=async()=>{
   const title=$('songTitle').value.trim();const m=$('songMsg');
   if(!title){m.className='msg err';m.textContent='Give the song a name first.';return}
-  let partialWarn=false;
+  let partialWarn=false,marginNote='';
   const mel=songMel||KCore.melFromTab($('tabInput').value,tabTuning||tuning);
   if(mel.length){
-    const check=KCore.fitMelody(mel,tuning,{oct:songOct,chordMode,secOct:songSecOct,fast:true});
+    const check=KCore.fitMelody(mel,tuning,fitModeOpts({oct:songOct,chordMode,secOct:songSecOct,allowMargin:true,fast:true}));
     if(!check.toks){
       // try moving the whole song by octaves (e.g. an octave lower) first
-      const autoCheck=songOct!=null?KCore.fitMelody(mel,tuning,{chordMode,secOct:songSecOct,fast:true}):null;
+      const autoCheck=songOct!=null?KCore.fitMelody(mel,tuning,fitModeOpts({chordMode,secOct:songSecOct,allowMargin:true,fast:true})):null;
       if(autoCheck&&autoCheck.toks){
         songOct=autoCheck.oct;renderTabs();
+        if(autoCheck.marginFit&&autoCheck.missing&&autoCheck.missing.length){
+          marginNote=` (${mel.length-autoCheck.missing.length} of ${mel.length} notes in reach — within 3% margin)`;
+        }
       }else{
         partialWarn=true;
       }
+    }else if(check.marginFit&&check.missing&&check.missing.length){
+      marginNote=` (${mel.length-check.missing.length} of ${mel.length} notes in reach — within 3% margin)`;
     }
   }
   const ex=songs.find(x=>x.title.toLowerCase()===title.toLowerCase());
@@ -9755,7 +10330,7 @@ $('saveSong').onclick=async()=>{
       m.textContent=partialSaveWarning(title,0,tuning);
     }else{
       m.className='msg';
-      m.textContent=store||acct?(ex?'Updated "'+title+'".':'Saved "'+title+'".'):(ex?'Updated':'Saved')+' "'+title+'" in this browser.';
+      m.textContent=(store||acct?(ex?'Updated "'+title+'".':'Saved "'+title+'".'):(ex?'Updated':'Saved')+' "'+title+'" in this browser.')+marginNote;
     }}
   catch(e){m.className='msg err';m.textContent='Could not save to your account ('+(e.code||'error')+'). Try again in a moment.'}
 };
@@ -9894,13 +10469,15 @@ function privState(sure){const u=cloud&&cloud.user();$('privAcct').hidden=!u;$('
 function privOpen(){const d=$('privDlg');privState(false);if(!d.open)try{d.showModal()}catch(e){d.setAttribute('open','')}}
 $('privClose').onclick=()=>$('privDlg').close();
 $('wrHold').addEventListener('click',e=>{const b=e.target.closest('[data-hold]');if(!b)return;if(b.dataset.hold==='chord'){const m=$('wrHold'),a=JSON.parse(m.dataset.a||'null');if(a)wrChordMenu(a);return}wrHoldAct(b.dataset.hold)});
-/* Notes about this tab: one line; it shows when there is something to say and warns when notes are out of reach */
+/* Notes about this tab: one line; it shows when there is something to say and warns when notes are out of reach (calm if within 3% long-song margin) */
 function fitFoldSync(){const f=$('fitFold');if(!f)return;const mb=$('missBox'),sub=$('staffSub').textContent.trim(),fn=!$('fitNote').hidden&&$('fitNote').textContent.trim();
-  const miss=!mb.hidden&&$('missText').textContent.trim();const m=miss&&/^(\d+|One|one)\s+notes?/.exec(miss);
-  f.hidden=!(sub||fn||miss);f.classList.toggle('warn',!!miss);
+  const miss=!mb.hidden&&$('missText').textContent.trim(),okMargin=mb.dataset.margin==='1';const m=miss&&/^(\d+|One|one)\s+notes?/.exec(miss);
+  f.hidden=!(sub||fn||miss);f.classList.toggle('warn',!!miss&&!okMargin);
+  if(miss&&okMargin){const pct=/^\d+%/.exec(miss);$('fitSum').textContent=(pct?pct[0]+' in reach':'Within 3% margin')+' · details';return}
   $('fitSum').textContent=miss?(m?m[0]+' out of reach · see what to change':'Some notes are out of reach · see what to change'):'Notes about this tab'}
 {const mo=new MutationObserver(fitFoldSync);['staffSub','fitNote','missBox','missText'].forEach(id=>mo.observe($(id),{attributes:true,childList:true,characterData:true,subtree:true}))}
 fitFoldSync();
+if($('tmMobTog'))$('tmMobTog').onclick=()=>{const box=$('tabMap');if(!box)return;const on=box.classList.toggle('tm-open');$('tmMobTog').setAttribute('aria-expanded',String(on));$('tmMobTog').textContent=on?'Hide map':'Heat map'};
 $('tabMapGo').onclick=()=>{location.hash='#/play-mode'};$('tabMapSvg').addEventListener('click',()=>{location.hash='#/play-mode'});
 {const st=$('staff'),m=st&&st.nextElementSibling;if(m){m.after($('tabLegend'));$('tabLegend').after($('pracFold'))}} // the tab comes first; the finger key and practice options follow it
 $('playEmptyCont').onclick=()=>homeOpen('practice');
@@ -9950,9 +10527,33 @@ function openTuneDlg(songOnly){
       });
     };
     const rst=document.createElement('button');rst.type='button';rst.className='btn ghost small';rst.textContent='Reset to '+tuningName(origT);rst.hidden=true;
-    rst.onclick=()=>{tuning={...origT};refresh();strum([tuning[3],tuning[2],tuning[1]]);paintAll()};
-    const paintAll=()=>{paintRow();paintPresets()};
+    rst.onclick=()=>{tuning={...origT};songPosLock=null;refresh();strum([tuning[3],tuning[2],tuning[1]]);paintAll()};
+    const brainWrap=document.createElement('div');
+    const paintBrain=()=>{
+      brainWrap.innerHTML='';
+      const mel=songMel||($('tabInput').value.trim()?KCore.melFromTab($('tabInput').value,tabTuning||tuning):[]);
+      if(!mel||!mel.length)return;
+      const pm=fingerMode==='struck'?'struck':'melody';
+      const br=KCore.runTuningBrain(mel,{cur:tuning,lo:LO,hi:HI,limit:4,secOct:songSecOct,playMode:pm,harmonyFilter:harmonyOpt,closest:true,allowMargin:true});
+      if(!br.results||!br.results.length)return;
+      const lbl=document.createElement('div');lbl.className='lbl';lbl.style.margin='8px 0 4px';
+      lbl.textContent=`Optimized for this song · ${br.physicallyReachable} playable`+(br.onePositionCount?` · ${br.onePositionCount} in 1 pos`:'');
+      brainWrap.appendChild(lbl);
+      const brow=document.createElement('div');brow.className='row';brow.style.flexWrap='wrap';
+      br.results.forEach((x,i)=>{
+        const b=document.createElement('button');b.type='button';b.className='bb-pill'+(x.oct?' oct':'');
+        b.setAttribute('aria-pressed',String(tuningKey(x.t)===tuningKey(tuning)));
+        const st=x.stats||{},pt=x.misses?`${x.misses} miss`:(st.fitsInOnePosition?'1 pos · 0 jumps':`${st.positionsUsed||1} pos · ${st.jumpCount||0} jumps`);
+        const pegs=[3,2,1].map(k=>{const v=x.t[k]-tuning[k];return v?so(x.t[k])+(v>0?'↑'+v:'↓'+(-v)):''}).filter(Boolean).join(' ');
+        b.innerHTML=`<b>${tuningName(x.t)}</b><small>${i===0?'★ ':''}${pt} · ${st.score||0}/100${x.oct?' · '+x.oct+' oct':''}${pegs?' · '+pegs:''}</small>`;
+        b.onclick=()=>{tuning={...x.t};songOct=x.oct||null;songPosLock=null;tmSelWin=null;refresh();strum([tuning[3],tuning[2],tuning[1]]);paintAll()};
+        brow.appendChild(b);
+      });
+      brainWrap.appendChild(brow);
+    };
+    const paintAll=()=>{paintRow();paintPresets();paintBrain()};
     body.appendChild(row);
+    body.appendChild(brainWrap);
     body.appendChild(pr);
     body.appendChild(rst);
     paintAll();
@@ -10686,16 +11287,20 @@ $('shClaude').onclick=async()=>{if(!lastScan)return;const m=$('shMsg');m.classNa
 /* turn a melody into a saved lab song without leaving the page; tries as written, then whole-song octave lower/shift, else saves with a partial-fit warning */
 function songTextFor(sg,opts={}){
   const mel=melUnpack(sg.mel)||melOf(sg.n),cm=fingerMode==='struck'?'together':(opts.chordMode||'melody');
-  let useT=tuning,f=fitSong({mel},tuning,{chordMode:cm,playMode:fingerMode,harmonyFilter:harmonyOpt});
+  let useT=tuning,f=fitSong({mel},tuning,{chordMode:cm,playMode:fingerMode,harmonyFilter:harmonyOpt,allowMargin:true});
   if(!f){
-    const recs=recommendFor({...sg,mel},{chordMode:cm,playMode:fingerMode,harmonyFilter:harmonyOpt}).filter(x=>!x.misses);
-    if(recs[0]){useT=recs[0].t;f=fitSong({mel},useT,{chordMode:cm,playMode:fingerMode,harmonyFilter:harmonyOpt})}
+    const recs=recommendFor({...sg,mel},{chordMode:cm,playMode:fingerMode,harmonyFilter:harmonyOpt}).filter(x=>!x.misses||KCore.isAcceptableFit(mel.length,x.misses));
+    if(recs[0]){useT=recs[0].t;f=fitSong({mel},useT,{chordMode:cm,playMode:fingerMode,harmonyFilter:harmonyOpt,allowMargin:true})}
   }
-  if(f)return {tab:f.r.toks.map(tokText).join(' '),tabTuning:{...useT},folded:0,mel,oct:f.oct||null,chordMode:cm,missing:0};
+  if(f){
+    const missN=f.missing?f.missing.length:0;
+    const cleanToks=f.r.toks.filter(t=>!t.miss);
+    return {tab:cleanToks.map(tokText).filter(Boolean).join(' '),tabTuning:{...useT},folded:0,mel,oct:f.oct||null,chordMode:cm,missing:missN,marginFit:!!f.marginFit};
+  }
   // Still doesn't fit whole even an octave lower: keep every note intact and save with a warning
   const p=KCore.fitMelody(mel,tuning,{chordMode:cm,playMode:fingerMode,harmonyFilter:harmonyOpt,partial:true,fast:true});
-  const toks=p&&p.toks?p.toks.filter(t=>!t.miss):[];
-  return {tab:toks.map(tokText).join(' '),tabTuning:{...tuning},folded:0,mel,oct:p&&p.oct?p.oct:null,chordMode:cm,missing:p&&p.missing?p.missing.length:mel.length};
+  const toks=(p&&p.toks?p.toks:[]).filter(t=>!t.miss);
+  return {tab:toks.map(tokText).filter(Boolean).join(' '),tabTuning:{...tuning},folded:0,mel,oct:p&&p.oct?p.oct:null,chordMode:cm,missing:p&&p.missing?p.missing.length:mel.length,marginFit:false};
 }
 function uniqueTitle(t){let base=(t||'Imported song').trim().slice(0,60)||'Imported song',x=base,k=2;while(songs.some(s_=>s_.title.toLowerCase()===x.toLowerCase()))x=`${base} (${k++})`;return x}
 async function addSheetAsSong(sh,opts){
@@ -10706,16 +11311,17 @@ async function addSheetAsSong(sh,opts){
   const data={title,tuning:{...r.tabTuning},chords:'',tab:r.tab,tabTuning:{...r.tabTuning},mel:melPack(r.mel),ts:sh.ts||null,oct:r.oct,chordMode:r.chordMode,updated:Date.now(),tempo:sh.tempo?Math.max(40,Math.min(160,Math.round(sh.tempo/5)*5)):null,
     by:sh.readBy==='claude'?'From a sheet photo':sh.readBy==='pdf'?'From a PDF sheet':sh.readBy==='scan'?'From a scanned page':'From '+(sh.fileName||'sheet music'),
     desc:`Transcribed in KomuzLab from ${sh.fileName||'sheet music'}${sh.range?' ('+sh.range+')':''}: ${plural(sh.notes.length,'note')}${secs.length?', '+plural(secs.length,'section'):''}${shifted}.${sh.readBy==='scan'?' Read from the scan in KomuzLab, so check it by ear.':sh.readBy?' Read from a photo, so check it by ear.':''}`};
-  const key=await saveSongData(data);return {title,key,oct:r.oct,tuning:r.tabTuning,missing:r.missing||0};
+  const key=await saveSongData(data);return {title,key,oct:r.oct,tuning:r.tabTuning,missing:r.missing||0,marginFit:!!r.marginFit,total:sh.notes.length};
 }
 $('shSave').onclick=async()=>{if(!sheet)return;const b=$('shSave'),m=$('shSaveMsg');b.disabled=true;m.className='msg';m.textContent='Saving…';
   try{const o={};const r=await addSheetAsSong({...sheet,title:$('shTitle').value||sheet.title},o);
-    if(r.missing){
+    if(r.missing&&!r.marginFit){
       m.className='msg err';
       m.textContent=partialSaveWarning(r.title,r.missing);
     }else{
       const note=r.oct?` Moved ${octWords(r.oct)} to fit ${tuningName(r.tuning)}.`:'';
-      m.textContent=`Added “${r.title}” to your songs.${note} It's on the shelf now.`;
+      const mg=r.marginFit&&r.missing?` (${r.total-r.missing} of ${r.total} notes in reach — within 3% margin).`:'';
+      m.textContent=`Added “${r.title}” to your songs.${note}${mg} It's on the shelf now.`;
     }}
   catch(err){m.className='msg err';m.textContent=err.message||'Could not save.'}b.disabled=false};
 /* shelf: one-step add from a sheet photo or file */
@@ -10729,8 +11335,8 @@ $('shelfFile').addEventListener('change',async e=>{
     const sh=await readSheetFiles(files,{say:t=>{$('shAddBusyText').textContent=t},busy:t=>{if(t!=null)$('shAddBusyText').textContent=t},busyId:'shAddBusyText'});
     $('shAddBusyText').textContent='Writing it as a komuz tab…';
     const r=await addSheetAsSong(sh,{});
-    if(r.missing){m.className='msg err';m.textContent=partialSaveWarning(r.title,r.missing)}
-    else m.textContent=`Added “${r.title}” · ${plural(sh.notes.length,'note')}${r.oct?' · moved '+octWords(r.oct):''}${sh.readBy?' · read from a photo, check it by ear':''}. It's on your first shelf.`;
+    if(r.missing&&!r.marginFit){m.className='msg err';m.textContent=partialSaveWarning(r.title,r.missing)}
+    else m.textContent=`Added “${r.title}” · ${plural(sh.notes.length,'note')}${r.oct?' · moved '+octWords(r.oct):''}${r.marginFit&&r.missing?' · within 3% margin':''}${sh.readBy?' · read from a photo, check it by ear':''}. It's on your first shelf.`;
   }catch(err){m.className='msg err';m.textContent=err.message||'Could not read this file.'}
   $('shAddBusy').hidden=true;btn.hidden=true;m.hidden=!m.textContent;
 });
@@ -10745,14 +11351,15 @@ function showSheet(){
   const R=reachOf(tuning),reach=R.hi-R.lo;
   const box=$('shRange');
   const chordN=sheet.notes.filter(x=>Array.isArray(x[5])&&x[5].length>1).length;
-  const mel=melOf(sheet.notes),fitHere=fitSong({mel},tuning,{fast:true});
-  const fitRec=!fitHere?recommendFor({mel},{limit:3}).find(x=>!x.misses):null;
+  const mel=melOf(sheet.notes),fitHere=fitSong({mel},tuning,{allowMargin:true,fast:true});
+  const fitRec=!fitHere?recommendFor({mel},{limit:3}).find(x=>!x.misses||KCore.isAcceptableFit(mel.length,x.misses)):null;
   if(fitHere){
     const how=fitHere.oct?` (moved ${octWords(fitHere.oct)})`:' as written';
-    box.innerHTML=`<div><b>Fits in ${tuningName(tuning)}${how}</b><div class="meta">The melody spans ${plural(span,'half step')}; ${tuningName(tuning)} reaches ${reach}. Every note is kept — no individual notes are changed.</div></div>`;
+    const mg=fitHere.marginFit&&fitHere.missing&&fitHere.missing.length?` · ${mel.length-fitHere.missing.length} of ${mel.length} notes in reach (within 3% margin)`:'';
+    box.innerHTML=`<div><b>Fits in ${tuningName(tuning)}${how}${mg}</b><div class="meta">The melody spans ${plural(span,'half step')}; ${tuningName(tuning)} reaches ${reach}. Every note is kept — no individual notes are changed.</div></div>`;
   }else if(fitRec){
     const how=fitRec.oct?` (${octWords(fitRec.oct)})`:'';
-    box.innerHTML=`<div><b>Fits in ${tuningName(fitRec.t)}${how}</b><div class="meta">Too wide for ${tuningName(tuning)} (${span} half steps), even an octave lower, but every note fits in ${tuningName(fitRec.t)}.</div></div>`;
+    box.innerHTML=`<div><b>Fits in ${tuningName(fitRec.t)}${how}</b><div class="meta">Too wide for ${tuningName(tuning)} (${span} half steps), even an octave lower, but fits in ${tuningName(fitRec.t)}.</div></div>`;
   }else{
     box.innerHTML=`<div><b>Doesn't fully fit on the komuz</b><div class="meta">This melody spans ${plural(span,'half step')}, which is wider than the komuz can play even an octave lower. You can still save it, but you won't be able to play the whole song.</div></div>`;
   }
@@ -11910,8 +12517,10 @@ function tprevSvg(sg,t){
     else{const f=fitSong({mel:melUnpack(sg.mel)||melOf(sg.n||[])},tu,{partial:true,fast:true});if(f)all=f.r.toks}
     if(all){
       const cnt=new Map();
-      all.forEach(x=>{if(!isNote(x))return;const off=x.f===0?0:Math.max(1,Math.min(14,(x.w||2)+x.f-1)),k=x.s+':'+off;
-        cnt.set(k,(cnt.get(k)||0)+1);if(off>0){if(off<map.lo)map.lo=off;if(off>map.hi)map.hi=off}});
+      all.forEach(x=>{if(!isNote(x))return;
+        [x,...(x.extra||[])].forEach(a=>{const off=a.f===0?0:Math.max(1,Math.min(14,(x.w||2)+a.f-1)),k=a.s+':'+off;
+          cnt.set(k,(cnt.get(k)||0)+1);if(off>0){if(off<map.lo)map.lo=off;if(off>map.hi)map.hi=off}});
+      });
       cnt.forEach((n,k)=>{const [s,off]=k.split(':').map(Number);map.pts.push({s,off,n});if(n>map.max)map.max=n});
     }}catch(e){}
     tprevCache.set(sg,map)}
@@ -11945,12 +12554,11 @@ function neckStrip(r){const C=15,cw=8,W=C*cw,H=20;
   STRIP_MARKS.forEach(c=>{h+=`<rect x="${c*cw}" width="${cw}" height="${H}" fill="#fff" opacity=".7"/>`});
   if(r){const lo=Math.max(0,Math.min(C-1,r.lo)),hi=Math.max(lo,Math.min(C-1,r.hi));h+=`<rect x="${lo*cw+1}" y="7" width="${(hi-lo+1)*cw-2}" height="6" rx="3" fill="var(--ink)"/>`}
   return h+'</svg>'}
-/* the built-in melodies as library songs, ranked in the tuning (near yours) where each is easiest */
+/* the built-in melodies as library songs, ranked by the full komuz-tuning-lab brain (original octave first, fewest jumps) */
 let libEase={key:'',list:null};
 function libSongs(){const k=tuningKey(tuning);if(libEase.key===k&&libEase.list)return libEase.list;
-  const tunings=[{...tuning},...KLib.COMMON_TUNINGS];
   const list=LIB.map((x,i)=>{const sg={title:x.title,by:x.by,mel:melOf(x.n),tuning:x.tuning||null,updated:LIB.length-i};let e;
-    try{e=KLib.ease(sg,KCore,{tunings})}catch(err){e={score:9.9,level:'hard',tuning:null}}
+    try{e=KLib.ease(sg,KCore)}catch(err){e={score:9.9,level:'hard',tuning:null}}
     sg.ease={score:e.score,version:KLib.EASE_VERSION};if(e.tuning)sg.tuning=e.tuning;return {sg,src:x,i,e}});
   libEase={key:k,list};return list}
 function savedItem(sg){const tt=normT(sg.tabTuning||sg.tuning);let n=[];try{n=tabPitches(parseTab(sg.tab||'').toks,tt).map(p=>[p.m,p.d])}catch(e){}
@@ -14471,7 +15079,7 @@ function saveWrite(){
   const tg=wrSaveTarget(wrFindDoc(wr.songId),wrByTitle(title));
   const checkT=tg.ex?(tg.ex.tabTuning||tg.ex.tuning):tuning;
   const checkCm=tg.ex?tg.ex.chordMode:(mel.some(x=>x[0].length>1)?'together':'melody');
-  const partialWarn=!KCore.fitMelody(mel,normT(checkT),{chordMode:checkCm,fast:true}).toks;
+  const partialWarn=!KCore.fitMelody(mel,normT(checkT),{chordMode:checkCm,allowMargin:true,fast:true}).toks;
   const into=(ex,title)=>{ // save over ex (null: as a new song), warning first when that replaces hand fingering
     const oldMel=ex?wrDocMel(ex):null;
     const changed=!ex||KScore.melPrint(mel)!==KScore.melPrint(oldMel);
@@ -14800,8 +15408,8 @@ function lpBarSvg(k,sheet){
   const B=staffBars[k];if(!B)return '<p class="lp-end">End of the song</p>';
   const b=B.b,W=360,evs=b.events,own=evs.filter(e=>!e.cont),chord=own.some(e=>(staffNotes[e.ni].ex||[]).length);
   let gap=1;for(let j=1;j<own.length;j++)gap=Math.min(gap,(own[j].start-own[j-1].start)/b.cell);
-  const L=sheet?50:8,cw=W-L-8,R=sheet?15:Math.max(11,Math.min(chord?19:30,(cw-60)*gap/2-2)),pad=R+6,end=own.length?(b.offset+own[own.length-1].start)/b.cell:0,wide=(cw-2*pad)*Math.min(1.2,end?1/end:1.2),x=t=>L+pad+((b.offset+t)/b.cell)*wide; // the last note stays clear of the bar line
-  let h='',top=0,bot=0;
+  const L=sheet?50:8,cw=W-L-8,R=sheet?15:Math.max(7.5,Math.min(chord?17:26,(cw-48)*gap/2-1.5)),pad=R+6,end=own.length?(b.offset+own[own.length-1].start)/b.cell:0,wide=(cw-2*pad)*Math.min(1.2,end?1/end:1.2),x=t=>L+pad+((b.offset+t)/b.cell)*wide; // the last note stays clear of the bar line
+  let h='',top=0,bot=0,lastHandX=-999;
   if(!sheet){const Y=s=>56+R*.6+(s-1)*40;top=0;bot=Y(3)+Math.max(14,R*.6+4);
     for(let s=1;s<=3;s++)h+=`<line x1="${L}" x2="${W-8}" y1="${Y(s)}" y2="${Y(s)}" stroke="var(--muted)" stroke-opacity=".6" stroke-width="${s===2?2.4:1.6}"/>`;
     h+=`<line x1="${W-8}" x2="${W-8}" y1="${Y(1)}" y2="${Y(3)}" stroke="var(--muted)" stroke-width="2"/>`;
@@ -14809,7 +15417,7 @@ function lpBarSvg(k,sheet){
       if(n.miss){if(!e.cont)h+=`<g class="lp-n" data-i="${e.ni}"><circle cx="${cx}" cy="${Y(2)}" r="${R}" fill="var(--danger-soft)" stroke="var(--danger)" stroke-width="2" stroke-dasharray="4 3"/><text x="${cx}" y="${Y(2)+5}" text-anchor="middle" font-size="14" font-weight="600" fill="var(--danger)">${so(n.m)}</text></g>`;return}
       if((e.cont||e.dur>1||e.tieOut)&&xe>cx+R)all.forEach(a=>{h+=`<line x1="${cx}" x2="${xe}" y1="${Y(a.s)}" y2="${Y(a.s)}" stroke="${a.f?lpCol(a.f):'var(--muted)'}" stroke-width="9" stroke-linecap="round" opacity=".45"/>`});
       if(e.cont)return;
-      if(n.showPos)h+=`<text x="${Math.min(W-40,Math.max(cx,96))}" y="22" text-anchor="middle" font-size="19" font-weight="600" fill="var(--accent)">hand ${posTag(n.w)}</text>`;
+      if(n.showPos){const hx=Math.min(W-44,Math.max(cx,74));if(hx-lastHandX>=70){h+=`<text x="${hx}" y="22" text-anchor="middle" font-size="16" font-weight="600" fill="var(--accent)">hand ${posTag(n.w)}</text>`;lastHandX=hx}}
       if(n.sl&&staffNotes[e.ni+1]&&staffNotes[e.ni+1].s===n.s&&e.ni<B.to)h+=`<text x="${cx+R+8}" y="${Y(n.s)-12}" font-size="13" font-weight="600" fill="var(--accent)">slide</text>`;
       h+=`<g class="lp-n" data-i="${e.ni}"><rect class="hl" x="${cx-R-7}" y="${Math.min(...all.map(a=>Y(a.s)))-R-7}" width="${2*R+14}" height="${Math.max(...all.map(a=>Y(a.s)))-Math.min(...all.map(a=>Y(a.s)))+2*R+14}" rx="10"/>`
         +all.map(a=>`<circle class="dot" cx="${cx}" cy="${Y(a.s)}" r="${R}" fill="${lpCol(a.f)}" ${a.f?'':'stroke="var(--muted)" stroke-width="2"'}/><text x="${cx}" y="${Y(a.s)+R*.42}" text-anchor="middle" font-size="${(R*1.2).toFixed(1)}" font-weight="600" fill="${a.f?'var(--fx)':'var(--fg)'}">${a.f}</text>`).join('')+'</g>'});
