@@ -259,6 +259,107 @@ test('playMode struck: 3 -> 2 -> 1 DP chord fallback ladder with index barre + r
   assert.ok(fNote.extra && fNote.extra.length >= 1, 'fallback still produces struck voicing');
 });
 
+test('S3 fret-1 melody note is marked out of reach cleanly (Will I See You Again & Attack never return toks:null)', () => {
+  const fs = require('fs');
+  const src = fs.readFileSync(require('path').join(__dirname, '..', '..', 'src', 'app', '05-melodies-tuner.js'), 'utf8');
+  const LIB = eval(src.match(/const LIB=(\[[\s\S]*?\n\]);/)[1]);
+  const melOf = n => n.map(x => [Array.isArray(x[5]) && x[5].length ? x[5].slice() : [x[0]], x[1], x[2] || null, !!x[3]]);
+  for (const name of ['Will I See You Again', 'Attack']) {
+    const sg = LIB.find(x => x.title === name);
+    const mel = melOf(sg.n);
+    const r = K.fitMelody(mel, sg.tuning, { playMode: 'melody', partial: true });
+    assert.ok(r.toks, name + ' melody partial fit must return toks');
+    assert.equal(r.toks.filter(k => K.isNote(k) || k.miss).length, mel.length, name + ' preserves every event');
+    assert.ok(K.isAcceptableFit(mel.length, r.missing.length), name + ' within 3% long-song margin');
+  }
+});
+
+test('isAcceptableFit and fitMelody allowMargin honor 3% margin only for songs > 100 notes', () => {
+  assert.equal(K.isAcceptableFit(100, 0), true);
+  assert.equal(K.isAcceptableFit(100, 1), false, '100 notes is NOT > 100');
+  assert.equal(K.isAcceptableFit(101, 3), true, '3/101 <= 3%');
+  assert.equal(K.isAcceptableFit(101, 4), false, '4/101 > 3%');
+  assert.equal(K.isAcceptableFit(502, 6), true, '6/502 <= 3%');
+
+  const W = require('../songs/willisee');
+  const wMel = W.build().mel;
+  const r = K.fitMelody(wMel, { 1: 55, 2: 59, 3: 52 }, { allowMargin: true });
+  assert.ok(r.toks, 'Will I See You Again fits with allowMargin');
+  assert.equal(r.marginFit, true);
+  assert.ok(r.missing.length / wMel.length <= 0.03);
+});
+
+test('open string (S1/S2) is preferred over redundant same-pitch fretted string', () => {
+  // Tuning Re·La·Mi {1:52, 2:57, 3:50}: after playing 55 on S1 (+3), MIDI 57 is open S2 (0^2) — free!
+  const t = { 1: 52, 2: 57, 3: 50 };
+  const r = K.finger([{ ps: [55], d: 0.5 }, { ps: [57], d: 0.5 }, { ps: [55], d: 0.5 }], t);
+  const ns = r.toks.filter(K.isNote);
+  assert.equal(ns[1].f, 0, 'MIDI 57 uses open string');
+  assert.equal(ns[1].s, 2, 'MIDI 57 uses open S2');
+});
+
+test('durSuf and sufDur round-trip 32nd notes (0.125 beat)', () => {
+  assert.equal(K.durSuf(0.125), ',,,');
+  assert.equal(K.sufDur(',,,'), 0.125);
+  assert.equal(K.sufDur(',,,') + K.sufDur(',,,'), 0.25);
+  const parsed = K.parseTab('[1] 1¹,,, 2¹,,,');
+  assert.deepEqual(parsed.errs, []);
+  assert.deepEqual(parsed.toks.filter(K.isNote).map(x => x.d), [0.125, 0.125]);
+});
+
+test('runTuningBrain returns stats, 1-position fits, and rich heat map metadata', () => {
+  const fs = require('fs');
+  const src = fs.readFileSync(require('path').join(__dirname, '..', '..', 'src', 'app', '05-melodies-tuner.js'), 'utf8');
+  const LIB = eval(src.match(/const LIB=(\[[\s\S]*?\n\]);/)[1]);
+  const melOf = n => n.map(x => [Array.isArray(x[5]) && x[5].length ? x[5].slice() : [x[0]], x[1], x[2] || null, !!x[3]]);
+
+  const ode = melOf(LIB.find(x => x.title === 'Ode to Joy').n);
+  const brain = K.runTuningBrain(ode, { limit: 4 });
+  assert.ok(brain.totalTested > 1000, 'tests full tuning pool');
+  assert.ok(brain.physicallyReachable > 100);
+  assert.ok(brain.onePositionCount > 50);
+  assert.ok(brain.detectedKey && brain.detectedKey.name);
+  assert.ok(brain.results.length >= 3);
+  assert.equal(brain.results[0].oct, 0, 'keeps original octave when reachable');
+  assert.equal(brain.results[0].stats.fitsInOnePosition, true);
+  assert.equal(brain.results[0].stats.jumpCount, 0);
+  assert.ok(brain.results[0].heatmap && brain.results[0].segments.length === 1);
+
+  const twinkle = melOf(LIB.find(x => x.title === 'Twinkle, Twinkle, Little Star').n);
+  const tBrain = K.runTuningBrain(twinkle, { limit: 3 });
+  assert.equal(tBrain.results[0].oct, 0);
+  assert.equal(tBrain.results[0].stats.jumpCount, 0);
+
+  const blue = melOf(LIB.find(x => x.title === 'Blue Bird').n);
+  const bBrain = K.runTuningBrain(blue, { limit: 3 });
+  assert.equal(bBrain.results[0].oct, 0, 'Blue Bird keeps original octave first when reachable');
+  const bBrainOctDown = K.runTuningBrain(blue, { limit: 3, octaveShifts: [-1] });
+  assert.equal(bBrainOctDown.results[0].stats.fitsInOnePosition, true, 'Blue Bird finds 1-position tuning an octave lower');
+});
+
+test('analyzeTuning counts chord/drone notes and finds alternative 1-position windows', () => {
+  const mlm = { 1: 52, 2: 57, 3: 52 };
+  const phrase = [[[57], 0.5, null, false], [[59], 0.5, null, false], [[61], 0.5, null, false], [[62], 1.5, null, false]];
+  const fit = K.fitMelody(phrase, mlm, { playMode: 'struck', harmonyFilter: true });
+  const a = K.analyzeTuning(phrase, mlm, { toks: fit.toks, oct: fit.oct, playMode: 'struck', harmonyFilter: true });
+  assert.ok(a.heatmap[3][0].total >= 1, 'includes open S3 drone in heatmap');
+  assert.ok(a.stats.strikeCount >= 1);
+  assert.ok(a.stats.score >= 1 && a.stats.score <= 100);
+  assert.ok(a.segments.length >= 1);
+  assert.ok(Array.isArray(a.altWindows));
+});
+
+test('struck-mode fallback tie-breaker eliminates extra micro-jumps on Will I See You Again', () => {
+  const fs = require('fs');
+  const src = fs.readFileSync(require('path').join(__dirname, '..', '..', 'src', 'app', '05-melodies-tuner.js'), 'utf8');
+  const LIB = eval(src.match(/const LIB=(\[[\s\S]*?\n\]);/)[1]);
+  const melOf = n => n.map(x => [Array.isArray(x[5]) && x[5].length ? x[5].slice() : [x[0]], x[1], x[2] || null, !!x[3]]);
+  const sg = LIB.find(x => x.title === 'Will I See You Again');
+  const r = K.fitMelody(melOf(sg.n), sg.tuning, { playMode: 'struck', partial: true });
+  const jumps = Math.max(0, r.toks.filter(x => x.pos != null).length - 1);
+  assert.ok(jumps <= 26, 'expected <= 26 jumps, got ' + jumps);
+});
+
 test('recommendTunings: playMode struck with harmonyFilter boosts key-matching open strings', () => {
   const kuu = [57, 59, 61, 61, 62, 62, 59, 59, 61, 59, 57, 57, 61, 57, 59, 61, 62, 64, 64, 61, 64].map(p => [[p], 0.5, null, false]);
   const recs = K.recommendTunings(kuu, { playMode: 'struck', harmonyFilter: true });

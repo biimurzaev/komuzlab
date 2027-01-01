@@ -177,8 +177,8 @@ function lpBarSvg(k,sheet){
   const B=staffBars[k];if(!B)return '<p class="lp-end">End of the song</p>';
   const b=B.b,W=360,evs=b.events,own=evs.filter(e=>!e.cont),chord=own.some(e=>(staffNotes[e.ni].ex||[]).length);
   let gap=1;for(let j=1;j<own.length;j++)gap=Math.min(gap,(own[j].start-own[j-1].start)/b.cell);
-  const L=sheet?50:8,cw=W-L-8,R=sheet?15:Math.max(11,Math.min(chord?19:30,(cw-60)*gap/2-2)),pad=R+6,end=own.length?(b.offset+own[own.length-1].start)/b.cell:0,wide=(cw-2*pad)*Math.min(1.2,end?1/end:1.2),x=t=>L+pad+((b.offset+t)/b.cell)*wide; // the last note stays clear of the bar line
-  let h='',top=0,bot=0;
+  const L=sheet?50:8,cw=W-L-8,R=sheet?15:Math.max(7.5,Math.min(chord?17:26,(cw-48)*gap/2-1.5)),pad=R+6,end=own.length?(b.offset+own[own.length-1].start)/b.cell:0,wide=(cw-2*pad)*Math.min(1.2,end?1/end:1.2),x=t=>L+pad+((b.offset+t)/b.cell)*wide; // the last note stays clear of the bar line
+  let h='',top=0,bot=0,lastHandX=-999;
   if(!sheet){const Y=s=>56+R*.6+(s-1)*40;top=0;bot=Y(3)+Math.max(14,R*.6+4);
     for(let s=1;s<=3;s++)h+=`<line x1="${L}" x2="${W-8}" y1="${Y(s)}" y2="${Y(s)}" stroke="var(--muted)" stroke-opacity=".6" stroke-width="${s===2?2.4:1.6}"/>`;
     h+=`<line x1="${W-8}" x2="${W-8}" y1="${Y(1)}" y2="${Y(3)}" stroke="var(--muted)" stroke-width="2"/>`;
@@ -186,7 +186,7 @@ function lpBarSvg(k,sheet){
       if(n.miss){if(!e.cont)h+=`<g class="lp-n" data-i="${e.ni}"><circle cx="${cx}" cy="${Y(2)}" r="${R}" fill="var(--danger-soft)" stroke="var(--danger)" stroke-width="2" stroke-dasharray="4 3"/><text x="${cx}" y="${Y(2)+5}" text-anchor="middle" font-size="14" font-weight="600" fill="var(--danger)">${so(n.m)}</text></g>`;return}
       if((e.cont||e.dur>1||e.tieOut)&&xe>cx+R)all.forEach(a=>{h+=`<line x1="${cx}" x2="${xe}" y1="${Y(a.s)}" y2="${Y(a.s)}" stroke="${a.f?lpCol(a.f):'var(--muted)'}" stroke-width="9" stroke-linecap="round" opacity=".45"/>`});
       if(e.cont)return;
-      if(n.showPos)h+=`<text x="${Math.min(W-40,Math.max(cx,96))}" y="22" text-anchor="middle" font-size="19" font-weight="600" fill="var(--accent)">hand ${posTag(n.w)}</text>`;
+      if(n.showPos){const hx=Math.min(W-44,Math.max(cx,74));if(hx-lastHandX>=70){h+=`<text x="${hx}" y="22" text-anchor="middle" font-size="16" font-weight="600" fill="var(--accent)">hand ${posTag(n.w)}</text>`;lastHandX=hx}}
       if(n.sl&&staffNotes[e.ni+1]&&staffNotes[e.ni+1].s===n.s&&e.ni<B.to)h+=`<text x="${cx+R+8}" y="${Y(n.s)-12}" font-size="13" font-weight="600" fill="var(--accent)">slide</text>`;
       h+=`<g class="lp-n" data-i="${e.ni}"><rect class="hl" x="${cx-R-7}" y="${Math.min(...all.map(a=>Y(a.s)))-R-7}" width="${2*R+14}" height="${Math.max(...all.map(a=>Y(a.s)))-Math.min(...all.map(a=>Y(a.s)))+2*R+14}" rx="10"/>`
         +all.map(a=>`<circle class="dot" cx="${cx}" cy="${Y(a.s)}" r="${R}" fill="${lpCol(a.f)}" ${a.f?'':'stroke="var(--muted)" stroke-width="2"'}/><text x="${cx}" y="${Y(a.s)+R*.42}" text-anchor="middle" font-size="${(R*1.2).toFixed(1)}" font-weight="600" fill="${a.f?'var(--fx)':'var(--fg)'}">${a.f}</text>`).join('')+'</g>'});

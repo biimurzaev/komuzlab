@@ -349,16 +349,20 @@ $('shClaude').onclick=async()=>{if(!lastScan)return;const m=$('shMsg');m.classNa
 /* turn a melody into a saved lab song without leaving the page; tries as written, then whole-song octave lower/shift, else saves with a partial-fit warning */
 function songTextFor(sg,opts={}){
   const mel=melUnpack(sg.mel)||melOf(sg.n),cm=fingerMode==='struck'?'together':(opts.chordMode||'melody');
-  let useT=tuning,f=fitSong({mel},tuning,{chordMode:cm,playMode:fingerMode,harmonyFilter:harmonyOpt});
+  let useT=tuning,f=fitSong({mel},tuning,{chordMode:cm,playMode:fingerMode,harmonyFilter:harmonyOpt,allowMargin:true});
   if(!f){
-    const recs=recommendFor({...sg,mel},{chordMode:cm,playMode:fingerMode,harmonyFilter:harmonyOpt}).filter(x=>!x.misses);
-    if(recs[0]){useT=recs[0].t;f=fitSong({mel},useT,{chordMode:cm,playMode:fingerMode,harmonyFilter:harmonyOpt})}
+    const recs=recommendFor({...sg,mel},{chordMode:cm,playMode:fingerMode,harmonyFilter:harmonyOpt}).filter(x=>!x.misses||KCore.isAcceptableFit(mel.length,x.misses));
+    if(recs[0]){useT=recs[0].t;f=fitSong({mel},useT,{chordMode:cm,playMode:fingerMode,harmonyFilter:harmonyOpt,allowMargin:true})}
   }
-  if(f)return {tab:f.r.toks.map(tokText).join(' '),tabTuning:{...useT},folded:0,mel,oct:f.oct||null,chordMode:cm,missing:0};
+  if(f){
+    const missN=f.missing?f.missing.length:0;
+    const cleanToks=f.r.toks.filter(t=>!t.miss);
+    return {tab:cleanToks.map(tokText).filter(Boolean).join(' '),tabTuning:{...useT},folded:0,mel,oct:f.oct||null,chordMode:cm,missing:missN,marginFit:!!f.marginFit};
+  }
   // Still doesn't fit whole even an octave lower: keep every note intact and save with a warning
   const p=KCore.fitMelody(mel,tuning,{chordMode:cm,playMode:fingerMode,harmonyFilter:harmonyOpt,partial:true,fast:true});
-  const toks=p&&p.toks?p.toks.filter(t=>!t.miss):[];
-  return {tab:toks.map(tokText).join(' '),tabTuning:{...tuning},folded:0,mel,oct:p&&p.oct?p.oct:null,chordMode:cm,missing:p&&p.missing?p.missing.length:mel.length};
+  const toks=(p&&p.toks?p.toks:[]).filter(t=>!t.miss);
+  return {tab:toks.map(tokText).filter(Boolean).join(' '),tabTuning:{...tuning},folded:0,mel,oct:p&&p.oct?p.oct:null,chordMode:cm,missing:p&&p.missing?p.missing.length:mel.length,marginFit:false};
 }
 function uniqueTitle(t){let base=(t||'Imported song').trim().slice(0,60)||'Imported song',x=base,k=2;while(songs.some(s_=>s_.title.toLowerCase()===x.toLowerCase()))x=`${base} (${k++})`;return x}
 async function addSheetAsSong(sh,opts){
@@ -369,16 +373,17 @@ async function addSheetAsSong(sh,opts){
   const data={title,tuning:{...r.tabTuning},chords:'',tab:r.tab,tabTuning:{...r.tabTuning},mel:melPack(r.mel),ts:sh.ts||null,oct:r.oct,chordMode:r.chordMode,updated:Date.now(),tempo:sh.tempo?Math.max(40,Math.min(160,Math.round(sh.tempo/5)*5)):null,
     by:sh.readBy==='claude'?'From a sheet photo':sh.readBy==='pdf'?'From a PDF sheet':sh.readBy==='scan'?'From a scanned page':'From '+(sh.fileName||'sheet music'),
     desc:`Transcribed in KomuzLab from ${sh.fileName||'sheet music'}${sh.range?' ('+sh.range+')':''}: ${plural(sh.notes.length,'note')}${secs.length?', '+plural(secs.length,'section'):''}${shifted}.${sh.readBy==='scan'?' Read from the scan in KomuzLab, so check it by ear.':sh.readBy?' Read from a photo, so check it by ear.':''}`};
-  const key=await saveSongData(data);return {title,key,oct:r.oct,tuning:r.tabTuning,missing:r.missing||0};
+  const key=await saveSongData(data);return {title,key,oct:r.oct,tuning:r.tabTuning,missing:r.missing||0,marginFit:!!r.marginFit,total:sh.notes.length};
 }
 $('shSave').onclick=async()=>{if(!sheet)return;const b=$('shSave'),m=$('shSaveMsg');b.disabled=true;m.className='msg';m.textContent='Saving…';
   try{const o={};const r=await addSheetAsSong({...sheet,title:$('shTitle').value||sheet.title},o);
-    if(r.missing){
+    if(r.missing&&!r.marginFit){
       m.className='msg err';
       m.textContent=partialSaveWarning(r.title,r.missing);
     }else{
       const note=r.oct?` Moved ${octWords(r.oct)} to fit ${tuningName(r.tuning)}.`:'';
-      m.textContent=`Added “${r.title}” to your songs.${note} It's on the shelf now.`;
+      const mg=r.marginFit&&r.missing?` (${r.total-r.missing} of ${r.total} notes in reach — within 3% margin).`:'';
+      m.textContent=`Added “${r.title}” to your songs.${note}${mg} It's on the shelf now.`;
     }}
   catch(err){m.className='msg err';m.textContent=err.message||'Could not save.'}b.disabled=false};
 /* shelf: one-step add from a sheet photo or file */
@@ -392,8 +397,8 @@ $('shelfFile').addEventListener('change',async e=>{
     const sh=await readSheetFiles(files,{say:t=>{$('shAddBusyText').textContent=t},busy:t=>{if(t!=null)$('shAddBusyText').textContent=t},busyId:'shAddBusyText'});
     $('shAddBusyText').textContent='Writing it as a komuz tab…';
     const r=await addSheetAsSong(sh,{});
-    if(r.missing){m.className='msg err';m.textContent=partialSaveWarning(r.title,r.missing)}
-    else m.textContent=`Added “${r.title}” · ${plural(sh.notes.length,'note')}${r.oct?' · moved '+octWords(r.oct):''}${sh.readBy?' · read from a photo, check it by ear':''}. It's on your first shelf.`;
+    if(r.missing&&!r.marginFit){m.className='msg err';m.textContent=partialSaveWarning(r.title,r.missing)}
+    else m.textContent=`Added “${r.title}” · ${plural(sh.notes.length,'note')}${r.oct?' · moved '+octWords(r.oct):''}${r.marginFit&&r.missing?' · within 3% margin':''}${sh.readBy?' · read from a photo, check it by ear':''}. It's on your first shelf.`;
   }catch(err){m.className='msg err';m.textContent=err.message||'Could not read this file.'}
   $('shAddBusy').hidden=true;btn.hidden=true;m.hidden=!m.textContent;
 });
@@ -408,14 +413,15 @@ function showSheet(){
   const R=reachOf(tuning),reach=R.hi-R.lo;
   const box=$('shRange');
   const chordN=sheet.notes.filter(x=>Array.isArray(x[5])&&x[5].length>1).length;
-  const mel=melOf(sheet.notes),fitHere=fitSong({mel},tuning,{fast:true});
-  const fitRec=!fitHere?recommendFor({mel},{limit:3}).find(x=>!x.misses):null;
+  const mel=melOf(sheet.notes),fitHere=fitSong({mel},tuning,{allowMargin:true,fast:true});
+  const fitRec=!fitHere?recommendFor({mel},{limit:3}).find(x=>!x.misses||KCore.isAcceptableFit(mel.length,x.misses)):null;
   if(fitHere){
     const how=fitHere.oct?` (moved ${octWords(fitHere.oct)})`:' as written';
-    box.innerHTML=`<div><b>Fits in ${tuningName(tuning)}${how}</b><div class="meta">The melody spans ${plural(span,'half step')}; ${tuningName(tuning)} reaches ${reach}. Every note is kept — no individual notes are changed.</div></div>`;
+    const mg=fitHere.marginFit&&fitHere.missing&&fitHere.missing.length?` · ${mel.length-fitHere.missing.length} of ${mel.length} notes in reach (within 3% margin)`:'';
+    box.innerHTML=`<div><b>Fits in ${tuningName(tuning)}${how}${mg}</b><div class="meta">The melody spans ${plural(span,'half step')}; ${tuningName(tuning)} reaches ${reach}. Every note is kept — no individual notes are changed.</div></div>`;
   }else if(fitRec){
     const how=fitRec.oct?` (${octWords(fitRec.oct)})`:'';
-    box.innerHTML=`<div><b>Fits in ${tuningName(fitRec.t)}${how}</b><div class="meta">Too wide for ${tuningName(tuning)} (${span} half steps), even an octave lower, but every note fits in ${tuningName(fitRec.t)}.</div></div>`;
+    box.innerHTML=`<div><b>Fits in ${tuningName(fitRec.t)}${how}</b><div class="meta">Too wide for ${tuningName(tuning)} (${span} half steps), even an octave lower, but fits in ${tuningName(fitRec.t)}.</div></div>`;
   }else{
     box.innerHTML=`<div><b>Doesn't fully fit on the komuz</b><div class="meta">This melody spans ${plural(span,'half step')}, which is wider than the komuz can play even an octave lower. You can still save it, but you won't be able to play the whole song.</div></div>`;
   }

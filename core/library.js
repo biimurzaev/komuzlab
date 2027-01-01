@@ -35,14 +35,14 @@ function levelOf(score) { return score < EASY_BELOW ? 'easy' : score < MEDIUM_BE
 function songToks(song, t, K) {
   const mel = unpack(song.mel);
   if (mel.length) {
-    // difficulty: the octave that plays easiest (Play itself keeps the written octave when it fits)
-    let r = K.fitMelody(mel, t, { oct: song.oct != null ? song.oct : undefined, chordMode: song.chordMode, secOct: song.secOct, cheapest: true, fast: true });
-    if (!r.toks && song.oct != null) r = K.fitMelody(mel, t, { chordMode: song.chordMode, secOct: song.secOct, cheapest: true, fast: true });
-    return r.toks ? { toks: r.toks, t } : null;
+    // original-octave-first (0, else -1), plus 3% out-of-reach margin for songs > 100 notes
+    let r = K.fitMelody(mel, t, { oct: song.oct != null ? song.oct : undefined, chordMode: song.chordMode, secOct: song.secOct, allowMargin: true, fast: true });
+    if (!r.toks && song.oct != null) r = K.fitMelody(mel, t, { chordMode: song.chordMode, secOct: song.secOct, allowMargin: true, fast: true });
+    return r.toks ? { toks: r.toks, t, oct: r.oct } : null;
   }
   if (song.tab) {
     const toks = K.parseTab(song.tab).toks;
-    if (toks.some(K.isNote)) return { toks, t: normTuning(song.tabTuning) || t };
+    if (toks.some(K.isNote)) return { toks, t: normTuning(song.tabTuning) || t, oct: 0 };
   }
   return null;
 }
@@ -58,27 +58,41 @@ function scoreToks(toks, K) {
   const s3 = notes.filter(x => x.s === 3).length / n, s3f = notes.filter(x => x.s === 3 && x.f > 0).length / n;
   const hiW = Math.max(0, ...notes.filter(x => x.f > 0 || (x.extra || []).some(e => e.f > 0)).map(x => x.w));
   const minD = Math.min(...notes.map(x => x.d || 1));
-  const score = 0.8 * pc16
+  const score = 1.0 * pc16
     + 2 * s3 + 6 * s3f
-    + 0.35 * Math.max(0, hiW - 2)
+    + 0.10 * Math.max(0, hiW - 2)
     + 0.8 * Math.max(0, Math.log2(n / 16))
     + (minD < 0.5 - 1e-9 ? 1 : 0);
   return Math.round(score * 100) / 100;
 }
 
-/* ease(song, KCore, {tuning?, tunings?}) -> {score, level, version, tuning} */
+/* ease(song, KCore, {tuning?, tunings?}) -> {score, level, version, tuning, oct} */
 function ease(song, KC, opts) {
   const K = getK(KC); opts = opts || {};
   const own = normTuning(opts.tuning) || normTuning(song.tuning);
-  const cands = own ? [own] : (opts.tunings || COMMON_TUNINGS).map(normTuning).filter(Boolean);
+  let cands = own ? [own] : (opts.tunings || []).map(normTuning).filter(Boolean);
+  if (!own && !cands.length) {
+    const mel = unpack(song.mel);
+    if (mel.length && typeof K.recommendTunings === 'function') {
+      try {
+        const recs = K.recommendTunings(mel, { limit: 3, closest: false, allowMargin: true });
+        cands = recs.map(x => normTuning(x.t)).filter(Boolean);
+      } catch (e) { cands = []; }
+    }
+    if (!cands.length) cands = COMMON_TUNINGS.map(normTuning).filter(Boolean);
+  }
   let best = null;
   for (const t of cands) {
     const f = songToks(song, t, K);
     const score = f ? scoreToks(f.toks, K) : NO_FIT;
-    if (!best || score < best.score) best = { score, t };
+    const oct = f && f.oct != null ? f.oct : 99;
+    const isZero = oct === 0 ? 0 : 1;
+    if (!best || (f && !best.fit) || (!!f === best.fit && (isZero < best.isZero || (isZero === best.isZero && score < best.score)))) {
+      best = { score, t, oct, isZero, fit: !!f };
+    }
   }
   const score = best ? best.score : NO_FIT;
-  return { score, level: levelOf(score), version: EASE_VERSION, tuning: best ? best.t : null };
+  return { score, level: levelOf(score), version: EASE_VERSION, tuning: best ? best.t : null, oct: best && best.oct !== 99 ? best.oct : 0 };
 }
 
 /* strip(song, tuning) -> {lo, hi}: the song's lowest and highest note as semitones above the lowest open string

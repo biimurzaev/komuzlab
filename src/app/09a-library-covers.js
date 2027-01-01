@@ -129,8 +129,10 @@ function tprevSvg(sg,t){
     else{const f=fitSong({mel:melUnpack(sg.mel)||melOf(sg.n||[])},tu,{partial:true,fast:true});if(f)all=f.r.toks}
     if(all){
       const cnt=new Map();
-      all.forEach(x=>{if(!isNote(x))return;const off=x.f===0?0:Math.max(1,Math.min(14,(x.w||2)+x.f-1)),k=x.s+':'+off;
-        cnt.set(k,(cnt.get(k)||0)+1);if(off>0){if(off<map.lo)map.lo=off;if(off>map.hi)map.hi=off}});
+      all.forEach(x=>{if(!isNote(x))return;
+        [x,...(x.extra||[])].forEach(a=>{const off=a.f===0?0:Math.max(1,Math.min(14,(x.w||2)+a.f-1)),k=a.s+':'+off;
+          cnt.set(k,(cnt.get(k)||0)+1);if(off>0){if(off<map.lo)map.lo=off;if(off>map.hi)map.hi=off}});
+      });
       cnt.forEach((n,k)=>{const [s,off]=k.split(':').map(Number);map.pts.push({s,off,n});if(n>map.max)map.max=n});
     }}catch(e){}
     tprevCache.set(sg,map)}
@@ -164,12 +166,11 @@ function neckStrip(r){const C=15,cw=8,W=C*cw,H=20;
   STRIP_MARKS.forEach(c=>{h+=`<rect x="${c*cw}" width="${cw}" height="${H}" fill="#fff" opacity=".7"/>`});
   if(r){const lo=Math.max(0,Math.min(C-1,r.lo)),hi=Math.max(lo,Math.min(C-1,r.hi));h+=`<rect x="${lo*cw+1}" y="7" width="${(hi-lo+1)*cw-2}" height="6" rx="3" fill="var(--ink)"/>`}
   return h+'</svg>'}
-/* the built-in melodies as library songs, ranked in the tuning (near yours) where each is easiest */
+/* the built-in melodies as library songs, ranked by the full komuz-tuning-lab brain (original octave first, fewest jumps) */
 let libEase={key:'',list:null};
 function libSongs(){const k=tuningKey(tuning);if(libEase.key===k&&libEase.list)return libEase.list;
-  const tunings=[{...tuning},...KLib.COMMON_TUNINGS];
   const list=LIB.map((x,i)=>{const sg={title:x.title,by:x.by,mel:melOf(x.n),tuning:x.tuning||null,updated:LIB.length-i};let e;
-    try{e=KLib.ease(sg,KCore,{tunings})}catch(err){e={score:9.9,level:'hard',tuning:null}}
+    try{e=KLib.ease(sg,KCore)}catch(err){e={score:9.9,level:'hard',tuning:null}}
     sg.ease={score:e.score,version:KLib.EASE_VERSION};if(e.tuning)sg.tuning=e.tuning;return {sg,src:x,i,e}});
   libEase={key:k,list};return list}
 function savedItem(sg){const tt=normT(sg.tabTuning||sg.tuning);let n=[];try{n=tabPitches(parseTab(sg.tab||'').toks,tt).map(p=>[p.m,p.d])}catch(e){}
